@@ -17,7 +17,7 @@ interface Message {
   created_at: string;
 }
 
-export function ChatView(): JSX.Element {
+export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Element {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [selected, setSelected] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -30,7 +30,7 @@ export function ChatView(): JSX.Element {
   const loadChannels = async (): Promise<void> => {
     const list = await api<Channel[]>('GET', '/chat/channels');
     setChannels(list);
-    setSelected((current) => current ?? list[0] ?? null);
+    setSelected((current) => current ?? list.find((c) => c.id === focusId) ?? list[0] ?? null);
   };
 
   useEffect(() => {

@@ -12,7 +12,7 @@ interface Page extends PageSummary {
   content: string;
 }
 
-export function WikiView(): JSX.Element {
+export function WikiView({ focusSlug }: { focusSlug?: string | undefined }): JSX.Element {
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [page, setPage] = useState<Page | null>(null);
   const [editing, setEditing] = useState(false);
@@ -25,7 +25,9 @@ export function WikiView(): JSX.Element {
 
   useEffect(() => {
     void load();
-  }, []);
+    if (focusSlug) void open(focusSlug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusSlug]);
 
   const open = async (slug: string): Promise<void> => {
     const data = await api<Page>('GET', `/wiki/${slug}`);
