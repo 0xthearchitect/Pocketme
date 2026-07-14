@@ -73,6 +73,11 @@ export const tasksModule: AtlasModule = {
              VALUES (?, ?, ?, ?, ?, ?)`,
           )
           .run(id, title, description, assignee_id ?? null, due_date ?? null, req.user!.id);
+        app.events.publish({
+          type: 'task.created',
+          permission: 'tasks:read',
+          data: { id, title, status: 'todo', assignee_id: assignee_id ?? null },
+        });
         return reply.code(201).send({ id, title, status: 'todo' });
       },
     );
@@ -114,6 +119,11 @@ export const tasksModule: AtlasModule = {
             now(),
             req.params.id,
           );
+        app.events.publish({
+          type: 'task.updated',
+          permission: 'tasks:read',
+          data: { id: req.params.id, status: b.status ?? task.status },
+        });
         return { ok: true };
       },
     );

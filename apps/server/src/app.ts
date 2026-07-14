@@ -1,7 +1,13 @@
+import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   jsonSchemaTransform,
   serializerCompiler,
@@ -11,8 +17,10 @@ import { registerAudit } from './core/audit.js';
 import { registerAuthHook } from './core/auth.js';
 import type { Config } from './core/config.js';
 import { openDb, type DB } from './core/db.js';
+import { EventBus } from './core/events.js';
 import { isModuleActive, type AtlasModule } from './core/modules.js';
 import { registerAuthRoutes } from './core/routes/auth.js';
+import { registerWsRoute } from './core/routes/ws.js';
 import { registerMetaRoutes } from './core/routes/meta.js';
 import { registerUserRoutes } from './core/routes/users.js';
 import { chatModule } from './modules/chat.js';
@@ -42,12 +50,26 @@ export async function buildApp(config: Config, db?: DB): Promise<FastifyInstance
 
   app.decorate('config', config);
   app.decorate('db', db ?? openDb(config.dbPath));
+  app.decorate('events', new EventBus());
   app.addHook('onClose', async () => {
     app.db.close();
   });
 
   if (config.rateLimit) {
     await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  }
+
+  // Tokens Bearer (não cookies) — CORS aberto é aceitável no servidor local.
+  await app.register(cors, { origin: true });
+  await app.register(websocket);
+
+  // Serve a SPA (apps/web) quando existir build — um único servidor local.
+  const webDist = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..', '..', 'web', 'dist',
+  );
+  if (fs.existsSync(webDist)) {
+    await app.register(fastifyStatic, { root: webDist });
   }
 
   await app.register(swagger, {
@@ -71,6 +93,7 @@ export async function buildApp(config: Config, db?: DB): Promise<FastifyInstance
   registerMetaRoutes(app);
   registerAuthRoutes(app);
   registerUserRoutes(app);
+  registerWsRoute(app);
   for (const mod of active) {
     await mod.register(app);
   }

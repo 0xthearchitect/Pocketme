@@ -70,9 +70,13 @@ test/                      # vitest
   produto e movimentos.
 - Gating por edição: módulos business só carregam com `ATLAS_EDITION=business`.
 
-### Fase 3 — Tempo real e clientes
-- WebSocket para chat/notificações (`@fastify/websocket`).
-- `apps/web` (UI) e `apps/desktop` (Tauri) sobre a mesma API.
+### Fase 3 — Tempo real e clientes *(WebSocket + Web feitos)*
+- ✅ WebSocket autenticado em `/ws` com barramento de eventos filtrado por RBAC
+  (`chat.message`, `task.created`, `task.updated`).
+- ✅ `apps/web`: SPA React (Vite) servida pelo próprio servidor — login/bootstrap,
+  chat em tempo real, kanban de tarefas, wiki, POS, produtos/stock, clientes;
+  navegação adapta-se aos módulos ativos e às permissões do utilizador.
+- ⏳ `apps/desktop` (Tauri) sobre a mesma app web.
 
 ### Fase 4 — IA local (V1 do roadmap)
 - `/ai/chat` via Ollama; embeddings + `sqlite-vec` para RAG com filtragem por

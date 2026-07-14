@@ -1,5 +1,6 @@
 import type { Config } from './config.js';
 import type { DB } from './db.js';
+import type { EventBus } from './events.js';
 import type { ModuleManifest } from './modules.js';
 
 export interface AuthUser {
@@ -15,6 +16,7 @@ declare module 'fastify' {
   interface FastifyInstance {
     db: DB;
     config: Config;
+    events: EventBus;
     activeModules: ModuleManifest[];
     audit: (
       req: import('fastify').FastifyRequest,

@@ -114,6 +114,13 @@ export const chatModule: AtlasModule = {
         app.db
           .prepare('INSERT INTO messages (id, channel_id, author_id, content) VALUES (?, ?, ?, ?)')
           .run(id, req.params.id, req.user!.id, req.body.content);
+        const message = app.db
+          .prepare(
+            `SELECT m.id, m.channel_id, m.author_id, u.username AS author, m.content, m.created_at
+             FROM messages m JOIN users u ON u.id = m.author_id WHERE m.id = ?`,
+          )
+          .get(id);
+        app.events.publish({ type: 'chat.message', permission: 'chat:read', data: message });
         return reply.code(201).send({ id });
       },
     );

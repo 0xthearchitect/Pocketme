@@ -26,6 +26,24 @@ Env úteis: `ATLAS_EDITION=personal|business`, `ATLAS_PORT`, `ATLAS_DB` (aceita
 4. Confirmar: `GET /stock` desceu; `GET /audit` tem `sale.create`; número `FT <ano>/<seq>`.
 5. Workspace: `POST /wiki`, `POST /chat/channels`, mensagens.
 
+## UI (apps/web)
+
+A SPA é servida pelo servidor em `/` (precisa de `npm run build -w @atlas/web`
+primeiro). Verificação GUI completa sem dependências novas — Chromium do
+sistema via CDP:
+
+```bash
+chromium --headless=new --remote-debugging-port=9333 --user-data-dir=/tmp/chrome-prof about:blank &
+cd apps/server && node e2e-ui.mjs http://127.0.0.1:8093 9333 /tmp/shots
+```
+
+O guião `apps/server/e2e-ui.mjs` conduz: bootstrap admin pela UI → indicador
+WS online → venda no POS → chat em tempo real entre 2 janelas → gating RBAC
+do cashier. Termina com `E2E-UI: PASS`.
+
+⚠️ `pkill -f` num comando composto que contenha o padrão mata o próprio shell
+(exit 144 sem output) — usar `pkill -f '[t]sx src/main'` em chamada separada.
+
 ## Gotchas
 
 - Edição `personal` responde 404 nas rotas business (`/products`, `/sales`) — é o gating esperado, não um bug.
