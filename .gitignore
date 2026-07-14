@@ -6,3 +6,4 @@ dist/
 *.db-shm
 .env
 coverage/
+apps/desktop/src-tauri/target/

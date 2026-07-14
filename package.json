@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "npm run dev -w @atlas/server",
     "test": "npm test -w @atlas/server",
-    "build": "npm run build -w @atlas/server"
+    "build": "npm run build -w @atlas/server",
+    "dev:desktop": "npm run dev -w @atlas/desktop",
+    "build:desktop": "npm run build -w @atlas/web && npm run build -w @atlas/desktop"
   },
   "engines": {
     "node": ">=20"

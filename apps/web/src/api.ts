@@ -1,10 +1,29 @@
 const TOKEN_KEY = 'atlas_token';
+const SERVER_KEY = 'atlas_server';
 
 export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token: string | null): void => {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
 };
+
+/**
+ * Base do servidor Atlas. Vazio = same-origin (SPA servida pelo próprio
+ * servidor). No cliente Desktop (origem tauri://) tem de ser um URL absoluto.
+ */
+export const getServerUrl = (): string =>
+  (localStorage.getItem(SERVER_KEY) ?? '').replace(/\/+$/, '');
+export const setServerUrl = (url: string): void => {
+  const clean = url.trim().replace(/\/+$/, '');
+  if (clean) localStorage.setItem(SERVER_KEY, clean);
+  else localStorage.removeItem(SERVER_KEY);
+};
+
+/** true quando a app não é servida pelo servidor Atlas (ex.: Tauri). */
+export const needsServerUrl = (): boolean =>
+  '__TAURI_INTERNALS__' in window ||
+  !location.protocol.startsWith('http') ||
+  location.hostname.endsWith('tauri.localhost');
 
 export class ApiError extends Error {
   constructor(
@@ -24,7 +43,7 @@ export async function api<T = unknown>(
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers['content-type'] = 'application/json';
-  const res = await fetch(path, {
+  const res = await fetch(getServerUrl() + path, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),

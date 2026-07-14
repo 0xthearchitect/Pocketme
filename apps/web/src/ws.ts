@@ -1,4 +1,4 @@
-import { getToken } from './api';
+import { getServerUrl, getToken } from './api';
 
 export interface WsEvent {
   type: string;
@@ -30,8 +30,11 @@ export class Realtime {
   private connect(): void {
     const token = getToken();
     if (!token || this.stopped) return;
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${location.host}/ws?token=${token}`);
+    const server = getServerUrl();
+    const wsBase = server
+      ? server.replace(/^http/, 'ws')
+      : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+    const ws = new WebSocket(`${wsBase}/ws?token=${token}`);
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 0;

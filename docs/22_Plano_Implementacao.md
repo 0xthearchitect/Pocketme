@@ -76,7 +76,11 @@ test/                      # vitest
 - ✅ `apps/web`: SPA React (Vite) servida pelo próprio servidor — login/bootstrap,
   chat em tempo real, kanban de tarefas, wiki, POS, produtos/stock, clientes;
   navegação adapta-se aos módulos ativos e às permissões do utilizador.
-- ⏳ `apps/desktop` (Tauri) sobre a mesma app web.
+- ✅ `apps/desktop`: shell Tauri v2 sobre a mesma app web — campo "Servidor"
+  no login (o cliente liga a qualquer Atlas Server local/LAN, como especifica
+  o doc 07), WebSocket e módulos a funcionar. `npm run build:desktop`.
+  Próximo: sidecar do servidor (arranque com um clique) e bundles de
+  distribuição quando houver release.
 
 ### Fase 4 — IA local (V1 do roadmap)
 - `/ai/chat` via Ollama; embeddings + `sqlite-vec` para RAG com filtragem por
