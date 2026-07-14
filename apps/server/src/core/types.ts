@@ -1,0 +1,30 @@
+import type { Config } from './config.js';
+import type { DB } from './db.js';
+import type { ModuleManifest } from './modules.js';
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: string;
+  permissions: Set<string>;
+  sessionId: string;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    db: DB;
+    config: Config;
+    activeModules: ModuleManifest[];
+    audit: (
+      req: import('fastify').FastifyRequest,
+      action: string,
+      entity?: string,
+      entityId?: string,
+      details?: unknown,
+    ) => void;
+  }
+  interface FastifyRequest {
+    user: AuthUser | null;
+  }
+}
