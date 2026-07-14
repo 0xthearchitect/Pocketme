@@ -1,15 +1,48 @@
 import { Boxes } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, getServerUrl, needsServerUrl, setServerUrl, setToken } from '../api';
+
+// Porta do servidor sidecar embutido na app desktop.
+const SIDECAR_URL = 'http://127.0.0.1:8722';
+
+type Probe = 'checking' | 'ok' | 'down';
 
 export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.Element {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [server, setServer] = useState(getServerUrl() || 'http://127.0.0.1:8080');
   const askServer = needsServerUrl();
+  const [server, setServer] = useState(getServerUrl() || (askServer ? SIDECAR_URL : ''));
+  const [probe, setProbe] = useState<Probe>('checking');
   const [bootstrap, setBootstrap] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Sonda o servidor até responder (o sidecar demora ~1s a arrancar) e
+  // liga automaticamente o bootstrap quando a instância ainda não tem admin.
+  useEffect(() => {
+    if (!askServer) return;
+    let cancelled = false;
+    setProbe('checking');
+    const check = async (): Promise<void> => {
+      try {
+        const res = await fetch(`${server.replace(/\/+$/, '')}/health`);
+        const health = (await res.json()) as { initialized: boolean };
+        if (cancelled) return;
+        setProbe('ok');
+        setBootstrap(!health.initialized);
+      } catch {
+        if (!cancelled) setProbe('down');
+      }
+    };
+    void check();
+    const timer = setInterval(() => {
+      void check();
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [server, askServer]);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -49,9 +82,18 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
               type="url"
               value={server}
               onChange={(event) => setServer(event.target.value)}
-              placeholder="http://127.0.0.1:8080"
+              placeholder={SIDECAR_URL}
               required
             />
+            <span
+              className="label-text"
+              style={{ marginTop: 4, color: probe === 'ok' ? 'var(--accent)' : undefined }}
+              role="status"
+            >
+              {probe === 'checking' && 'A contactar o servidor…'}
+              {probe === 'ok' && (bootstrap ? 'Servidor novo — vamos criar o administrador' : 'Servidor ligado')}
+              {probe === 'down' && 'Servidor inacessível — a tentar de novo…'}
+            </span>
           </label>
         )}
         <label className="field">

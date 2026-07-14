@@ -49,7 +49,7 @@ export async function buildApp(config: Config, db?: DB): Promise<FastifyInstance
   app.setSerializerCompiler(serializerCompiler);
 
   app.decorate('config', config);
-  app.decorate('db', db ?? openDb(config.dbPath));
+  app.decorate('db', db ?? (await openDb(config.dbPath)));
   app.decorate('events', new EventBus());
   app.addHook('onClose', async () => {
     app.db.close();

@@ -79,8 +79,13 @@ test/                      # vitest
 - ✅ `apps/desktop`: shell Tauri v2 sobre a mesma app web — campo "Servidor"
   no login (o cliente liga a qualquer Atlas Server local/LAN, como especifica
   o doc 07), WebSocket e módulos a funcionar. `npm run build:desktop`.
-  Próximo: sidecar do servidor (arranque com um clique) e bundles de
-  distribuição quando houver release.
+- ✅ **Sidecar**: a app desktop embute e arranca o próprio servidor (porta
+  8722, BD no diretório de dados da app) — binário único `bun --compile`
+  com driver `bun:sqlite` e migrações embebidas. Watchdog no servidor
+  desliga-o se a app morrer (mesmo com SIGKILL); `ATLAS_NO_SIDECAR=1` para
+  modo só-cliente. Login auto-deteta instância nova (`/health.initialized`)
+  e propõe criar o administrador.
+  Próximo: bundles de distribuição (deb/rpm/AppImage/msi) quando houver release.
 
 ### Fase 4 — IA local (V1 do roadmap)
 - `/ai/chat` via Ollama; embeddings + `sqlite-vec` para RAG com filtragem por

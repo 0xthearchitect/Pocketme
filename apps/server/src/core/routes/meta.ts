@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requirePermission } from '../auth.js';
+import { countUsers, requirePermission } from '../auth.js';
 
 export function registerMetaRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -9,6 +9,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
   r.get('/health', { schema: { tags: ['meta'], summary: 'Health check' } }, async () => ({
     status: 'ok',
     edition: app.config.edition,
+    initialized: countUsers(app.db) > 0,
     time: new Date().toISOString(),
   }));
 

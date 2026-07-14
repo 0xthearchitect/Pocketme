@@ -7,3 +7,4 @@ dist/
 .env
 coverage/
 apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/binaries/

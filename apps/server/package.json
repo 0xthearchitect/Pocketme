@@ -9,7 +9,9 @@
     "start": "tsx src/main.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "embed-migrations": "node scripts/embed-migrations.mjs",
+    "build:sidecar": "node scripts/embed-migrations.mjs && bun build src/main.ts --compile --outfile ../desktop/src-tauri/binaries/atlas-server-x86_64-unknown-linux-gnu"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
