@@ -119,16 +119,20 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
             minLength={8}
           />
         </label>
-        <label className="field row" style={{ cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={bootstrap}
-            onChange={(event) => setBootstrap(event.target.checked)}
-          />
-          <span className="label-text" style={{ margin: 0 }}>
-            Primeira utilização — criar administrador
-          </span>
-        </label>
+        {/* No desktop o estado de bootstrap vem da sonda ao servidor; o
+            checkbox manual só faz sentido no browser, onde não há sonda. */}
+        {!askServer && (
+          <label className="field row" style={{ cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={bootstrap}
+              onChange={(event) => setBootstrap(event.target.checked)}
+            />
+            <span className="label-text" style={{ margin: 0 }}>
+              Primeira utilização — criar administrador
+            </span>
+          </label>
+        )}
         {error && (
           <p className="error-text" role="alert">
             {error}
