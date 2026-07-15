@@ -20,6 +20,15 @@ export function registerMetaRoutes(app: FastifyInstance): void {
   );
 
   r.get(
+    '/presence',
+    {
+      schema: { tags: ['meta'], summary: 'Utilizadores online' },
+      preHandler: requirePermission('chat:read'),
+    },
+    async () => ({ online: app.presence.online() }),
+  );
+
+  r.get(
     '/audit',
     {
       schema: {

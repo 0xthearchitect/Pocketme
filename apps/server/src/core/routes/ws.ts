@@ -18,9 +18,11 @@ export function registerWsRoute(app: FastifyInstance): void {
     socket.send(
       JSON.stringify({
         type: 'hello',
-        data: { username: user.username, role: user.role },
+        data: { username: user.username, role: user.role, online: app.presence.online() },
       }),
     );
+
+    app.presence.connect(user.id);
 
     const unsubscribe = app.events.subscribe((event) => {
       if (!hasPermission(user, event.permission)) return;
@@ -28,7 +30,14 @@ export function registerWsRoute(app: FastifyInstance): void {
       socket.send(JSON.stringify({ type: event.type, data: event.data }));
     });
 
-    socket.on('close', unsubscribe);
-    socket.on('error', unsubscribe);
+    let closed = false;
+    const cleanup = (): void => {
+      if (closed) return;
+      closed = true;
+      unsubscribe();
+      app.presence.disconnect(user.id);
+    };
+    socket.on('close', cleanup);
+    socket.on('error', cleanup);
   });
 }

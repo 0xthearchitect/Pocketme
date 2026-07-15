@@ -60,6 +60,7 @@ export interface Me {
   id: string;
   username: string;
   display_name: string;
+  avatar_color: string | null;
   role: string;
   permissions: string[];
 }

@@ -1,20 +1,14 @@
 import { LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, can, getToken, setToken, type Me, type ModuleManifest } from './api';
+import { colorFor, initialsOf } from './avatar';
 import { SearchPalette, type SearchTarget } from './components/SearchPalette';
 import { getModules } from './registry';
 import { realtime } from './ws';
 import { LoginView } from './views/LoginView';
+import { ProfileView } from './views/ProfileView';
 
 const COLLAPSE_KEY = 'atlas_sidebar_collapsed';
-
-const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('');
 
 export function App(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
@@ -27,6 +21,7 @@ export function App(): JSX.Element {
   const [connected, setConnected] = useState(false);
   const [collapsed, setCollapsed] = useState(localStorage.getItem(COLLAPSE_KEY) === '1');
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [tasksCount, setTasksCount] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
   const [booting, setBooting] = useState(Boolean(getToken()));
@@ -55,7 +50,9 @@ export function App(): JSX.Element {
   const nav = useMemo(() => {
     if (!me) return [];
     const active = new Set(modules.map((m) => m.name));
-    return getModules().filter((entry) => active.has(entry.module) && can(me, entry.permission));
+    return getModules().filter(
+      (entry) => (entry.core || active.has(entry.module)) && can(me, entry.permission),
+    );
   }, [me, modules]);
 
   useEffect(() => {
@@ -143,14 +140,21 @@ export function App(): JSX.Element {
     <div className="app">
       <nav className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Módulos">
         <div className="side-head">
-          <div className="avatar" title={connected ? 'Ligado em tempo real' : 'Sem ligação em tempo real'}>
+          <button
+            type="button"
+            className="avatar"
+            style={{ background: colorFor(me.display_name, me.avatar_color) }}
+            onClick={() => setProfileOpen(true)}
+            title="O meu perfil"
+            aria-label="Abrir o meu perfil"
+          >
             {initialsOf(me.display_name)}
             <span
               className={`status-dot ${connected ? 'online' : ''}`}
               role="status"
               aria-label={connected ? 'Ligado' : 'Offline'}
             />
-          </div>
+          </button>
           <div className="hello">
             <span className="hi">Olá!</span>
             <strong>{me.display_name}</strong>
@@ -220,6 +224,13 @@ export function App(): JSX.Element {
           modules={modules}
           onNavigate={navigate}
           onClose={() => setPaletteOpen(false)}
+        />
+      )}
+      {profileOpen && (
+        <ProfileView
+          me={me}
+          onClose={() => setProfileOpen(false)}
+          onUpdated={() => void api<Me>('GET', '/auth/me').then(setMe)}
         />
       )}
     </div>

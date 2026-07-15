@@ -61,6 +61,18 @@ export async function createUser(
   return id;
 }
 
+export const ROLES = ['admin', 'manager', 'member', 'cashier'] as const;
+export type Role = (typeof ROLES)[number];
+
+export async function setPassword(db: DB, userId: string, password: string): Promise<void> {
+  const hash = await hashPassword(password);
+  db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+    hash,
+    now(),
+    userId,
+  );
+}
+
 export function createSession(
   db: DB,
   userId: string,

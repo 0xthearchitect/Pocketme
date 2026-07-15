@@ -8,8 +8,10 @@ import {
   findUserByUsername,
   requirePermission,
   revokeSession,
+  setPassword,
   verifyPassword,
 } from '../auth.js';
+import { now } from '../db.js';
 
 const credentialsSchema = z.object({
   username: z.string().min(3).max(64).regex(/^[a-z0-9_.-]+$/i),
@@ -85,13 +87,74 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     { schema: { tags: ['auth'], summary: 'Sessão atual' }, preHandler: requirePermission() },
     async (req) => {
       const u = req.user!;
+      const row = app.db.prepare('SELECT avatar_color FROM users WHERE id = ?').get(u.id) as
+        | { avatar_color: string | null }
+        | undefined;
       return {
         id: u.id,
         username: u.username,
         display_name: u.displayName,
+        avatar_color: row?.avatar_color ?? null,
         role: u.role,
         permissions: [...u.permissions].sort(),
       };
+    },
+  );
+
+  r.patch(
+    '/auth/me',
+    {
+      schema: {
+        tags: ['auth'],
+        summary: 'Atualizar o próprio perfil',
+        body: z.object({
+          display_name: z.string().min(1).max(128).optional(),
+          avatar_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+        }),
+      },
+      preHandler: requirePermission(),
+    },
+    async (req) => {
+      const b = req.body;
+      const current = app.db
+        .prepare('SELECT display_name, avatar_color FROM users WHERE id = ?')
+        .get(req.user!.id) as { display_name: string; avatar_color: string | null };
+      app.db
+        .prepare('UPDATE users SET display_name = ?, avatar_color = ?, updated_at = ? WHERE id = ?')
+        .run(
+          b.display_name ?? current.display_name,
+          b.avatar_color === undefined ? current.avatar_color : b.avatar_color,
+          now(),
+          req.user!.id,
+        );
+      app.audit(req, 'profile.update', 'user', req.user!.id);
+      return { ok: true };
+    },
+  );
+
+  r.post(
+    '/auth/password',
+    {
+      schema: {
+        tags: ['auth'],
+        summary: 'Mudar a própria password',
+        body: z.object({
+          current_password: z.string().min(1).max(256),
+          new_password: z.string().min(8).max(256),
+        }),
+      },
+      preHandler: requirePermission(),
+    },
+    async (req, reply) => {
+      const row = app.db
+        .prepare('SELECT password_hash FROM users WHERE id = ?')
+        .get(req.user!.id) as { password_hash: string };
+      if (!(await verifyPassword(row.password_hash, req.body.current_password))) {
+        return reply.code(403).send({ error: 'Password atual incorreta' });
+      }
+      await setPassword(app.db, req.user!.id, req.body.new_password);
+      app.audit(req, 'profile.password_change', 'user', req.user!.id);
+      return { ok: true };
     },
   );
 

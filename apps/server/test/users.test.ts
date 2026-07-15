@@ -1,0 +1,139 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { auth, bootstrapAdmin, createUserAs, login, makeApp } from './helpers.js';
+
+describe('gestão de utilizadores e perfil', () => {
+  let app: FastifyInstance;
+  let admin: string;
+
+  beforeEach(async () => {
+    app = await makeApp();
+    admin = await bootstrapAdmin(app);
+  });
+  afterEach(async () => {
+    await app.close();
+  });
+
+  const createUser = async (username: string, role: string): Promise<string> => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/users',
+      headers: auth(admin),
+      payload: { username, password: `${username}-pass-123`, role },
+    });
+    return res.json().id as string;
+  };
+
+  it('admin muda o papel de um utilizador', async () => {
+    const id = await createUser('joana', 'member');
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/users/${id}`,
+      headers: auth(admin),
+      payload: { role: 'manager' },
+    });
+    expect(patch.statusCode).toBe(200);
+    const list = await app.inject({ method: 'GET', url: '/users', headers: auth(admin) });
+    const joana = list.json().find((u: { id: string }) => u.id === id);
+    expect(joana.role).toBe('manager');
+  });
+
+  it('desativar um utilizador revoga a sessão e bloqueia o login', async () => {
+    const id = await createUser('rui', 'member');
+    const ruiToken = await login(app, 'rui', 'rui-pass-123');
+
+    // sessão válida antes
+    expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(ruiToken) })).statusCode).toBe(200);
+
+    await app.inject({ method: 'PATCH', url: `/users/${id}`, headers: auth(admin), payload: { active: false } });
+
+    // sessão revogada
+    expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(ruiToken) })).statusCode).toBe(401);
+    // login bloqueado
+    const relogin = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      payload: { username: 'rui', password: 'rui-pass-123' },
+    });
+    expect(relogin.statusCode).toBe(401);
+
+    // não aparece na lista por omissão, aparece com include_inactive
+    const active = await app.inject({ method: 'GET', url: '/users', headers: auth(admin) });
+    expect(active.json().some((u: { id: string }) => u.id === id)).toBe(false);
+    const all = await app.inject({ method: 'GET', url: '/users?include_inactive=true', headers: auth(admin) });
+    expect(all.json().find((u: { id: string }) => u.id === id).active).toBe(0);
+  });
+
+  it('admin não se pode desativar a si próprio', async () => {
+    const me = await app.inject({ method: 'GET', url: '/auth/me', headers: auth(admin) });
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/users/${me.json().id}`,
+      headers: auth(admin),
+      payload: { active: false },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('admin repõe a password; a nova funciona e a antiga não', async () => {
+    await createUser('tita', 'member');
+    const id = (await app.inject({ method: 'GET', url: '/users', headers: auth(admin) }))
+      .json()
+      .find((u: { username: string }) => u.username === 'tita').id;
+
+    await app.inject({
+      method: 'POST',
+      url: `/users/${id}/password`,
+      headers: auth(admin),
+      payload: { password: 'nova-pass-456' },
+    });
+
+    const old = await app.inject({ method: 'POST', url: '/auth/login', payload: { username: 'tita', password: 'tita-pass-123' } });
+    expect(old.statusCode).toBe(401);
+    const neu = await app.inject({ method: 'POST', url: '/auth/login', payload: { username: 'tita', password: 'nova-pass-456' } });
+    expect(neu.statusCode).toBe(200);
+  });
+
+  it('o próprio muda nome, cor de avatar e password', async () => {
+    const token = await createUserAs(app, admin, 'zeca', 'member');
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: '/auth/me',
+      headers: auth(token),
+      payload: { display_name: 'Zeca Silva', avatar_color: '#3b82f6' },
+    });
+    expect(patch.statusCode).toBe(200);
+    const me = await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) });
+    expect(me.json().display_name).toBe('Zeca Silva');
+    expect(me.json().avatar_color).toBe('#3b82f6');
+
+    // password errada → 403
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/auth/password',
+      headers: auth(token),
+      payload: { current_password: 'errada', new_password: 'zeca-nova-789' },
+    });
+    expect(wrong.statusCode).toBe(403);
+    // password certa → 200 e passa a valer
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/auth/password',
+      headers: auth(token),
+      payload: { current_password: 'zeca-pass-123', new_password: 'zeca-nova-789' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { username: 'zeca', password: 'zeca-nova-789' } })).statusCode).toBe(200);
+  });
+
+  it('membro sem users:manage não edita utilizadores', async () => {
+    const memberToken = await createUserAs(app, admin, 'simples', 'member');
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/users/qualquer',
+      headers: auth(memberToken),
+      payload: { role: 'admin' },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+});

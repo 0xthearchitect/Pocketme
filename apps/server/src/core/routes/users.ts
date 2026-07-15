@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { createUser, findUserByUsername, requirePermission } from '../auth.js';
+import { createUser, findUserByUsername, requirePermission, ROLES, setPassword } from '../auth.js';
+import { now } from '../db.js';
+
+const roleEnum = z.enum(ROLES);
 
 export function registerUserRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -9,15 +12,21 @@ export function registerUserRoutes(app: FastifyInstance): void {
   r.get(
     '/users',
     {
-      schema: { tags: ['users'], summary: 'Listar utilizadores' },
+      schema: {
+        tags: ['users'],
+        summary: 'Listar utilizadores',
+        querystring: z.object({ include_inactive: z.coerce.boolean().default(false) }),
+      },
       preHandler: requirePermission('users:read'),
     },
-    async () => {
+    async (req) => {
+      const where = req.query.include_inactive ? '1=1' : 'u.deleted_at IS NULL';
       return app.db
         .prepare(
-          `SELECT u.id, u.username, u.display_name, r.name AS role, u.created_at
+          `SELECT u.id, u.username, u.display_name, u.avatar_color, r.name AS role,
+                  u.created_at, (u.deleted_at IS NULL) AS active
            FROM users u JOIN roles r ON r.id = u.role_id
-           WHERE u.deleted_at IS NULL ORDER BY u.username`,
+           WHERE ${where} ORDER BY u.username`,
         )
         .all();
     },
@@ -51,6 +60,86 @@ export function registerUserRoutes(app: FastifyInstance): void {
       });
       app.audit(req, 'user.create', 'user', id, { username, role });
       return reply.code(201).send({ id, username, role });
+    },
+  );
+
+  r.patch(
+    '/users/:id',
+    {
+      schema: {
+        tags: ['users'],
+        summary: 'Atualizar utilizador (papel, nome, ativar/desativar)',
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          display_name: z.string().min(1).max(128).optional(),
+          role: roleEnum.optional(),
+          active: z.boolean().optional(),
+        }),
+      },
+      preHandler: requirePermission('users:manage'),
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const user = app.db
+        .prepare('SELECT id, display_name, role_id FROM users WHERE id = ?')
+        .get(id) as { id: string; display_name: string; role_id: string } | undefined;
+      if (!user) return reply.code(404).send({ error: 'Utilizador não encontrado' });
+      // Evita que um admin se tranque a si próprio fora (desativar/despromover a si).
+      if (id === req.user!.id && (req.body.active === false || req.body.role !== undefined)) {
+        return reply.code(400).send({ error: 'Não podes alterar o teu próprio papel/estado aqui' });
+      }
+      const b = req.body;
+      let roleId = user.role_id;
+      if (b.role) {
+        const role = app.db.prepare('SELECT id FROM roles WHERE name = ?').get(b.role) as
+          | { id: string }
+          | undefined;
+        if (!role) return reply.code(400).send({ error: 'Papel inválido' });
+        roleId = role.id;
+      }
+      app.db
+        .prepare(
+          `UPDATE users SET display_name = ?, role_id = ?,
+             deleted_at = CASE WHEN ? IS NULL THEN deleted_at WHEN ? THEN NULL ELSE ? END,
+             updated_at = ?
+           WHERE id = ?`,
+        )
+        .run(
+          b.display_name ?? user.display_name,
+          roleId,
+          b.active === undefined ? null : 1,
+          b.active ? 1 : 0,
+          now(),
+          now(),
+          id,
+        );
+      if (b.active === false) {
+        // Sessões do desativado deixam de valer.
+        app.db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), id);
+      }
+      app.audit(req, 'user.update', 'user', id, b);
+      return { ok: true };
+    },
+  );
+
+  r.post(
+    '/users/:id/password',
+    {
+      schema: {
+        tags: ['users'],
+        summary: 'Repor password de um utilizador (admin)',
+        params: z.object({ id: z.string() }),
+        body: z.object({ password: z.string().min(8).max(256) }),
+      },
+      preHandler: requirePermission('users:manage'),
+    },
+    async (req, reply) => {
+      const user = app.db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
+      if (!user) return reply.code(404).send({ error: 'Utilizador não encontrado' });
+      await setPassword(app.db, req.params.id, req.body.password);
+      app.db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), req.params.id);
+      app.audit(req, 'user.password_reset', 'user', req.params.id);
+      return { ok: true };
     },
   );
 }

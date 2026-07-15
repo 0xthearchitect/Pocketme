@@ -122,7 +122,32 @@ button, input, textarea, select { font: inherit; color: inherit; }
   background: var(--danger);
   border: 2px solid #16205a;
 }
+.avatar { cursor: pointer; padding: 0; }
 .avatar .status-dot.online { background: var(--ok); }
+
+/* avatar pequeno em listas (utilizadores) + dot de presença */
+.user-chip-avatar {
+  position: relative;
+  width: 30px; height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 700; color: #fff;
+}
+.user-chip-avatar .status-dot {
+  position: absolute; bottom: -1px; right: -1px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--danger); border: 2px solid var(--bg-1);
+}
+.user-chip-avatar .status-dot.online { background: var(--ok); }
+
+.profile-avatar {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 20px; font-weight: 700; color: #fff;
+}
+.color-swatch { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; }
 .hello { min-width: 0; flex: 1; line-height: 1.2; }
 .hello .hi { display: block; font-size: 11px; color: var(--text-dim); }
 .hello strong { font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

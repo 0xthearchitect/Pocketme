@@ -14,6 +14,8 @@ export interface NavEntry {
   permission: string;
   /** Ordenação estável entre core e overlays. */
   order: number;
+  /** Módulo de plataforma (sempre presente, não depende de /modules). */
+  core?: boolean;
   render: (focusId?: string) => JSX.Element;
 }
 

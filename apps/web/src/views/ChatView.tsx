@@ -1,6 +1,7 @@
 import { Hash, Plus, SendHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
+import { colorFor } from '../avatar';
 import { realtime } from '../ws';
 
 interface Channel {
@@ -131,7 +132,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
           {messages.map((message) => (
             <div key={message.id} className="msg">
               <span className="meta">
-                <span className="author">{message.author}</span>{' '}
+                <span className="author" style={{ color: colorFor(message.author) }}>{message.author}</span>{' '}
                 {new Date(message.created_at).toLocaleTimeString('pt-PT', {
                   hour: '2-digit',
                   minute: '2-digit',

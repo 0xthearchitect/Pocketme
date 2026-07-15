@@ -19,6 +19,7 @@ import type { Config } from './core/config.js';
 import { openDb, type DB, type EmbeddedMigration } from './core/db.js';
 import { EventBus } from './core/events.js';
 import { isModuleActive, type AtlasModule } from './core/modules.js';
+import { registerPresence } from './core/presence.js';
 import { registerAuthRoutes } from './core/routes/auth.js';
 import { registerWsRoute } from './core/routes/ws.js';
 import { registerMetaRoutes } from './core/routes/meta.js';
@@ -54,6 +55,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   app.decorate('config', config);
   app.decorate('db', db ?? (await openDb(config.dbPath, extraMigrations)));
   app.decorate('events', new EventBus());
+  registerPresence(app);
   app.addHook('onClose', async () => {
     app.db.close();
   });

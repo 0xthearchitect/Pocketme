@@ -2,6 +2,7 @@ import type { Config } from './config.js';
 import type { DB } from './db.js';
 import type { EventBus } from './events.js';
 import type { ModuleManifest } from './modules.js';
+import type { PresenceTracker } from './presence.js';
 
 export interface AuthUser {
   id: string;
@@ -17,6 +18,7 @@ declare module 'fastify' {
     db: DB;
     config: Config;
     events: EventBus;
+    presence: PresenceTracker;
     activeModules: ModuleManifest[];
     audit: (
       req: import('fastify').FastifyRequest,
