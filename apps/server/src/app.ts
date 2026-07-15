@@ -16,7 +16,7 @@ import {
 import { registerAudit } from './core/audit.js';
 import { registerAuthHook } from './core/auth.js';
 import type { Config } from './core/config.js';
-import { openDb, type DB } from './core/db.js';
+import { openDb, type DB, type EmbeddedMigration } from './core/db.js';
 import { EventBus } from './core/events.js';
 import { isModuleActive, type AtlasModule } from './core/modules.js';
 import { registerAuthRoutes } from './core/routes/auth.js';
@@ -24,23 +24,26 @@ import { registerWsRoute } from './core/routes/ws.js';
 import { registerMetaRoutes } from './core/routes/meta.js';
 import { registerUserRoutes } from './core/routes/users.js';
 import { chatModule } from './modules/chat.js';
-import { customersModule } from './modules/customers.js';
-import { productsModule } from './modules/products.js';
-import { salesModule } from './modules/sales.js';
 import { tasksModule } from './modules/tasks.js';
 import { wikiModule } from './modules/wiki.js';
 import './core/types.js';
 
-const ALL_MODULES: AtlasModule[] = [
-  wikiModule,
-  tasksModule,
-  chatModule,
-  productsModule,
-  customersModule,
-  salesModule,
-];
+// Módulos do núcleo open-source (Atlas Personal). Os módulos business são
+// injetados por um overlay (repo atlas-business) via opts.extraModules —
+// nunca importados aqui, para o core não conter código proprietário.
+const CORE_MODULES: AtlasModule[] = [wikiModule, tasksModule, chatModule];
 
-export async function buildApp(config: Config, db?: DB): Promise<FastifyInstance> {
+export interface BuildOptions {
+  /** Base de dados já aberta (ex.: testes com :memory:). */
+  db?: DB;
+  /** Módulos adicionais injetados por um overlay (ex.: business). */
+  extraModules?: AtlasModule[];
+  /** Migrações adicionais do overlay, aplicadas depois das do core. */
+  extraMigrations?: EmbeddedMigration[];
+}
+
+export async function buildApp(config: Config, options: BuildOptions = {}): Promise<FastifyInstance> {
+  const { db, extraModules = [], extraMigrations = [] } = options;
   const app = Fastify({
     logger: { level: config.logLevel },
     trustProxy: false,
@@ -49,7 +52,7 @@ export async function buildApp(config: Config, db?: DB): Promise<FastifyInstance
   app.setSerializerCompiler(serializerCompiler);
 
   app.decorate('config', config);
-  app.decorate('db', db ?? (await openDb(config.dbPath)));
+  app.decorate('db', db ?? (await openDb(config.dbPath, extraMigrations)));
   app.decorate('events', new EventBus());
   app.addHook('onClose', async () => {
     app.db.close();
@@ -87,7 +90,9 @@ export async function buildApp(config: Config, db?: DB): Promise<FastifyInstance
   registerAudit(app);
   registerAuthHook(app);
 
-  const active = ALL_MODULES.filter((m) => isModuleActive(m.manifest, config.edition));
+  const active = [...CORE_MODULES, ...extraModules].filter((m) =>
+    isModuleActive(m.manifest, config.edition),
+  );
   app.decorate('activeModules', active.map((m) => m.manifest));
 
   registerMetaRoutes(app);

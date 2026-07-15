@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import type { Config, Edition } from '../src/core/config.js';
 
-export async function makeApp(edition: Edition = 'business'): Promise<FastifyInstance> {
+export async function makeApp(edition: Edition = 'personal'): Promise<FastifyInstance> {
   const config: Config = {
     host: '127.0.0.1',
     port: 0,

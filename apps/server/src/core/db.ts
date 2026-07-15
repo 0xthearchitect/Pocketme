@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EMBEDDED_MIGRATIONS } from './migrations-embedded.js';
+import { EMBEDDED_MIGRATIONS, type EmbeddedMigration } from './migrations-embedded.js';
+
+export type { EmbeddedMigration };
 
 /**
  * Interface mínima de acesso à base de dados, satisfeita por dois drivers:
@@ -29,7 +31,7 @@ const MIGRATIONS_DIR = path.join(
   'migrations',
 );
 
-export async function openDb(dbPath: string): Promise<DB> {
+export async function openDb(dbPath: string, extraMigrations: EmbeddedMigration[] = []): Promise<DB> {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
@@ -44,7 +46,7 @@ export async function openDb(dbPath: string): Promise<DB> {
   }
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
-  migrate(db);
+  migrate(db, MIGRATIONS_DIR, extraMigrations);
   return db;
 }
 
@@ -64,7 +66,11 @@ function loadMigrations(dir: string): { version: string; sql: string }[] {
   }
 }
 
-export function migrate(db: DB, dir: string = MIGRATIONS_DIR): void {
+export function migrate(
+  db: DB,
+  dir: string = MIGRATIONS_DIR,
+  extraMigrations: EmbeddedMigration[] = [],
+): void {
   db.exec(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        version TEXT PRIMARY KEY,
@@ -76,7 +82,8 @@ export function migrate(db: DB, dir: string = MIGRATIONS_DIR): void {
       (r) => r.version,
     ),
   );
-  for (const { version, sql } of loadMigrations(dir)) {
+  // Migrações do core primeiro; overlays (ex.: business) acrescentam as suas a seguir.
+  for (const { version, sql } of [...loadMigrations(dir), ...extraMigrations]) {
     if (applied.has(version)) continue;
     db.transaction(() => {
       db.exec(sql);

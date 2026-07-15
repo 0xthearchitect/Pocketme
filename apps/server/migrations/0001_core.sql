@@ -56,6 +56,9 @@ INSERT INTO roles (id, name) VALUES
   ('role-member', 'member'),
   ('role-cashier', 'cashier');
 
+-- Permissões do núcleo open-source (Personal). As permissões business
+-- (products/stock/sales/customers) são concedidas pela migração do overlay
+-- business (0003), para o core não referir capacidades proprietárias.
 INSERT INTO role_permissions (role_id, permission) VALUES
   ('role-admin', '*'),
 
@@ -64,24 +67,12 @@ INSERT INTO role_permissions (role_id, permission) VALUES
   ('role-manager', 'wiki:read'), ('role-manager', 'wiki:write'),
   ('role-manager', 'tasks:read'), ('role-manager', 'tasks:write'),
   ('role-manager', 'chat:read'), ('role-manager', 'chat:write'),
-  ('role-manager', 'products:read'), ('role-manager', 'products:write'),
-  ('role-manager', 'customers:read'), ('role-manager', 'customers:write'),
-  ('role-manager', 'stock:read'), ('role-manager', 'stock:write'),
-  ('role-manager', 'sales:read'), ('role-manager', 'sales:create'),
 
   ('role-member', 'users:read'),
   ('role-member', 'wiki:read'), ('role-member', 'wiki:write'),
   ('role-member', 'tasks:read'), ('role-member', 'tasks:write'),
   ('role-member', 'chat:read'), ('role-member', 'chat:write'),
-  ('role-member', 'products:read'),
-  ('role-member', 'customers:read'),
-  ('role-member', 'stock:read'),
-  ('role-member', 'sales:read'),
 
   ('role-cashier', 'users:read'),
   ('role-cashier', 'chat:read'), ('role-cashier', 'chat:write'),
-  ('role-cashier', 'tasks:read'),
-  ('role-cashier', 'products:read'),
-  ('role-cashier', 'customers:read'), ('role-cashier', 'customers:write'),
-  ('role-cashier', 'stock:read'),
-  ('role-cashier', 'sales:read'), ('role-cashier', 'sales:create');
+  ('role-cashier', 'tasks:read');

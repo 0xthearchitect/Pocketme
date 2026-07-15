@@ -8,3 +8,18 @@ dist/
 coverage/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/binaries/
+
+# Overlay business (repo privado atlas-business) — nunca versionado no core OSS.
+# Quando o overlay faz uma build Business, copia estes ficheiros para cá; o
+# .gitignore garante que não entram acidentalmente no repositório público.
+apps/server/src/modules/products.ts
+apps/server/src/modules/customers.ts
+apps/server/src/modules/sales.ts
+apps/server/src/migrations-embedded-business.ts
+apps/server/src/main.business.ts
+apps/server/migrations/0003_business.sql
+apps/web/src/views/ProductsView.tsx
+apps/web/src/views/CustomersView.tsx
+apps/web/src/views/PosView.tsx
+apps/web/src/modules-business.tsx
+apps/web/src/main-business.tsx

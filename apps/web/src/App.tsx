@@ -1,46 +1,12 @@
-import {
-  CheckSquare,
-  LogOut,
-  MessageSquare,
-  Notebook,
-  Package,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-  ShoppingCart,
-  Users,
-} from 'lucide-react';
+import { LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, can, getToken, setToken, type Me, type ModuleManifest } from './api';
 import { SearchPalette, type SearchTarget } from './components/SearchPalette';
+import { getModules } from './registry';
 import { realtime } from './ws';
-import { ChatView } from './views/ChatView';
-import { CustomersView } from './views/CustomersView';
 import { LoginView } from './views/LoginView';
-import { PosView } from './views/PosView';
-import { ProductsView } from './views/ProductsView';
-import { TasksView } from './views/TasksView';
-import { WikiView } from './views/WikiView';
 
 const COLLAPSE_KEY = 'atlas_sidebar_collapsed';
-
-interface NavEntry {
-  key: string;
-  label: string;
-  icon: typeof MessageSquare;
-  module: string;
-  permission: string;
-  render: (focusId?: string) => JSX.Element;
-}
-
-const NAV: NavEntry[] = [
-  { key: 'chat', label: 'Chat', icon: MessageSquare, module: 'chat', permission: 'chat:read', render: (id) => <ChatView focusId={id} /> },
-  { key: 'tasks', label: 'Tarefas', icon: CheckSquare, module: 'tasks', permission: 'tasks:read', render: () => <TasksView /> },
-  { key: 'wiki', label: 'Wiki', icon: Notebook, module: 'wiki', permission: 'wiki:read', render: (id) => <WikiView focusSlug={id} /> },
-  { key: 'pos', label: 'Vendas (POS)', icon: ShoppingCart, module: 'sales', permission: 'sales:create', render: () => <PosView /> },
-  { key: 'products', label: 'Produtos & Stock', icon: Package, module: 'products', permission: 'products:read', render: () => <ProductsView /> },
-  { key: 'customers', label: 'Clientes', icon: Users, module: 'customers', permission: 'customers:read', render: () => <CustomersView /> },
-];
 
 const initialsOf = (name: string): string =>
   name
@@ -89,7 +55,7 @@ export function App(): JSX.Element {
   const nav = useMemo(() => {
     if (!me) return [];
     const active = new Set(modules.map((m) => m.name));
-    return NAV.filter((entry) => active.has(entry.module) && can(me, entry.permission));
+    return getModules().filter((entry) => active.has(entry.module) && can(me, entry.permission));
   }, [me, modules]);
 
   useEffect(() => {

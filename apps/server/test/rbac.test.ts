@@ -14,22 +14,35 @@ describe('RBAC', () => {
     await app.close();
   });
 
-  it('cashier pode vender mas não pode criar produtos nem ler auditoria', async () => {
+  it('cashier não pode escrever na wiki nem ler auditoria, mas usa o chat', async () => {
     const cashierToken = await createUserAs(app, adminToken, 'caixa1', 'cashier');
 
-    const createProduct = await app.inject({
+    // cashier não tem wiki:read/write no core Personal
+    const createPage = await app.inject({
       method: 'POST',
-      url: '/products',
+      url: '/wiki',
       headers: auth(cashierToken),
-      payload: { sku: 'X1', name: 'Produto X', price_cents: 100 },
+      payload: { slug: 'x1', title: 'Página X', content: '' },
     });
-    expect(createProduct.statusCode).toBe(403);
+    expect(createPage.statusCode).toBe(403);
 
     const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(cashierToken) });
     expect(audit.statusCode).toBe(403);
 
-    const products = await app.inject({ method: 'GET', url: '/products', headers: auth(cashierToken) });
-    expect(products.statusCode).toBe(200);
+    // ...mas tem chat:read
+    const channels = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(cashierToken) });
+    expect(channels.statusCode).toBe(200);
+  });
+
+  it('member pode ler e escrever na wiki', async () => {
+    const memberToken = await createUserAs(app, adminToken, 'membro-wiki', 'member');
+    const created = await app.inject({
+      method: 'POST',
+      url: '/wiki',
+      headers: auth(memberToken),
+      payload: { slug: 'nota', title: 'Nota', content: 'olá' },
+    });
+    expect(created.statusCode).toBe(201);
   });
 
   it('member não pode gerir utilizadores; admin pode', async () => {

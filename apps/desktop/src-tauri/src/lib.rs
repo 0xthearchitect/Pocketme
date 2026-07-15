@@ -26,7 +26,7 @@ pub fn run() {
                 .sidecar("atlas-server")?
                 .env("ATLAS_PORT", SIDECAR_PORT)
                 .env("ATLAS_HOST", "127.0.0.1")
-                .env("ATLAS_EDITION", "business")
+                .env("ATLAS_EDITION", "personal")
                 .env("ATLAS_DB", db_path.to_string_lossy().to_string())
                 .env("ATLAS_PARENT_PID", std::process::id().to_string())
                 .spawn()?;
