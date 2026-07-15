@@ -13,6 +13,14 @@ Ambas partilham a mesma [arquitetura](02_Arquitetura.md), [API](08_API.md),
 camada de [IA local](10_IA.md) e [segurança](14_Seguranca.md). A edição paga
 acrescenta módulos, não substitui o núcleo.
 
+## Implementação — duas repositórios
+A separação é **física**, em duas repos (ver [ADR-0002](adr/0002-divisao-open-core.md)):
+- **`atlas`** (público, OSS) = **Personal**: plataforma + chat/tarefas/wiki + web/desktop.
+- **`atlas-business`** (privado, proprietário) = overlay que traz o `atlas`
+  como submodule e injeta os módulos business via os pontos de extensão do core
+  (`buildApp({ extraModules, extraMigrations })` no servidor; `registerModule`
+  na web). O código proprietário nunca entra no repo público.
+
 ## Atlas Personal (Open-Source)
 Gratuita e auto-hospedável. Foco em comunicação e produtividade pessoal com IA
 local.

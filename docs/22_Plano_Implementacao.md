@@ -6,6 +6,11 @@ só-documentação para código a funcionar. Stack fixada na
 [ADR-0001](adr/0001-stack-tecnologica.md): Node 20 + TypeScript + Fastify +
 SQLite, monorepo npm workspaces.
 
+> **Divisão open-core (2026-07-15):** o produto foi separado em duas repos
+> ([ADR-0002](adr/0002-divisao-open-core.md)) — este repo é o **Atlas Personal**
+> (OSS); o **Atlas Business** vive na repo privada `atlas-business` como overlay.
+> O foco de desenvolvimento atual é a edição **Personal**.
+
 ## Estrutura do repositório
 
 ```

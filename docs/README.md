@@ -59,6 +59,7 @@ Ver [21 — Edições](21_Edicoes.md).
 
 ### Decisões de arquitetura (ADR)
 - [ADR-0001 — Stack tecnológica](adr/0001-stack-tecnologica.md)
+- [ADR-0002 — Divisão open-core (2 repos)](adr/0002-divisao-open-core.md)
 
 ## Convenção dos documentos
 Cada documento segue o mesmo esqueleto: Visão geral, Requisitos funcionais,
