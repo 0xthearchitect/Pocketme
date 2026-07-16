@@ -50,7 +50,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { username, password, display_name, role } = req.body;
       if (findUserByUsername(app.db, username)) {
-        return reply.code(409).send({ error: 'Username já existe' });
+        return reply.code(409).send({ error: 'Username already exists' });
       }
       const id = await createUser(app.db, {
         username,
@@ -83,10 +83,10 @@ export function registerUserRoutes(app: FastifyInstance): void {
       const user = app.db
         .prepare('SELECT id, display_name, role_id FROM users WHERE id = ?')
         .get(id) as { id: string; display_name: string; role_id: string } | undefined;
-      if (!user) return reply.code(404).send({ error: 'Utilizador não encontrado' });
+      if (!user) return reply.code(404).send({ error: 'User not found' });
       // Evita que um admin se tranque a si próprio fora (desativar/despromover a si).
       if (id === req.user!.id && (req.body.active === false || req.body.role !== undefined)) {
-        return reply.code(400).send({ error: 'Não podes alterar o teu próprio papel/estado aqui' });
+        return reply.code(400).send({ error: "You can't change your own role/status here" });
       }
       const b = req.body;
       let roleId = user.role_id;
@@ -94,7 +94,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
         const role = app.db.prepare('SELECT id FROM roles WHERE name = ?').get(b.role) as
           | { id: string }
           | undefined;
-        if (!role) return reply.code(400).send({ error: 'Papel inválido' });
+        if (!role) return reply.code(400).send({ error: 'Invalid role' });
         roleId = role.id;
       }
       app.db
@@ -135,7 +135,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
     },
     async (req, reply) => {
       const user = app.db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
-      if (!user) return reply.code(404).send({ error: 'Utilizador não encontrado' });
+      if (!user) return reply.code(404).send({ error: 'User not found' });
       await setPassword(app.db, req.params.id, req.body.password);
       app.db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), req.params.id);
       app.audit(req, 'user.password_reset', 'user', req.params.id);

@@ -21,16 +21,18 @@ const normalize = (s: string): string =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
-export function SearchPalette({
+/**
+ * Campo de pesquisa e resultados, sem chrome à volta. Quem chama decide o
+ * invólucro: modal no browser, cartão do painel no pocket.
+ */
+export function SearchBody({
   me,
   modules,
   onNavigate,
-  onClose,
 }: {
   me: Me;
   modules: ModuleManifest[];
   onNavigate: (target: SearchTarget) => void;
-  onClose: () => void;
 }): JSX.Element {
   const [items, setItems] = useState<Item[]>([]);
   const [query, setQuery] = useState('');
@@ -48,7 +50,7 @@ export function SearchPalette({
       wants.push(
         api<{ id: string; name: string }[]>('GET', '/chat/channels').then((rows) =>
           rows.map((c) => ({
-            group: 'Canais', icon: Hash, label: c.name,
+            group: 'Channels', icon: Hash, label: c.name,
             target: { view: 'chat', focusId: c.id },
           })),
         ),
@@ -68,7 +70,7 @@ export function SearchPalette({
       wants.push(
         api<{ id: string; title: string; status: string }[]>('GET', '/tasks').then((rows) =>
           rows.map((t) => ({
-            group: 'Tarefas', icon: CheckSquare, label: t.title, sub: t.status,
+            group: 'Tasks', icon: CheckSquare, label: t.title, sub: t.status,
             target: { view: 'tasks' },
           })),
         ),
@@ -78,7 +80,7 @@ export function SearchPalette({
       wants.push(
         api<{ id: string; sku: string; name: string }[]>('GET', '/products').then((rows) =>
           rows.map((p) => ({
-            group: 'Produtos', icon: Package, label: p.name, sub: p.sku,
+            group: 'Products', icon: Package, label: p.name, sub: p.sku,
             target: { view: 'products' },
           })),
         ),
@@ -88,7 +90,7 @@ export function SearchPalette({
       wants.push(
         api<{ id: string; name: string }[]>('GET', '/customers').then((rows) =>
           rows.map((c) => ({
-            group: 'Clientes', icon: Users, label: c.name,
+            group: 'Customers', icon: Users, label: c.name,
             target: { view: 'customers' },
           })),
         ),
@@ -110,57 +112,81 @@ export function SearchPalette({
   useEffect(() => setSelected(0), [query]);
 
   const go = (item: Item | undefined): void => {
-    if (!item) return;
-    onNavigate(item.target);
-    onClose();
+    if (item) onNavigate(item.target);
   };
 
   let lastGroup = '';
   return (
-    <div className="palette-overlay" onMouseDown={onClose} role="dialog" aria-label="Pesquisa">
+    <div className="search-body">
+      <input
+        ref={inputRef}
+        className="search-input"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search channels, pages, tasks, products…"
+        aria-label="Search"
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setSelected((s) => Math.min(s + 1, filtered.length - 1));
+          }
+          if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setSelected((s) => Math.max(s - 1, 0));
+          }
+          if (event.key === 'Enter') go(filtered[selected]);
+        }}
+      />
+      <div className="palette-results">
+        {filtered.map((item, index) => {
+          const Icon = item.icon;
+          const header = item.group !== lastGroup ? item.group : null;
+          lastGroup = item.group;
+          return (
+            <div key={`${item.group}-${item.label}-${index}`}>
+              {header && <div className="palette-group">{header}</div>}
+              <button
+                type="button"
+                className={`palette-item ${index === selected ? 'selected' : ''}`}
+                onClick={() => go(item)}
+                onMouseEnter={() => setSelected(index)}
+              >
+                <Icon size={15} aria-hidden />
+                <span>{item.label}</span>
+                {item.sub && <span className="sub">{item.sub}</span>}
+              </button>
+            </div>
+          );
+        })}
+        {filtered.length === 0 && <p className="empty-state">No results.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A pesquisa como modal — o shell de página inteira (browser). */
+export function SearchPalette({
+  me,
+  modules,
+  onNavigate,
+  onClose,
+}: {
+  me: Me;
+  modules: ModuleManifest[];
+  onNavigate: (target: SearchTarget) => void;
+  onClose: () => void;
+}): JSX.Element {
+  return (
+    <div className="palette-overlay" onMouseDown={onClose} role="dialog" aria-label="Search">
       <div className="palette" onMouseDown={(event) => event.stopPropagation()}>
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Procurar canais, páginas, tarefas, produtos…"
-          aria-label="Procurar"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') onClose();
-            if (event.key === 'ArrowDown') {
-              event.preventDefault();
-              setSelected((s) => Math.min(s + 1, filtered.length - 1));
-            }
-            if (event.key === 'ArrowUp') {
-              event.preventDefault();
-              setSelected((s) => Math.max(s - 1, 0));
-            }
-            if (event.key === 'Enter') go(filtered[selected]);
+        <SearchBody
+          me={me}
+          modules={modules}
+          onNavigate={(target) => {
+            onNavigate(target);
+            onClose();
           }}
         />
-        <div className="palette-results">
-          {filtered.map((item, index) => {
-            const Icon = item.icon;
-            const header = item.group !== lastGroup ? item.group : null;
-            lastGroup = item.group;
-            return (
-              <div key={`${item.group}-${item.label}-${index}`}>
-                {header && <div className="palette-group">{header}</div>}
-                <button
-                  type="button"
-                  className={`palette-item ${index === selected ? 'selected' : ''}`}
-                  onClick={() => go(item)}
-                  onMouseEnter={() => setSelected(index)}
-                >
-                  <Icon size={15} aria-hidden />
-                  <span>{item.label}</span>
-                  {item.sub && <span className="sub">{item.sub}</span>}
-                </button>
-              </div>
-            );
-          })}
-          {filtered.length === 0 && <p className="empty-state">Sem resultados.</p>}
-        </div>
       </div>
     </div>
   );

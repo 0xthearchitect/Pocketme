@@ -51,7 +51,7 @@ export async function createUser(
   const role = db.prepare('SELECT id FROM roles WHERE name = ?').get(input.role) as
     | { id: string }
     | undefined;
-  if (!role) throw new Error(`Papel desconhecido: ${input.role}`);
+  if (!role) throw new Error(`Unknown role: ${input.role}`);
   const id = newId();
   const passwordHash = await hashPassword(input.password);
   db.prepare(
@@ -149,10 +149,10 @@ export function hasPermission(user: AuthUser, permission: string): boolean {
 export function requirePermission(permission?: string) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!req.user) {
-      return reply.code(401).send({ error: 'Autenticação necessária' });
+      return reply.code(401).send({ error: 'Authentication required' });
     }
     if (permission && !hasPermission(req.user, permission)) {
-      return reply.code(403).send({ error: `Permissão em falta: ${permission}` });
+      return reply.code(403).send({ error: `Missing permission: ${permission}` });
     }
   };
 }

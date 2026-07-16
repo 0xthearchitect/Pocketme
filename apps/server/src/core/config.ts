@@ -15,7 +15,7 @@ export interface Config {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const edition = env.POCKETME_EDITION ?? 'personal';
   if (edition !== 'personal' && edition !== 'business') {
-    throw new Error(`POCKETME_EDITION inválida: "${edition}" (personal | business)`);
+    throw new Error(`Invalid POCKETME_EDITION: "${edition}" (personal | business)`);
   }
   return {
     host: env.POCKETME_HOST ?? '127.0.0.1',

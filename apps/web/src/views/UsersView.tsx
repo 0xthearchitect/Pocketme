@@ -62,11 +62,11 @@ export function UsersView(): JSX.Element {
   };
 
   const resetPassword = async (user: User): Promise<void> => {
-    const pw = prompt(`Nova password para ${user.display_name} (mín. 8 caracteres):`);
+    const pw = prompt(`New password for ${user.display_name} (min. 8 characters):`);
     if (!pw) return;
     try {
       await api('POST', `/users/${user.id}/password`, { password: pw });
-      alert('Password reposta.');
+      alert('Password reset.');
     } catch (err) {
       setError((err as Error).message);
     }
@@ -78,16 +78,16 @@ export function UsersView(): JSX.Element {
         <div style={{ marginBottom: 16 }}>
           {!showForm ? (
             <button type="button" className="btn primary" onClick={() => setShowForm(true)}>
-              <Plus size={15} aria-hidden /> Novo utilizador
+              <Plus size={15} aria-hidden /> New user
             </button>
           ) : (
             <form className="card row" style={{ flexWrap: 'wrap' }} onSubmit={(e) => void create(e)}>
               <label className="field" style={{ margin: 0 }}>
-                <span className="label-text">Utilizador</span>
+                <span className="label-text">Username</span>
                 <input className="input" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required minLength={3} />
               </label>
               <label className="field" style={{ margin: 0, flex: 1, minWidth: 140 }}>
-                <span className="label-text">Nome</span>
+                <span className="label-text">Name</span>
                 <input className="input" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
               </label>
               <label className="field" style={{ margin: 0 }}>
@@ -95,13 +95,13 @@ export function UsersView(): JSX.Element {
                 <input className="input" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={8} />
               </label>
               <label className="field" style={{ margin: 0 }}>
-                <span className="label-text">Papel</span>
+                <span className="label-text">Role</span>
                 <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
               </label>
-              <button type="submit" className="btn primary" style={{ alignSelf: 'flex-end' }}>Criar</button>
-              <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => setShowForm(false)}>Cancelar</button>
+              <button type="submit" className="btn primary" style={{ alignSelf: 'flex-end' }}>Create</button>
+              <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => setShowForm(false)}>Cancel</button>
             </form>
           )}
         </div>
@@ -111,10 +111,10 @@ export function UsersView(): JSX.Element {
         <table className="table">
           <thead>
             <tr>
-              <th>Utilizador</th>
-              <th>Papel</th>
-              <th>Estado</th>
-              {manage && <th aria-label="Ações" />}
+              <th>User</th>
+              <th>Role</th>
+              <th>Status</th>
+              {manage && <th aria-label="Actions" />}
             </tr>
           </thead>
           <tbody>
@@ -142,16 +142,16 @@ export function UsersView(): JSX.Element {
                   )}
                 </td>
                 <td>
-                  <span className={`badge ${user.active ? 'ok' : ''}`}>{online.has(user.id) ? 'online' : user.active ? 'ativo' : 'inativo'}</span>
+                  <span className={`badge ${user.active ? 'ok' : ''}`}>{online.has(user.id) ? 'online' : user.active ? 'active' : 'inactive'}</span>
                 </td>
                 {manage && (
                   <td className="num">
                     {user.id !== me?.id && (
                       <span className="row" style={{ justifyContent: 'flex-end' }}>
-                        <button type="button" className="btn ghost icon" title="Repor password" aria-label={`Repor password de ${user.display_name}`} onClick={() => void resetPassword(user)}>
+                        <button type="button" className="btn ghost icon" title="Reset password" aria-label={`Reset password for ${user.display_name}`} onClick={() => void resetPassword(user)}>
                           <KeyRound size={15} />
                         </button>
-                        <button type="button" className={`btn ghost icon ${user.active ? 'danger' : ''}`} title={user.active ? 'Desativar' : 'Reativar'} aria-label={user.active ? `Desativar ${user.display_name}` : `Reativar ${user.display_name}`} onClick={() => void toggleActive(user)}>
+                        <button type="button" className={`btn ghost icon ${user.active ? 'danger' : ''}`} title={user.active ? 'Deactivate' : 'Reactivate'} aria-label={user.active ? `Deactivate ${user.display_name}` : `Reactivate ${user.display_name}`} onClick={() => void toggleActive(user)}>
                           {user.active ? <UserX size={15} /> : <UserCheck size={15} />}
                         </button>
                       </span>

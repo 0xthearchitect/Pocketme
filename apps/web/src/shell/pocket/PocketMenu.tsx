@@ -19,7 +19,7 @@ export function PocketMenu({
   onOpen: (key: string) => void;
 }): JSX.Element {
   return (
-    <nav className="pocket-menu" aria-label="Módulos">
+    <nav className="pocket-menu" aria-label="Modules">
       <div className="pocket-menu-items">
         {nav.map((entry) => {
           const Icon = entry.icon;

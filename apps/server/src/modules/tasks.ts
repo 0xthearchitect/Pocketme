@@ -103,7 +103,7 @@ export const tasksModule: AtlasModule = {
         const task = app.db
           .prepare('SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id) as Record<string, unknown> | undefined;
-        if (!task) return reply.code(404).send({ error: 'Tarefa não encontrada' });
+        if (!task) return reply.code(404).send({ error: 'Task not found' });
         const b = req.body;
         app.db
           .prepare(
@@ -138,7 +138,7 @@ export const tasksModule: AtlasModule = {
         const result = app.db
           .prepare('UPDATE tasks SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
           .run(now(), req.params.id);
-        if (result.changes === 0) return reply.code(404).send({ error: 'Tarefa não encontrada' });
+        if (result.changes === 0) return reply.code(404).send({ error: 'Task not found' });
         return { ok: true };
       },
     );

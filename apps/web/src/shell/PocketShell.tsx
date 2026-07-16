@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../api';
-import { SearchPalette } from '../components/SearchPalette';
+import { SearchBody } from '../components/SearchPalette';
 import {
   getWindowSize,
   hideWindow,
@@ -8,14 +8,16 @@ import {
   setWindowSize,
   startResizeDragging,
 } from '../desktop/tauri';
-import { ProfileView } from '../views/ProfileView';
+import { ProfileBody } from '../views/ProfileView';
 import { ContentPane } from './desk/ContentPane';
+import { DeskCard } from './desk/DeskCard';
 import { PocketFooter } from './pocket/PocketFooter';
 import { PocketFrame } from './pocket/PocketFrame';
 import { PocketHeader } from './pocket/PocketHeader';
 import { PocketMenu } from './pocket/PocketMenu';
 import { PocketSearch } from './pocket/PocketSearch';
 import type { AtlasSession } from './useAtlasSession';
+import { useSearchShortcut } from './useSearchShortcut';
 
 const PIN_KEY = 'pocketme_pocket_pin';
 const WIDTH_KEY = 'pocketme_pocket_width';
@@ -34,6 +36,19 @@ interface PaneSize {
   width: number;
   height: number;
 }
+
+/**
+ * Painéis do próprio shell. Não são módulos — não vêm do registry nem dependem
+ * de edição ou permissões — mas abrem no mesmo sítio e com o mesmo cartão, para
+ * a pesquisa e o perfil não taparem a sidebar de onde saíram.
+ */
+const SEARCH_KEY = 'pocket:search';
+const PROFILE_KEY = 'pocket:profile';
+
+const SHELL_PANES: Record<string, { title: string; size: PaneSize }> = {
+  [SEARCH_KEY]: { title: 'Search', size: { width: 420, height: 520 } },
+  [PROFILE_KEY]: { title: 'My profile', size: { width: 440, height: 640 } },
+};
 
 const readPane = (key: string): PaneSize | null => {
   const raw = localStorage.getItem(PANE_KEY + key);
@@ -59,14 +74,14 @@ const readPane = (key: string): PaneSize | null => {
 export function PocketShell({ session, me }: { session: AtlasSession; me: Me }): JSX.Element {
   const { nav, navigate, badgeFor } = session;
   const [pinned, setPinned] = useState(localStorage.getItem(PIN_KEY) === '1');
-  const [profileOpen, setProfileOpen] = useState(false);
-  /** Módulo visível ao lado — null quando só se vê a sidebar. */
+  /** Painel visível ao lado — null quando só se vê a sidebar. */
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(
     () => Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT_SIDEBAR_WIDTH,
   );
   const rail = sidebarWidth <= RAIL_THRESHOLD;
   const entry = nav.find((module) => module.key === openKey);
+  const shellPane = openKey ? SHELL_PANES[openKey] : undefined;
 
   const openRef = useRef(openKey);
   openRef.current = openKey;
@@ -136,24 +151,32 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
 
   const paneFor = (key: string): PaneSize => {
     const module = nav.find((item) => item.key === key);
-    return readPane(key) ?? module?.paneSize ?? { width: 640, height: 540 };
+    return (
+      readPane(key) ?? SHELL_PANES[key]?.size ?? module?.paneSize ?? { width: 640, height: 540 }
+    );
   };
 
-  const showModule = (key: string, id?: string): void => {
-    navigate({ view: key, focusId: id });
+  const closePane = (): void => {
+    setOpenKey(null);
+    void applyWindowSize(sidebarWidth, null);
+  };
+
+  /** Abre um painel: módulo, pesquisa ou perfil — todos ocupam o mesmo lugar. */
+  const openPane = (key: string, id?: string): void => {
+    if (!SHELL_PANES[key]) navigate({ view: key, focusId: id });
     setOpenKey(key);
     void applyWindowSize(sidebarWidth, paneFor(key));
   };
 
-  /** Clicar no módulo aberto fecha-o — o mesmo gesto liga e desliga. */
-  const toggleModule = (key: string): void => {
-    if (openKey !== key) {
-      showModule(key);
-      return;
-    }
-    setOpenKey(null);
-    void applyWindowSize(sidebarWidth, null);
-  };
+  /** Clicar no painel aberto fecha-o — o mesmo gesto liga e desliga. */
+  const togglePane = (key: string): void => (openKey === key ? closePane() : openPane(key));
+
+  useSearchShortcut(
+    () => openPane(SEARCH_KEY),
+    () => {
+      if (openKey === SEARCH_KEY) closePane();
+    },
+  );
 
   // Encolher/expandir a sidebar encolhe a janela na mesma medida.
   const toggleRail = (): void => {
@@ -164,8 +187,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   };
 
   const closeAndLogout = (): void => {
-    setOpenKey(null);
-    void applyWindowSize(sidebarWidth, null);
+    closePane();
     void session.logout();
   };
 
@@ -178,34 +200,42 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
           rail={rail}
           onTogglePin={togglePin}
           onToggleRail={toggleRail}
-          onOpenProfile={() => setProfileOpen(true)}
+          onOpenProfile={() => togglePane(PROFILE_KEY)}
           onHide={() => void hideWindow()}
         />
-        <PocketSearch onOpen={() => session.setPaletteOpen(true)} />
-        <PocketMenu nav={nav} badgeFor={badgeFor} activeKey={openKey} onOpen={toggleModule} />
-        <PocketFooter onSettings={() => setProfileOpen(true)} onLogout={closeAndLogout} />
+        <PocketSearch active={openKey === SEARCH_KEY} onOpen={() => togglePane(SEARCH_KEY)} />
+        <PocketMenu nav={nav} badgeFor={badgeFor} activeKey={openKey} onOpen={togglePane} />
+        <PocketFooter
+          settingsActive={openKey === PROFILE_KEY}
+          onSettings={() => togglePane(PROFILE_KEY)}
+          onLogout={closeAndLogout}
+        />
       </PocketFrame>
 
       {entry && <ContentPane entry={entry} focusId={session.focus.id} />}
+
+      {shellPane && (
+        <div className="desk-pane">
+          <DeskCard title={shellPane.title} className="desk-card-full">
+            {openKey === SEARCH_KEY ? (
+              <SearchBody
+                me={me}
+                modules={session.modules}
+                onNavigate={(target) => openPane(target.view, target.focusId)}
+              />
+            ) : (
+              <ProfileBody me={me} onUpdated={session.refreshMe} />
+            )}
+          </DeskCard>
+        </div>
+      )}
 
       <div
         className="desk-grip"
         onPointerDown={() => void startResizeDragging()}
         role="presentation"
-        title="Redimensionar"
+        title="Resize"
       />
-
-      {session.paletteOpen && (
-        <SearchPalette
-          me={me}
-          modules={session.modules}
-          onNavigate={(target) => showModule(target.view, target.focusId)}
-          onClose={() => session.setPaletteOpen(false)}
-        />
-      )}
-      {profileOpen && (
-        <ProfileView me={me} onClose={() => setProfileOpen(false)} onUpdated={session.refreshMe} />
-      )}
     </div>
   );
 }

@@ -14,9 +14,9 @@ interface Task {
 }
 
 const COLUMNS: { status: Status; label: string }[] = [
-  { status: 'todo', label: 'Por fazer' },
-  { status: 'doing', label: 'Em curso' },
-  { status: 'done', label: 'Concluídas' },
+  { status: 'todo', label: 'To do' },
+  { status: 'doing', label: 'In progress' },
+  { status: 'done', label: 'Done' },
 ];
 
 const ORDER: Status[] = ['todo', 'doing', 'done'];
@@ -59,7 +59,7 @@ export function TasksView(): JSX.Element {
   };
 
   const remove = async (task: Task): Promise<void> => {
-    if (!confirm(`Apagar a tarefa "${task.title}"?`)) return;
+    if (!confirm(`Delete task "${task.title}"?`)) return;
     await api('DELETE', `/tasks/${task.id}`);
     await load();
   };
@@ -69,13 +69,13 @@ export function TasksView(): JSX.Element {
       <form className="row" style={{ marginBottom: 16, maxWidth: 480 }} onSubmit={(event) => void create(event)}>
         <input
           className="input"
-          placeholder="Nova tarefa…"
+          placeholder="New task…"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          aria-label="Título da nova tarefa"
+          aria-label="New task title"
           required
         />
-        <button type="submit" className="btn primary icon" aria-label="Criar tarefa">
+        <button type="submit" className="btn primary icon" aria-label="Create task">
           <Plus size={16} />
         </button>
       </form>
@@ -104,7 +104,7 @@ export function TasksView(): JSX.Element {
                       className="btn ghost icon"
                       onClick={() => void move(task, -1)}
                       disabled={task.status === 'todo'}
-                      aria-label="Mover para trás"
+                      aria-label="Move back"
                     >
                       <ArrowLeft size={14} />
                     </button>
@@ -113,7 +113,7 @@ export function TasksView(): JSX.Element {
                       className="btn ghost icon"
                       onClick={() => void move(task, 1)}
                       disabled={task.status === 'done'}
-                      aria-label="Mover para a frente"
+                      aria-label="Move forward"
                     >
                       <ArrowRight size={14} />
                     </button>
@@ -121,14 +121,14 @@ export function TasksView(): JSX.Element {
                       type="button"
                       className="btn ghost icon danger"
                       onClick={() => void remove(task)}
-                      aria-label="Apagar tarefa"
+                      aria-label="Delete task"
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
               ))}
-              {items.length === 0 && <p className="empty-state">Vazio</p>}
+              {items.length === 0 && <p className="empty-state">Empty</p>}
             </section>
           );
         })}

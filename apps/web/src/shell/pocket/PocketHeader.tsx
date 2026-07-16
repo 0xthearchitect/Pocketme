@@ -31,15 +31,15 @@ export function PocketHeader({
         className="avatar"
         style={{ background: colorFor(me.display_name, me.avatar_color) }}
         onClick={onOpenProfile}
-        title="O meu perfil"
-        aria-label="Abrir o meu perfil"
+        title="My profile"
+        aria-label="Open my profile"
       >
         {initialsOf(me.display_name)}
       </button>
 
       <div className="hello" data-tauri-drag-region>
         <span className="hi" data-tauri-drag-region>
-          Olá!
+          Hi!
         </span>
         <strong data-tauri-drag-region>{me.display_name}</strong>
       </div>
@@ -49,8 +49,8 @@ export function PocketHeader({
           type="button"
           className="pocket-ctrl"
           onClick={onToggleRail}
-          title={rail ? 'Expandir painel' : 'Encolher painel'}
-          aria-label={rail ? 'Expandir painel' : 'Encolher painel'}
+          title={rail ? 'Expand panel' : 'Collapse panel'}
+          aria-label={rail ? 'Expand panel' : 'Collapse panel'}
         >
           {rail ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
         </button>
@@ -59,8 +59,8 @@ export function PocketHeader({
           className={`pocket-ctrl ${pinned ? 'on' : ''}`}
           onClick={onTogglePin}
           aria-pressed={pinned}
-          title={pinned ? 'Desafixar' : 'Fixar por cima'}
-          aria-label={pinned ? 'Desafixar' : 'Fixar por cima'}
+          title={pinned ? 'Unpin' : 'Pin on top'}
+          aria-label={pinned ? 'Unpin' : 'Pin on top'}
         >
           {pinned ? <PinOff size={14} /> : <Pin size={14} />}
         </button>
@@ -68,8 +68,8 @@ export function PocketHeader({
           type="button"
           className="pocket-ctrl"
           onClick={onHide}
-          title="Esconder para a bandeja"
-          aria-label="Esconder para a bandeja"
+          title="Hide to tray"
+          aria-label="Hide to tray"
         >
           <Minus size={14} />
         </button>

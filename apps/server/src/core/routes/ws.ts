@@ -11,7 +11,7 @@ export function registerWsRoute(app: FastifyInstance): void {
     const token = (req.query as { token?: string }).token;
     const user = req.user ?? (token ? resolveToken(app.db, token) : null);
     if (!user) {
-      socket.close(4401, 'Autenticação necessária');
+      socket.close(4401, 'Authentication required');
       return;
     }
 

@@ -73,10 +73,10 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
         <h1>
           <Boxes size={24} color="var(--accent)" aria-hidden /> Pocketme
         </h1>
-        <p className="subtitle">Plataforma operacional — offline-first, dados teus.</p>
+        <p className="subtitle">Operating platform — offline-first, your data.</p>
         {askServer && (
           <label className="field">
-            <span className="label-text">Servidor</span>
+            <span className="label-text">Server</span>
             <input
               className="input"
               type="url"
@@ -90,14 +90,14 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
               style={{ marginTop: 4, color: probe === 'ok' ? 'var(--accent)' : undefined }}
               role="status"
             >
-              {probe === 'checking' && 'A contactar o servidor…'}
-              {probe === 'ok' && (bootstrap ? 'Servidor novo — vamos criar o administrador' : 'Servidor ligado')}
-              {probe === 'down' && 'Servidor inacessível — a tentar de novo…'}
+              {probe === 'checking' && 'Contacting server…'}
+              {probe === 'ok' && (bootstrap ? "New server — let's create the administrator" : 'Server connected')}
+              {probe === 'down' && 'Server unreachable — retrying…'}
             </span>
           </label>
         )}
         <label className="field">
-          <span className="label-text">Utilizador</span>
+          <span className="label-text">Username</span>
           <input
             className="input"
             value={username}
@@ -129,7 +129,7 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
               onChange={(event) => setBootstrap(event.target.checked)}
             />
             <span className="label-text" style={{ margin: 0 }}>
-              Primeira utilização — criar administrador
+              First time — create administrator
             </span>
           </label>
         )}
@@ -139,7 +139,7 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
           </p>
         )}
         <button type="submit" className="btn primary" disabled={busy} style={{ width: '100%', justifyContent: 'center' }}>
-          {busy ? 'A entrar…' : bootstrap ? 'Criar e entrar' : 'Entrar'}
+          {busy ? 'Signing in…' : bootstrap ? 'Create and sign in' : 'Sign in'}
         </button>
       </form>
     </div>

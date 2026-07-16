@@ -1,7 +1,19 @@
+import os from 'node:os';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { countUsers, requirePermission } from '../auth.js';
+import {
+  dataSize,
+  diskTotal,
+  localInterfaces,
+  processCpuUsage,
+  type SystemInfo,
+} from '../system.js';
+
+/** Janela de medição do CPU: curta para o pedido não arrastar, longa que chegue
+    para a amostra não ser ruído. */
+const CPU_SAMPLE_MS = 150;
 
 export function registerMetaRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -17,6 +29,37 @@ export function registerMetaRoutes(app: FastifyInstance): void {
     '/modules',
     { schema: { tags: ['meta'], summary: 'Módulos ativos' }, preHandler: requirePermission() },
     async () => app.activeModules,
+  );
+
+  r.get(
+    '/system',
+    {
+      schema: { tags: ['meta'], summary: 'Telemetria da máquina e do servidor' },
+      preHandler: requirePermission('dashboard:read'),
+    },
+    async (): Promise<SystemInfo> => {
+      const { dbPath } = app.config;
+      const cpus = os.cpus();
+      const disk = diskTotal(dbPath);
+      return {
+        cpu: {
+          usage: await processCpuUsage(CPU_SAMPLE_MS),
+          cores: cpus.length,
+          model: cpus[0]?.model.trim() ?? 'desconhecido',
+        },
+        memory: { used: process.memoryUsage().rss, total: os.totalmem() },
+        storage: disk === null ? null : { used: dataSize(dbPath), total: disk },
+        network: { hostname: os.hostname(), interfaces: localInterfaces() },
+        server: {
+          edition: app.config.edition,
+          uptime: Math.round(process.uptime()),
+          address: `${app.config.host}:${app.config.port}`,
+          modules: app.activeModules.map((manifest) => manifest.name),
+          online: app.presence.online().length,
+          platform: `${os.type()} ${os.release()}`,
+        },
+      };
+    },
   );
 
   r.get(

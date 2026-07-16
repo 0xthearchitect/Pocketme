@@ -62,6 +62,13 @@ pub fn run() {
     // renderer DMA-BUF, típico em NVIDIA), descomentar:
     // std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
 
+    // Em Wayland, gtk_window_set_keep_above() (usado pelo setAlwaysOnTop) é um
+    // no-op — só o compositor decide a ordem de empilhamento, nunca o cliente.
+    // Forçar o GTK a correr via XWayland faz o pedido chegar como
+    // _NET_WM_STATE_ABOVE, que o KWin (e a maioria dos WMs X11) honra.
+    #[cfg(target_os = "linux")]
+    std::env::set_var("GDK_BACKEND", "x11");
+
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         // Posição e tamanho do widget persistem entre arranques; a visibilidade

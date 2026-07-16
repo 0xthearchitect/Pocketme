@@ -89,12 +89,12 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     <div className="chat">
       <div className="chat-channels">
         <div className="row" style={{ justifyContent: 'space-between', paddingBottom: 8 }}>
-          <strong>Canais</strong>
+          <strong>Channels</strong>
           <button
             type="button"
             className="btn ghost icon"
             onClick={() => setCreating((v) => !v)}
-            aria-label="Criar canal"
+            aria-label="Create channel"
           >
             <Plus size={16} />
           </button>
@@ -103,7 +103,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
           <form onSubmit={(event) => void createChannel(event)}>
             <input
               className="input"
-              placeholder="nome-do-canal"
+              placeholder="channel-name"
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
               pattern="[a-z0-9-]+"
@@ -124,7 +124,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
           </button>
         ))}
         {channels.length === 0 && !creating && (
-          <p className="empty-state">Sem canais. Cria o primeiro.</p>
+          <p className="empty-state">No channels. Create the first one.</p>
         )}
       </div>
       <div className="chat-thread">
@@ -133,7 +133,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
             <div key={message.id} className="msg">
               <span className="meta">
                 <span className="author" style={{ color: colorFor(message.author) }}>{message.author}</span>{' '}
-                {new Date(message.created_at).toLocaleTimeString('pt-PT', {
+                {new Date(message.created_at).toLocaleTimeString('en-GB', {
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
@@ -142,7 +142,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
             </div>
           ))}
           {selected && messages.length === 0 && (
-            <p className="empty-state">Ainda não há mensagens em #{selected.name}.</p>
+            <p className="empty-state">No messages in #{selected.name} yet.</p>
           )}
           <div ref={endRef} />
         </div>
@@ -155,12 +155,12 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
           <form className="chat-compose" onSubmit={(event) => void send(event)}>
             <input
               className="input"
-              placeholder={`Mensagem para #${selected.name}`}
+              placeholder={`Message #${selected.name}`}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              aria-label="Escrever mensagem"
+              aria-label="Write message"
             />
-            <button type="submit" className="btn primary icon" aria-label="Enviar" disabled={!draft.trim()}>
+            <button type="submit" className="btn primary icon" aria-label="Send" disabled={!draft.trim()}>
               <SendHorizontal size={16} />
             </button>
           </form>

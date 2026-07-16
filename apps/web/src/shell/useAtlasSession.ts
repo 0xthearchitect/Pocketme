@@ -23,8 +23,6 @@ export interface AtlasSession {
   focus: Focus;
   navigate: (target: SearchTarget) => void;
   badgeFor: (key: string) => number;
-  paletteOpen: boolean;
-  setPaletteOpen: (open: boolean) => void;
   refreshMe: () => void;
   onLogin: () => Promise<void>;
   logout: () => Promise<void>;
@@ -40,7 +38,6 @@ export function useAtlasSession(): AtlasSession {
   const [edition, setEdition] = useState('');
   const [focus, setFocus] = useState<Focus>({ view: 'chat', nonce: 0 });
   const [connected, setConnected] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [tasksCount, setTasksCount] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
   const [booting, setBooting] = useState(Boolean(getToken()));
@@ -109,19 +106,6 @@ export function useAtlasSession(): AtlasSession {
     if (focus.view === 'chat') setChatUnread(0);
   }, [focus.view]);
 
-  // Atalho global de pesquisa (Ctrl/⌘+F), como no conceito.
-  useEffect(() => {
-    const handler = (event: KeyboardEvent): void => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault();
-        setPaletteOpen(true);
-      }
-      if (event.key === 'Escape') setPaletteOpen(false);
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, []);
-
   const navigate = (target: SearchTarget): void =>
     setFocus((f) => ({ view: target.view, id: target.focusId, nonce: f.nonce + 1 }));
 
@@ -148,8 +132,6 @@ export function useAtlasSession(): AtlasSession {
     focus,
     navigate,
     badgeFor: (key) => (key === 'tasks' ? tasksCount : key === 'chat' ? chatUnread : 0),
-    paletteOpen,
-    setPaletteOpen,
     refreshMe: () => void api<Me>('GET', '/auth/me').then(setMe),
     onLogin,
     logout,

@@ -42,7 +42,7 @@ export const chatModule: AtlasModule = {
         const exists = app.db
           .prepare('SELECT id FROM channels WHERE name = ? AND deleted_at IS NULL')
           .get(req.body.name);
-        if (exists) return reply.code(409).send({ error: 'Canal já existe' });
+        if (exists) return reply.code(409).send({ error: 'Channel already exists' });
         const id = newId();
         app.db
           .prepare('INSERT INTO channels (id, name, topic, created_by) VALUES (?, ?, ?, ?)')
@@ -69,7 +69,7 @@ export const chatModule: AtlasModule = {
         const channel = app.db
           .prepare('SELECT id FROM channels WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id);
-        if (!channel) return reply.code(404).send({ error: 'Canal não encontrado' });
+        if (!channel) return reply.code(404).send({ error: 'Channel not found' });
         const { after, limit } = req.query;
         if (after) {
           return app.db
@@ -109,7 +109,7 @@ export const chatModule: AtlasModule = {
         const channel = app.db
           .prepare('SELECT id FROM channels WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id);
-        if (!channel) return reply.code(404).send({ error: 'Canal não encontrado' });
+        if (!channel) return reply.code(404).send({ error: 'Channel not found' });
         const id = newId();
         app.db
           .prepare('INSERT INTO messages (id, channel_id, author_id, content) VALUES (?, ?, ?, ?)')

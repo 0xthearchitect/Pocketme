@@ -67,12 +67,12 @@ export function WikiView({ focusSlug }: { focusSlug?: string | undefined }): JSX
     <div className="wiki">
       <div className="wiki-list">
         <div className="row" style={{ justifyContent: 'space-between', paddingBottom: 8 }}>
-          <strong>Páginas</strong>
+          <strong>Pages</strong>
           <button
             type="button"
             className="btn ghost icon"
             onClick={() => setCreating((v) => !v)}
-            aria-label="Criar página"
+            aria-label="Create page"
           >
             <Plus size={16} />
           </button>
@@ -81,7 +81,7 @@ export function WikiView({ focusSlug }: { focusSlug?: string | undefined }): JSX
           <form onSubmit={(event) => void create(event)}>
             <input
               className="input"
-              placeholder="Título da página"
+              placeholder="Page title"
               value={newTitle}
               onChange={(event) => setNewTitle(event.target.value)}
               required
@@ -105,10 +105,10 @@ export function WikiView({ focusSlug }: { focusSlug?: string | undefined }): JSX
             <span>{summary.title}</span>
           </button>
         ))}
-        {pages.length === 0 && !creating && <p className="empty-state">Sem páginas ainda.</p>}
+        {pages.length === 0 && !creating && <p className="empty-state">No pages yet.</p>}
       </div>
       <div className="wiki-content">
-        {!page && <p className="empty-state">Escolhe uma página ou cria uma nova.</p>}
+        {!page && <p className="empty-state">Choose a page or create a new one.</p>}
         {page && (
           <>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
@@ -116,15 +116,15 @@ export function WikiView({ focusSlug }: { focusSlug?: string | undefined }): JSX
               {editing ? (
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={() => setEditing(false)}>
-                    <X size={15} aria-hidden /> Cancelar
+                    <X size={15} aria-hidden /> Cancel
                   </button>
                   <button type="button" className="btn primary" onClick={() => void save()}>
-                    <Save size={15} aria-hidden /> Guardar
+                    <Save size={15} aria-hidden /> Save
                   </button>
                 </div>
               ) : (
                 <button type="button" className="btn" onClick={() => setEditing(true)}>
-                  <Pencil size={15} aria-hidden /> Editar
+                  <Pencil size={15} aria-hidden /> Edit
                 </button>
               )}
             </div>
@@ -133,10 +133,10 @@ export function WikiView({ focusSlug }: { focusSlug?: string | undefined }): JSX
                 className="input"
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                aria-label="Conteúdo da página"
+                aria-label="Page content"
               />
             ) : (
-              <div className="wiki-view">{page.content || 'Página vazia — clica em Editar.'}</div>
+              <div className="wiki-view">{page.content || 'Empty page — click Edit.'}</div>
             )}
           </>
         )}

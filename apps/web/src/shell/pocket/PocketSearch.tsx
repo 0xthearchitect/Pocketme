@@ -1,11 +1,23 @@
 import { Search } from 'lucide-react';
 
-/** Pílula de pesquisa do conceito. Abre a paleta global (Ctrl/⌘+F). */
-export function PocketSearch({ onOpen }: { onOpen: () => void }): JSX.Element {
+/** Pílula de pesquisa do conceito. Abre o painel de pesquisa (Ctrl/⌘+F). */
+export function PocketSearch({
+  active,
+  onOpen,
+}: {
+  active: boolean;
+  onOpen: () => void;
+}): JSX.Element {
   return (
-    <button type="button" className="pocket-search" onClick={onOpen} data-tip="Procurar">
+    <button
+      type="button"
+      className={`pocket-search ${active ? 'active' : ''}`}
+      onClick={onOpen}
+      aria-pressed={active}
+      data-tip="Search"
+    >
       <Search size={15} aria-hidden />
-      <span>Procurar…</span>
+      <span>Search…</span>
       <kbd>Ctrl F</kbd>
     </button>
   );

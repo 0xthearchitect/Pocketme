@@ -1,126 +1,223 @@
-import { MoreVertical } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { api } from '../api';
 import { DeskCard } from '../shell/desk/DeskCard';
 
 /**
- * Dashboard — por agora só o desenho (pocketme_content_dashboard.png).
+ * Dashboard — o que o servidor Pocketme custa à máquina, e o seu estado
+ * (GET /system).
  *
- * ATENÇÃO: os valores abaixo são inventados para se ver o layout. Não há
- * telemetria nenhuma por trás — o servidor ainda não expõe consumo da máquina,
- * rede nem serviços. Quando existirem endpoints, isto passa a dados reais e a
- * etiqueta "dados de exemplo" sai.
+ * O consumo é o do processo do servidor, não o da máquina: saber que o
+ * computador está a 40% de CPU nada diz sobre o Pocketme. Os totais da máquina
+ * aparecem só como escala.
+ *
+ * Sem nada vindo da internet: não há IP público nem teste de ligação, porque o
+ * Pocketme funciona offline (docs/01_Visao.md) e um cartão que falha sem rede
+ * contraria isso.
+ *
+ * O cartão de serviços do conceito (File Browser, Gitea…) não existe: falta o
+ * registo de serviços que lhe daria dados. Até lá o lugar mostra o servidor.
  */
-const PLACEHOLDER = {
-  cpu: 23,
-  ram: { used: 6.1, total: 32, unit: 'GB' },
-  storage: { used: 1.2, total: 4, unit: 'TB' },
-  network: { localIp: '192.168.1.50', publicIp: '84.16.23.10', gateway: 'Online' },
-  services: [
-    { name: 'File Browser', status: 'Running', kind: 'HTTP', address: '192.168.1.50:8080' },
-    { name: 'Gitea', status: 'Running', kind: 'Git Server', address: '3000' },
-  ],
-} as const;
 
-const Demo = (): JSX.Element => <span className="badge demo-badge">dados de exemplo</span>;
+interface Usage {
+  used: number;
+  total: number;
+}
+
+interface SystemInfo {
+  cpu: { usage: number; cores: number; model: string };
+  memory: Usage;
+  storage: Usage | null;
+  network: { hostname: string; interfaces: { name: string; address: string }[] };
+  server: {
+    edition: string;
+    uptime: number;
+    address: string;
+    modules: string[];
+    online: number;
+    platform: string;
+  };
+}
+
+/** De quanto em quanto tempo se refresca. O pedido mede o CPU durante 150ms. */
+const POLL_MS = 5000;
+
+const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+
+/** Bytes em binário (1 KB = 1024 B), como o resto do sistema operativo conta. */
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  const power = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), UNITS.length - 1);
+  const value = bytes / 1024 ** power;
+  return `${value.toFixed(value < 10 && power > 0 ? 1 : 0)} ${UNITS[power]}`;
+}
+
+function formatUptime(seconds: number): string {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+/** O Pocketme gasta frações de 1% da máquina: sem casa decimal seria só "0%". */
+function formatPercent(fraction: number): string {
+  const pct = fraction * 100;
+  if (pct > 0 && pct < 0.1) return '<0.1%';
+  return `${pct.toFixed(pct < 10 ? 1 : 0)}%`;
+}
 
 function Meter({
   label,
-  value,
-  max,
-  unit,
+  usage,
   tone,
 }: {
   label: string;
-  value: number;
-  max: number;
-  unit: string;
+  usage: Usage;
   tone: 'ram' | 'storage';
 }): JSX.Element {
-  const pct = Math.round((value / max) * 100);
+  const fraction = usage.total > 0 ? usage.used / usage.total : 0;
+  // A barra mede o Pocketme contra a máquina toda, por isso o traço é sempre
+  // fino; sem um mínimo visível, "pouco" e "nada" ficariam iguais.
+  const width = fraction > 0 ? `max(3px, ${fraction * 100}%)` : '0';
   return (
     <div className="meter">
       <div className="meter-head">
         <span>{label}</span>
         <strong>
-          {value}/{max}
-          {unit}
+          {formatBytes(usage.used)}
+          <span className="meter-total"> of {formatBytes(usage.total)}</span>
         </strong>
       </div>
       <div
         className="meter-track"
         role="meter"
         aria-label={label}
-        aria-valuenow={value}
+        aria-valuenow={usage.used}
         aria-valuemin={0}
-        aria-valuemax={max}
+        aria-valuemax={usage.total}
+        aria-valuetext={`${formatBytes(usage.used)} of ${formatBytes(usage.total)}`}
       >
-        <span className={`meter-fill ${tone}`} style={{ width: `${pct}%` }} />
+        <span className={`meter-fill ${tone}`} style={{ width }} />
       </div>
     </div>
   );
 }
 
+const Row = ({ label, value, ok }: { label: string; value: string; ok?: boolean }): JSX.Element => (
+  <div className="stat-row">
+    <span>{label}</span>
+    <strong className={`stat-value ${ok ? 'ok' : ''}`}>{value}</strong>
+  </div>
+);
+
 export function DashboardView(): JSX.Element {
-  const { cpu, ram, storage, network, services } = PLACEHOLDER;
+  const [info, setInfo] = useState<SystemInfo | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    const load = async (): Promise<void> => {
+      try {
+        const data = await api<SystemInfo>('GET', '/system');
+        if (!alive) return;
+        setInfo(data);
+        setError('');
+      } catch (err) {
+        if (alive) setError((err as Error).message);
+      }
+    };
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  if (error && !info) {
+    return (
+      <div className="dashboard">
+        <DeskCard title="Status" className="desk-card-full">
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        </DeskCard>
+      </div>
+    );
+  }
+
+  if (!info) {
+    return (
+      <div className="dashboard">
+        <DeskCard title="Status" className="desk-card-full">
+          <p className="empty-state">Reading server status…</p>
+        </DeskCard>
+      </div>
+    );
+  }
+
+  const { cpu, memory, storage, network, server } = info;
 
   return (
     <div className="dashboard">
-      <DeskCard title="Server Status" action={<Demo />} className="dash-server">
+      <DeskCard title="Pocketme usage" className="dash-server">
         <div className="stat-row">
-          <span>CPU</span>
-          <strong className="stat-value">{cpu}%</strong>
+          <span title={`${cpu.model} · ${cpu.cores} cores`}>CPU</span>
+          <strong className="stat-value">{formatPercent(cpu.usage)}</strong>
         </div>
-        <Meter label="RAM" value={ram.used} max={ram.total} unit={ram.unit} tone="ram" />
-        <Meter
-          label="Storage"
-          value={storage.used}
-          max={storage.total}
-          unit={storage.unit}
-          tone="storage"
-        />
+        <Meter label="RAM" usage={memory} tone="ram" />
+        {storage ? (
+          <Meter label="Disk" usage={storage} tone="storage" />
+        ) : (
+          <Row label="Disk" value="unavailable" />
+        )}
       </DeskCard>
 
-      <DeskCard title="Network Status" action={<Demo />} className="dash-network">
-        <div className="stat-row">
-          <span>IP local</span>
-          <strong className="stat-value">{network.localIp}</strong>
-        </div>
-        <div className="stat-row">
-          <span>IP público</span>
-          <strong className="stat-value">{network.publicIp}</strong>
-        </div>
-        <div className="stat-row">
-          <span>Gateway</span>
-          <strong className="stat-value ok">{network.gateway}</strong>
-        </div>
+      <DeskCard title="Network" className="dash-network">
+        <Row label="Hostname" value={network.hostname} />
+        {network.interfaces.map((entry) => (
+          <Row key={entry.name} label={entry.name} value={entry.address} />
+        ))}
+        {network.interfaces.length === 0 && <Row label="Local IP" value="no network" />}
       </DeskCard>
 
-      <DeskCard
-        title="Services"
-        action={
-          <button type="button" className="btn ghost link-action">
-            Ver todos
-          </button>
-        }
-        className="dash-services"
-      >
+      <DeskCard title="Server" className="dash-services">
         <div className="service-grid">
-          {services.map((service) => (
-            <article className="service" key={service.name}>
-              <header>
-                <span className="service-name">{service.name}</span>
-                <button type="button" className="pocket-ctrl" aria-label={`Opções de ${service.name}`}>
-                  <MoreVertical size={14} />
-                </button>
-              </header>
-              <span className="service-status">
-                <span className="dot" aria-hidden />
-                {service.status}
-              </span>
-              <footer>
-                {service.kind} <span className="dot-sep" aria-hidden /> {service.address}
-              </footer>
-            </article>
-          ))}
+          <article className="service">
+            <header>
+              <span className="service-name">Pocketme</span>
+            </header>
+            <span className="service-status">
+              <span className="dot" aria-hidden />
+              Up for {formatUptime(server.uptime)}
+            </span>
+            <footer>
+              {server.edition} <span className="dot-sep" aria-hidden /> {server.address}
+            </footer>
+          </article>
+
+          <article className="service">
+            <header>
+              <span className="service-name">Modules</span>
+            </header>
+            <span className="service-status">
+              <span className="dot" aria-hidden />
+              {server.modules.length} active
+            </span>
+            <footer>{server.modules.join(', ') || 'none'}</footer>
+          </article>
+
+          <article className="service">
+            <header>
+              <span className="service-name">Users</span>
+            </header>
+            <span className="service-status">
+              <span className="dot" aria-hidden />
+              {server.online} online
+            </span>
+            <footer>{server.platform}</footer>
+          </article>
         </div>
       </DeskCard>
     </div>

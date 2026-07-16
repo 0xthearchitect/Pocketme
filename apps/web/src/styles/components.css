@@ -166,14 +166,18 @@ label.field .label-text {
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.palette input {
+/* O corpo da pesquisa é o mesmo nos dois shells; só o invólucro muda (modal no
+   browser, cartão do painel no pocket — ver .desk-card .search-body). */
+.search-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.search-input {
+  flex-shrink: 0;
   border: 0; background: transparent;
   padding: var(--space-4) 18px;
   font-size: 15px;
   border-bottom: 1px solid var(--stroke-soft);
 }
-.palette input:focus { outline: none; }
-.palette-results { overflow-y: auto; padding: var(--space-2); }
+.search-input:focus { outline: none; }
+.palette-results { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-2); }
 .palette-group {
   font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--text-dim);

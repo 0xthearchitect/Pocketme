@@ -38,7 +38,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       if (countUsers(app.db) > 0) {
         return reply.code(403).send({
-          error: 'Instância já inicializada; peça a um administrador para criar a conta em /users',
+          error: 'Instance already initialized; ask an administrator to create the account at /users',
         });
       }
       const { username, password, display_name } = req.body;
@@ -65,12 +65,12 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       const ok = user && (await verifyPassword(user.password_hash, password));
       if (!ok) {
         app.audit(req, 'user.login_failed', 'user', undefined, { username });
-        return reply.code(401).send({ error: 'Credenciais inválidas' });
+        return reply.code(401).send({ error: 'Invalid credentials' });
       }
       const session = createSession(
         app.db,
         user.id,
-        device_name ?? 'desconhecido',
+        device_name ?? 'unknown',
         app.config.sessionTtlHours,
       );
       app.audit(req, 'user.login', 'user', user.id, { session_id: session.sessionId });
@@ -150,7 +150,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         .prepare('SELECT password_hash FROM users WHERE id = ?')
         .get(req.user!.id) as { password_hash: string };
       if (!(await verifyPassword(row.password_hash, req.body.current_password))) {
-        return reply.code(403).send({ error: 'Password atual incorreta' });
+        return reply.code(403).send({ error: 'Current password is incorrect' });
       }
       await setPassword(app.db, req.user!.id, req.body.new_password);
       app.audit(req, 'profile.password_change', 'user', req.user!.id);
@@ -193,7 +193,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     },
     async (req, reply) => {
       const ok = revokeSession(app.db, req.params.id, req.user!.id);
-      if (!ok) return reply.code(404).send({ error: 'Sessão não encontrada' });
+      if (!ok) return reply.code(404).send({ error: 'Session not found' });
       app.audit(req, 'session.revoke', 'session', req.params.id);
       return { ok: true };
     },

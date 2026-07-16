@@ -43,7 +43,7 @@ export const wikiModule: AtlasModule = {
         const exists = app.db
           .prepare('SELECT id FROM wiki_pages WHERE slug = ? AND deleted_at IS NULL')
           .get(slug);
-        if (exists) return reply.code(409).send({ error: 'Slug já existe' });
+        if (exists) return reply.code(409).send({ error: 'Slug already exists' });
         const id = newId();
         app.db
           .prepare(
@@ -67,7 +67,7 @@ export const wikiModule: AtlasModule = {
              FROM wiki_pages WHERE slug = ? AND deleted_at IS NULL`,
           )
           .get(req.params.slug);
-        if (!page) return reply.code(404).send({ error: 'Página não encontrada' });
+        if (!page) return reply.code(404).send({ error: 'Page not found' });
         return page;
       },
     );
@@ -87,7 +87,7 @@ export const wikiModule: AtlasModule = {
         const page = app.db
           .prepare('SELECT id, title, content FROM wiki_pages WHERE slug = ? AND deleted_at IS NULL')
           .get(req.params.slug) as { id: string; title: string; content: string } | undefined;
-        if (!page) return reply.code(404).send({ error: 'Página não encontrada' });
+        if (!page) return reply.code(404).send({ error: 'Page not found' });
         const title = req.body.title ?? page.title;
         const content = req.body.content ?? page.content;
         app.db
@@ -107,7 +107,7 @@ export const wikiModule: AtlasModule = {
         const result = app.db
           .prepare('UPDATE wiki_pages SET deleted_at = ? WHERE slug = ? AND deleted_at IS NULL')
           .run(now(), req.params.slug);
-        if (result.changes === 0) return reply.code(404).send({ error: 'Página não encontrada' });
+        if (result.changes === 0) return reply.code(404).send({ error: 'Page not found' });
         app.audit(req, 'wiki.delete', 'wiki_page', req.params.slug);
         return { ok: true };
       },

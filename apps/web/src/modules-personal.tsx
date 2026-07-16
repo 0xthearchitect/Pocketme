@@ -12,8 +12,9 @@ import { WikiView } from './views/WikiView';
  * Overlays (business) registam os seus com order >= 100.
  */
 export function registerPersonalModules(): void {
-  // Só o admin (permissão '*') o vê para já; os outros papéis passam a ter
-  // 'dashboard:read' quando houver dados reais e a migração que o conceda.
+  // Só o admin (permissão '*') o vê: mostra telemetria da máquina (CPU, disco,
+  // interfaces de rede), que é território de quem administra o servidor. Para o
+  // abrir a outro papel basta uma migração que lhe conceda 'dashboard:read'.
   registerModule({
     key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, module: 'core', core: true,
     permission: 'dashboard:read', order: 5, rendersOwnCards: true,
@@ -25,7 +26,7 @@ export function registerPersonalModules(): void {
     render: (id) => <ChatView focusId={id} />,
   });
   registerModule({
-    key: 'tasks', label: 'Tarefas', icon: CheckSquare, module: 'tasks',
+    key: 'tasks', label: 'Tasks', icon: CheckSquare, module: 'tasks',
     permission: 'tasks:read', order: 20, paneSize: { width: 680, height: 560 },
     render: () => <TasksView />,
   });
@@ -36,7 +37,7 @@ export function registerPersonalModules(): void {
   });
   // Plataforma: gestão de utilizadores (present em todas as edições).
   registerModule({
-    key: 'users', label: 'Utilizadores', icon: Users, module: 'core', core: true,
+    key: 'users', label: 'Users', icon: Users, module: 'core', core: true,
     permission: 'users:read', order: 90, paneSize: { width: 720, height: 520 },
     render: () => <UsersView />,
   });

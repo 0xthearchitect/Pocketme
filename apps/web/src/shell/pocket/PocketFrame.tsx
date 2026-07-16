@@ -31,7 +31,7 @@ export function PocketFrame({
             className="pocket-grip"
             onPointerDown={() => void startResizeDragging()}
             role="presentation"
-            title="Redimensionar"
+            title="Resize"
           />
         )}
       </div>

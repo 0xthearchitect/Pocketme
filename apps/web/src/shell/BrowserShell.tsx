@@ -5,6 +5,7 @@ import { colorFor, initialsOf } from '../avatar';
 import { SearchPalette } from '../components/SearchPalette';
 import { ProfileView } from '../views/ProfileView';
 import type { AtlasSession } from './useAtlasSession';
+import { useSearchShortcut } from './useSearchShortcut';
 
 const COLLAPSE_KEY = 'pocketme_sidebar_collapsed';
 
@@ -16,6 +17,12 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
   const { nav, current, focus, navigate, badgeFor, connected, edition } = session;
   const [collapsed, setCollapsed] = useState(localStorage.getItem(COLLAPSE_KEY) === '1');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useSearchShortcut(
+    () => setPaletteOpen(true),
+    () => setPaletteOpen(false),
+  );
 
   const toggleCollapse = (): void => {
     setCollapsed((value) => {
@@ -26,25 +33,25 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
 
   return (
     <div className="app">
-      <nav className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Módulos">
+      <nav className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Modules">
         <div className="side-head">
           <button
             type="button"
             className="avatar"
             style={{ background: colorFor(me.display_name, me.avatar_color) }}
             onClick={() => setProfileOpen(true)}
-            title="O meu perfil"
-            aria-label="Abrir o meu perfil"
+            title="My profile"
+            aria-label="Open my profile"
           >
             {initialsOf(me.display_name)}
             <span
               className={`status-dot ${connected ? 'online' : ''}`}
               role="status"
-              aria-label={connected ? 'Ligado' : 'Offline'}
+              aria-label={connected ? 'Connected' : 'Offline'}
             />
           </button>
           <div className="hello">
-            <span className="hi">Olá!</span>
+            <span className="hi">Hi!</span>
             <strong>{me.display_name}</strong>
             <span className="edition">{edition}</span>
           </div>
@@ -52,7 +59,7 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
             type="button"
             className="collapse-btn"
             onClick={toggleCollapse}
-            aria-label={collapsed ? 'Expandir menu' : 'Encolher menu'}
+            aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
           >
             {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
           </button>
@@ -61,15 +68,15 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
         <button
           type="button"
           className="search-trigger"
-          onClick={() => session.setPaletteOpen(true)}
-          data-tip="Procurar"
+          onClick={() => setPaletteOpen(true)}
+          data-tip="Search"
         >
           <Search size={15} aria-hidden />
-          <span>Procurar…</span>
+          <span>Search…</span>
           <kbd>Ctrl F</kbd>
         </button>
 
-        <div className="section">Módulos</div>
+        <div className="section">Modules</div>
         {nav.map((entry) => {
           const Icon = entry.icon;
           const badge = badgeFor(entry.key);
@@ -94,10 +101,10 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
             type="button"
             className="nav-item"
             onClick={() => void session.logout()}
-            data-tip="Sair"
+            data-tip="Log out"
           >
             <LogOut size={17} aria-hidden />
-            <span>Sair</span>
+            <span>Log out</span>
           </button>
         </div>
       </nav>
@@ -111,12 +118,12 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
         </div>
       </main>
 
-      {session.paletteOpen && (
+      {paletteOpen && (
         <SearchPalette
           me={me}
           modules={session.modules}
           onNavigate={navigate}
-          onClose={() => session.setPaletteOpen(false)}
+          onClose={() => setPaletteOpen(false)}
         />
       )}
       {profileOpen && (

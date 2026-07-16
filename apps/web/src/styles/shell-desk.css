@@ -80,6 +80,23 @@
 /* Módulo de cartão único (chat, tarefas…): ocupa o painel todo. */
 .desk-card-full { height: 100%; }
 
+/* ---------- pesquisa e perfil ----------
+   No pocket abrem como cartão ao lado da sidebar, e não como modal por cima
+   dela: a sidebar é a âncora do widget, tapá-la tira a referência de onde o
+   painel saiu. O título fica a cargo do cartão. */
+.desk-card .search-body { height: 100%; }
+.desk-card .search-input {
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  padding: 10px var(--space-3);
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-md);
+}
+.desk-card .search-input:focus { border-color: var(--accent); }
+/* O cartão já dá a margem; a lista só precisa de espaço para o realce. */
+.desk-card .palette-results { padding: 0; }
+
 /* ---------- dashboard (pocketme_content_dashboard.png) ----------
    Dois cartões lado a lado e os serviços por baixo; em painel estreito,
    empilha. Responde ao tamanho do painel, não ao do ecrã. */
@@ -94,8 +111,6 @@
   .dashboard { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
   .dash-services { grid-column: 1 / -1; }
 }
-
-.demo-badge { font-weight: 500; font-size: var(--fs-xs); }
 
 .stat-row {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
@@ -114,6 +129,8 @@
   margin-bottom: 6px;
 }
 .meter-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
+/* O total da máquina é só a escala do valor ao lado — não compete com ele. */
+.meter-total { color: var(--text-dim); font-weight: 400; }
 .meter-track {
   height: 8px;
   border-radius: var(--radius-pill);
