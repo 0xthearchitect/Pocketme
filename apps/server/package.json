@@ -1,8 +1,8 @@
 {
-  "name": "@atlas/server",
+  "name": "@pocketme/server",
   "private": true,
   "version": "0.1.0",
-  "description": "Atlas Server — API modular (Business + Workspace)",
+  "description": "Pocketme Server — API modular (Business + Workspace)",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "embed-migrations": "node scripts/embed-migrations.mjs",
-    "build:sidecar": "node scripts/embed-migrations.mjs && bun build src/main.ts --compile --outfile ../desktop/src-tauri/binaries/atlas-server-x86_64-unknown-linux-gnu"
+    "build:sidecar": "node scripts/embed-migrations.mjs && bun build src/main.ts --compile --outfile ../desktop/src-tauri/binaries/pocketme-server-x86_64-unknown-linux-gnu"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",

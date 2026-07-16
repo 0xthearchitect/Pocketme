@@ -1,7 +1,7 @@
 # Mobile
 
 ## Visão geral
-O cliente **Mobile** dá acesso ao Atlas em smartphone/tablet, com ênfase em
+O cliente **Mobile** dá acesso ao Pocketme em smartphone/tablet, com ênfase em
 operações de campo e consulta rápida. É *offline-first*: guarda dados
 localmente e sincroniza com o servidor quando há ligação. Consome a mesma
 [API](08_API.md) dos restantes clientes.
@@ -50,4 +50,4 @@ V1: consulta + chat/tarefas. V2: POS móvel + scanner. Ver [16 — Roadmap](16_R
 - IA local no dispositivo para consultas rápidas.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

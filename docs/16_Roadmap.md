@@ -1,11 +1,11 @@
 # Roadmap
 
 ## Visão geral
-O Atlas evolui em quatro etapas: **MVP → V1 → V2 → V3 Enterprise**. Cada etapa
+O Pocketme evolui em quatro etapas: **MVP → V1 → V2 → V3 Enterprise**. Cada etapa
 acrescenta valor mantendo os princípios *offline-first*, *modular* e *IA local*.
 
 ## MVP — Núcleo
-Inclui o núcleo **Atlas Personal (open-source)** e os primeiros módulos
+Inclui o núcleo **Pocketme (open-source)** e os primeiros módulos
 **Business (pago)**. Ver [21 — Edições](21_Edicoes.md).
 
 - **Personal (OSS)**: [Workspace Server](04_Workspace_Server.md) (Chat/mensagens,
@@ -47,4 +47,4 @@ Ver [14 — Segurança](14_Seguranca.md), [08 — API](08_API.md), [09 — Base 
 Recolhidas continuamente no [20 — Backlog](20_Backlog.md).
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

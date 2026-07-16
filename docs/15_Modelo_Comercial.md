@@ -1,8 +1,8 @@
 # Modelo Comercial
 
 ## Visão geral
-O Atlas segue um modelo **open-core**: um **núcleo open-source e gratuito**
-(**Atlas Personal**) e uma **edição comercial paga** (**Atlas Business**) que
+O Pocketme segue um modelo **open-core**: um **núcleo open-source e gratuito**
+(**Pocketme**) e uma **edição comercial paga** (**Pocketwork**) que
 acrescenta a suíte de gestão de negócio e serviços. Ver detalhe das edições em
 [21 — Edições](21_Edicoes.md).
 
@@ -10,10 +10,10 @@ O objetivo é dar adoção sem atrito no uso pessoal/comunidade e receita
 sustentável nas PMEs, sempre com propriedade dos dados e *offline-first*.
 
 ## Edições
-- **Atlas Personal (Open-Source, grátis)** — self-hosting, mensagens
+- **Pocketme (Open-Source, grátis)** — self-hosting, mensagens
   (Discord/WhatsApp-like), [IA local](10_IA.md) e automações pessoais. Sem custo
   e sem [Cloud](05_Cloud.md) obrigatória.
-- **Atlas Business (Paga)** — inclui o Personal e acrescenta o
+- **Pocketwork (Paga)** — inclui o Personal e acrescenta o
   [Business Server](03_Business_Server.md) (POS, stock, faturação, etc.), Cloud
   opcional e suporte.
 
@@ -49,7 +49,7 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Preços transparentes e previsíveis.
 
 ## Casos de uso
-- Utilizador aloja o Atlas Personal gratuito para chat + notas + IA.
+- Utilizador aloja o Pocketme gratuito para chat + notas + IA.
 - Loja compra o Business e adiciona faturação avançada.
 - Empresa multi-filial subscreve sync na Cloud.
 
@@ -82,4 +82,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Programa de parceiros/revendedores e módulos da comunidade.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

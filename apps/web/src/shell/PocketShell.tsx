@@ -17,9 +17,9 @@ import { PocketMenu } from './pocket/PocketMenu';
 import { PocketSearch } from './pocket/PocketSearch';
 import type { AtlasSession } from './useAtlasSession';
 
-const PIN_KEY = 'atlas_pocket_pin';
-const WIDTH_KEY = 'atlas_pocket_width';
-const PANE_KEY = 'atlas_pane_size_';
+const PIN_KEY = 'pocketme_pocket_pin';
+const WIDTH_KEY = 'pocketme_pocket_width';
+const PANE_KEY = 'pocketme_pane_size_';
 
 /** Largura da sidebar em modo rail. */
 const RAIL_WIDTH = 72;

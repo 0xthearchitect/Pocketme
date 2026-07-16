@@ -1,7 +1,7 @@
 # Tecnologias
 
 ## Visão geral
-Este documento regista as escolhas tecnológicas do Atlas e a sua justificação,
+Este documento regista as escolhas tecnológicas do Pocketme e a sua justificação,
 alinhadas aos princípios *offline-first*, *local-first*, *API-first*, modular e
 de IA local. As opções concretas são fixadas por decisão de arquitetura; abaixo
 ficam as categorias e critérios.
@@ -49,4 +49,4 @@ Decisões de stack revistas a cada etapa. Ver [16 — Roadmap](16_Roadmap.md).
 - Registo formal de decisões de arquitetura (ADR).
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

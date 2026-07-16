@@ -6,7 +6,7 @@ const app = await buildApp(config);
 
 // Modo sidecar: termina quando o processo pai (app desktop) morre, mesmo
 // que este não consiga fazer o kill (crash, SIGKILL, SIGTERM sem handler).
-const parentPid = Number(process.env.ATLAS_PARENT_PID);
+const parentPid = Number(process.env.POCKETME_PARENT_PID);
 if (parentPid) {
   setInterval(() => {
     try {
@@ -20,7 +20,7 @@ if (parentPid) {
 
 try {
   await app.listen({ host: config.host, port: config.port });
-  app.log.info(`Atlas Server (${config.edition}) — OpenAPI em http://${config.host}:${config.port}/docs`);
+  app.log.info(`Pocketme Server (${config.edition}) — OpenAPI em http://${config.host}:${config.port}/docs`);
 } catch (err) {
   app.log.error(err);
   process.exit(1);

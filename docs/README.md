@@ -1,6 +1,6 @@
-# Documentação — Projeto Atlas
+# Documentação — Projeto Pocketme
 
-Especificação funcional e técnica da plataforma **Atlas**: um Sistema Operativo
+Especificação funcional e técnica da plataforma **Pocketme**: um Sistema Operativo
 Empresarial para PMEs — híbrido, *offline-first*, modular e com IA local.
 
 ## Princípios transversais
@@ -13,9 +13,9 @@ Empresarial para PMEs — híbrido, *offline-first*, modular e com IA local.
 - **Open-core** — núcleo pessoal open-source e gratuito; negócio pago.
 
 ## Edições
-- **Atlas Personal** — open-source e gratuita: self-hosting, mensagens
+- **Pocketme** — open-source e gratuita: self-hosting, mensagens
   (Discord/WhatsApp-like), IA local e automações pessoais.
-- **Atlas Business** — paga: suíte de gestão comercial + Cloud + suporte.
+- **Pocketwork** — paga: suíte de gestão comercial + Cloud + suporte.
 
 Ver [21 — Edições](21_Edicoes.md).
 
@@ -68,5 +68,5 @@ Modelo de dados, Interface, Segurança, Roadmap e Melhorias futuras. Nem todas a
 secções se aplicam a todos os componentes; as não aplicáveis são marcadas como
 *N/A*.
 
-Ver também [../Projeto_Atlas_Plano_Mestre.md](../Projeto_Atlas_Plano_Mestre.md)
+Ver também [../Projeto_Pocketme_Plano_Mestre.md](../Projeto_Pocketme_Plano_Mestre.md)
 e os [diagramas](../diagrams/README.md).

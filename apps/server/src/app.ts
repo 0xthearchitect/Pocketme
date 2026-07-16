@@ -29,8 +29,8 @@ import { tasksModule } from './modules/tasks.js';
 import { wikiModule } from './modules/wiki.js';
 import './core/types.js';
 
-// Módulos do núcleo open-source (Atlas Personal). Os módulos business são
-// injetados por um overlay (repo atlas-business) via opts.extraModules —
+// Módulos do núcleo open-source (Pocketme). Os módulos business são
+// injetados por um overlay (repo pocketwork) via opts.extraModules —
 // nunca importados aqui, para o core não conter código proprietário.
 const CORE_MODULES: AtlasModule[] = [wikiModule, tasksModule, chatModule];
 
@@ -80,7 +80,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   await app.register(swagger, {
     openapi: {
       info: {
-        title: 'Atlas API',
+        title: 'Pocketme API',
         description: 'Sistema Operativo Empresarial para PMEs — offline-first, modular, IA local',
         version: '0.1.0',
       },

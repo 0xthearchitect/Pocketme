@@ -1,7 +1,7 @@
 # Segurança
 
 ## Visão geral
-A segurança é um pilar transversal do Atlas. Assenta em cifra por omissão,
+A segurança é um pilar transversal do Pocketme. Assenta em cifra por omissão,
 controlo de acesso baseado em papéis (RBAC), auditoria de todas as operações
 sensíveis e no princípio *local-first* que mantém os dados na infraestrutura do
 cliente (incluindo a [IA](10_IA.md)).
@@ -17,7 +17,7 @@ cliente (incluindo a [IA](10_IA.md)).
 
 ## Comunicação segura na rede local (anti-MITM)
 A partilha de mensagens do [Workspace Server](04_Workspace_Server.md) (chat tipo
-Discord/WhatsApp do [Atlas Personal](21_Edicoes.md)) pode ocorrer em **LAN ou
+Discord/WhatsApp do [Pocketme](21_Edicoes.md)) pode ocorrer em **LAN ou
 P2P**. O modelo de ameaça assume uma **rede local hostil**: um atacante no mesmo
 segmento pode fazer **ARP/DNS/mDNS spoofing**, redirecionar tráfego e tentar um
 **man-in-the-middle**. **Nunca se confia na camada de rede** (IP/hostname); a
@@ -97,4 +97,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Deteção de anomalias assistida por IA.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

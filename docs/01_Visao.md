@@ -1,7 +1,7 @@
 # Visão
 
 ## Visão geral
-O **Atlas** é uma plataforma operacional híbrida — um "Sistema Operativo
+O **Pocketme** é uma plataforma operacional híbrida — um "Sistema Operativo
 Empresarial" — que reúne a gestão de negócio (POS, stock, faturação) e a gestão
 de trabalho (chat, projetos, wiki) num único produto modular, *offline-first* e
 com IA local. Destina-se a PMEs que querem substituir um conjunto disperso de
@@ -23,11 +23,11 @@ dados sensíveis a terceiros.
 - **Open-core**: núcleo pessoal gratuito e open-source; negócio pago.
 
 ## Duas edições
-O Atlas serve dois públicos com a mesma base (ver [21 — Edições](21_Edicoes.md)):
-- **Atlas Personal** — **open-source e gratuita**. Self-hosting, mensagens
+O Pocketme serve dois públicos com a mesma base (ver [21 — Edições](21_Edicoes.md)):
+- **Pocketme** — **open-source e gratuita**. Self-hosting, mensagens
   (tipo Discord/WhatsApp), [IA local](10_IA.md) e automações pessoais (anotações,
   envio de mensagens, lembretes).
-- **Atlas Business** — **paga**. Acrescenta a suíte de gestão comercial
+- **Pocketwork** — **paga**. Acrescenta a suíte de gestão comercial
   ([Business Server](03_Business_Server.md): POS, stock, faturação, etc.).
 
 ## Requisitos funcionais
@@ -79,4 +79,4 @@ MVP → V1 → V2 → V3 Enterprise. Detalhe em [16 — Roadmap](16_Roadmap.md).
 - Marketplace com módulos de terceiros.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

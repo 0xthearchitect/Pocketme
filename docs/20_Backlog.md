@@ -42,4 +42,4 @@ priorizado, mover-se para o roadmap com a etapa correspondente.
 - Especificação detalhada no documento do componente respetivo.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

@@ -2,7 +2,7 @@
 
 ## Visão geral
 Este documento reúne os fluxos de ponta a ponta que atravessam vários
-componentes do Atlas. Todos assumem operação *offline-first*: a ação ocorre
+componentes do Pocketme. Todos assumem operação *offline-first*: a ação ocorre
 localmente e sincroniza depois.
 
 ## Fluxo — Venda (POS)
@@ -49,4 +49,4 @@ Fluxos evoluem com o [16 — Roadmap](16_Roadmap.md).
 - Diagramas BPMN/sequência em [../diagrams](../diagrams/README.md).
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

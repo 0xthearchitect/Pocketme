@@ -1,7 +1,7 @@
 # UI/UX
 
 ## Visão geral
-A experiência do Atlas deve fazer sentir uma plataforma única, apesar de
+A experiência do Pocketme deve fazer sentir uma plataforma única, apesar de
 modular. Prioriza clareza operacional (POS rápido, back-office denso),
 consistência entre [Desktop](07_Desktop.md), [Mobile](06_Mobile.md) e Web, e um
 estado offline sempre visível e confiável.
@@ -52,4 +52,4 @@ MVP: design system + Desktop. V1: Mobile + temas. Ver [16 — Roadmap](16_Roadma
 - Comandos em linguagem natural na UI.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

@@ -30,12 +30,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     // Em Linux (StatusNotifier/appindicator) o clique no ícone não gera evento:
     // o menu é o caminho garantido para mostrar/esconder.
     let toggle = MenuItem::with_id(app, "toggle", "Mostrar/Esconder", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair do Atlas", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Sair do Pocketme", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &quit])?;
 
-    TrayIconBuilder::with_id("atlas-tray")
+    TrayIconBuilder::with_id("pocketme-tray")
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip("Atlas")
+        .tooltip("Pocketme")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -83,26 +83,26 @@ pub fn run() {
             build_tray(app.handle())?;
 
             // Modo cliente puro (ligar a um servidor remoto sem arrancar o local).
-            if std::env::var("ATLAS_NO_SIDECAR").is_ok() {
+            if std::env::var("POCKETME_NO_SIDECAR").is_ok() {
                 return Ok(());
             }
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let db_path = data_dir.join("atlas.db");
+            let db_path = data_dir.join("pocketme.db");
             let (_events, child) = app
                 .shell()
-                .sidecar("atlas-server")?
-                .env("ATLAS_PORT", SIDECAR_PORT)
-                .env("ATLAS_HOST", "127.0.0.1")
-                .env("ATLAS_EDITION", "personal")
-                .env("ATLAS_DB", db_path.to_string_lossy().to_string())
-                .env("ATLAS_PARENT_PID", std::process::id().to_string())
+                .sidecar("pocketme-server")?
+                .env("POCKETME_PORT", SIDECAR_PORT)
+                .env("POCKETME_HOST", "127.0.0.1")
+                .env("POCKETME_EDITION", "personal")
+                .env("POCKETME_DB", db_path.to_string_lossy().to_string())
+                .env("POCKETME_PARENT_PID", std::process::id().to_string())
                 .spawn()?;
             app.state::<Sidecar>().0.lock().unwrap().replace(child);
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("erro ao arrancar o Atlas Desktop")
+        .expect("erro ao arrancar o Pocketme Desktop")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 if let Some(child) = app.state::<Sidecar>().0.lock().unwrap().take() {

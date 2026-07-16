@@ -1,4 +1,4 @@
-# Projeto Atlas
+# Projeto Pocketme
 
 ## Objetivo
 Construir uma plataforma operacional híbrida, offline-first, modular e extensível para PMEs.
@@ -14,9 +14,9 @@ Ver os restantes documentos para a especificação funcional e técnica.
 ## Edições e licença
 Modelo **open-core** em duas repositórios (ver
 [ADR-0002](docs/adr/0002-divisao-open-core.md)):
-- **Este repo (`atlas`) é o Atlas Personal** — open-source e gratuito.
-- **Atlas Business** (produtos, stock, vendas, faturação) vive numa repo
-  privada `atlas-business`, como overlay proprietário sobre este core.
+- **Este repo (`pocketme`) é o Pocketme** — open-source e gratuito.
+- **Pocketwork** (produtos, stock, vendas, faturação) vive numa repo
+  privada `pocketwork`, como overlay proprietário sobre este core.
 
 > **Licença open-source: a definir.** Até ser fixada, aplica-se o default
 > legal (todos os direitos reservados). Ver [15 — Modelo Comercial](docs/15_Modelo_Comercial.md).
@@ -24,7 +24,7 @@ Modelo **open-core** em duas repositórios (ver
 ## Correr (Personal)
 ```bash
 npm install
-npm run build -w @atlas/web   # constrói a SPA
+npm run build -w @pocketme/web   # constrói a SPA
 npm run dev                    # servidor em http://127.0.0.1:8080
 ```
 

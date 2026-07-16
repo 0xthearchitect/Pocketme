@@ -1,5 +1,5 @@
-const TOKEN_KEY = 'atlas_token';
-const SERVER_KEY = 'atlas_server';
+const TOKEN_KEY = 'pocketme_token';
+const SERVER_KEY = 'pocketme_server';
 
 export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token: string | null): void => {
@@ -8,7 +8,7 @@ export const setToken = (token: string | null): void => {
 };
 
 /**
- * Base do servidor Atlas. Vazio = same-origin (SPA servida pelo próprio
+ * Base do servidor Pocketme. Vazio = same-origin (SPA servida pelo próprio
  * servidor). No cliente Desktop (origem tauri://) tem de ser um URL absoluto.
  */
 export const getServerUrl = (): string =>
@@ -19,7 +19,7 @@ export const setServerUrl = (url: string): void => {
   else localStorage.removeItem(SERVER_KEY);
 };
 
-/** true quando a app não é servida pelo servidor Atlas (ex.: Tauri). */
+/** true quando a app não é servida pelo servidor Pocketme (ex.: Tauri). */
 export const needsServerUrl = (): boolean =>
   '__TAURI_INTERNALS__' in window ||
   !location.protocol.startsWith('http') ||

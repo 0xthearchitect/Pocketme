@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Atlas",
+  "productName": "Pocketme",
   "version": "0.1.0",
-  "identifier": "dev.atlas.app",
+  "identifier": "dev.pocketme.app",
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../web/dist"
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Atlas",
+        "title": "Pocketme",
         "width": 360,
         "height": 600,
         "minWidth": 72,
@@ -29,7 +29,7 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "rpm"],
-    "externalBin": ["binaries/atlas-server"],
+    "externalBin": ["binaries/pocketme-server"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

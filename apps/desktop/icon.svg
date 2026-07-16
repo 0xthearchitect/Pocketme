@@ -10,7 +10,7 @@
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
-  <!-- módulos do Atlas: quatro blocos acoplados -->
+  <!-- módulos do Pocketme: quatro blocos acoplados -->
   <g stroke="url(#g)" stroke-width="44" fill="none" stroke-linejoin="round">
     <rect x="252" y="252" width="220" height="220" rx="48"/>
     <rect x="552" y="252" width="220" height="220" rx="48"/>

@@ -71,7 +71,7 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
     <div className="login-screen">
       <form className="login-card" onSubmit={(event) => void submit(event)}>
         <h1>
-          <Boxes size={24} color="var(--accent)" aria-hidden /> Atlas
+          <Boxes size={24} color="var(--accent)" aria-hidden /> Pocketme
         </h1>
         <p className="subtitle">Plataforma operacional — offline-first, dados teus.</p>
         {askServer && (

@@ -7,18 +7,18 @@ só-documentação para código a funcionar. Stack fixada na
 SQLite, monorepo npm workspaces.
 
 > **Divisão open-core (2026-07-15):** o produto foi separado em duas repos
-> ([ADR-0002](adr/0002-divisao-open-core.md)) — este repo é o **Atlas Personal**
-> (OSS); o **Atlas Business** vive na repo privada `atlas-business` como overlay.
+> ([ADR-0002](adr/0002-divisao-open-core.md)) — este repo é o **Pocketme**
+> (OSS); o **Pocketwork** vive na repo privada `pocketwork` como overlay.
 > O foco de desenvolvimento atual é a edição **Personal**.
 
 ## Estrutura do repositório
 
 ```
-Projeto-Atlas/
+Projeto-Pocketme/
 ├── docs/                  # especificação (existente) + adr/
 ├── diagrams/
 ├── apps/
-│   ├── server/            # Atlas Server (Business + Workspace como módulos)
+│   ├── server/            # Pocketme Server (Business + Workspace como módulos)
 │   ├── desktop/           # (MVP tardio) Tauri/Electron sobre a app web
 │   └── web/               # (MVP tardio) UI web
 └── packages/
@@ -30,7 +30,7 @@ Projeto-Atlas/
 ```
 src/
 ├── core/                  # plataforma transversal
-│   ├── config.ts          # env ATLAS_* (porta, edição, caminho da BD)
+│   ├── config.ts          # env POCKETME_* (porta, edição, caminho da BD)
 │   ├── db.ts              # SQLite + runner de migrações
 │   ├── auth/              # registo, login, sessões por dispositivo
 │   ├── rbac.ts            # papéis, permissões, guard por endpoint
@@ -73,7 +73,7 @@ test/                      # vitest
 - **Vendas/Stock**: venda transacional (ACID) → linhas → movimento de stock
   automático → numeração sequencial de documento. Consulta de stock por
   produto e movimentos.
-- Gating por edição: módulos business só carregam com `ATLAS_EDITION=business`.
+- Gating por edição: módulos business só carregam com `POCKETME_EDITION=business`.
 
 ### Fase 3 — Tempo real e clientes *(WebSocket + Web feitos)*
 - ✅ WebSocket autenticado em `/ws` com barramento de eventos filtrado por RBAC
@@ -82,12 +82,12 @@ test/                      # vitest
   chat em tempo real, kanban de tarefas, wiki, POS, produtos/stock, clientes;
   navegação adapta-se aos módulos ativos e às permissões do utilizador.
 - ✅ `apps/desktop`: shell Tauri v2 sobre a mesma app web — campo "Servidor"
-  no login (o cliente liga a qualquer Atlas Server local/LAN, como especifica
+  no login (o cliente liga a qualquer Pocketme Server local/LAN, como especifica
   o doc 07), WebSocket e módulos a funcionar. `npm run build:desktop`.
 - ✅ **Sidecar**: a app desktop embute e arranca o próprio servidor (porta
   8722, BD no diretório de dados da app) — binário único `bun --compile`
   com driver `bun:sqlite` e migrações embebidas. Watchdog no servidor
-  desliga-o se a app morrer (mesmo com SIGKILL); `ATLAS_NO_SIDECAR=1` para
+  desliga-o se a app morrer (mesmo com SIGKILL); `POCKETME_NO_SIDECAR=1` para
   modo só-cliente. Login auto-deteta instância nova (`/health.initialized`)
   e propõe criar o administrador.
   Próximo: bundles de distribuição (deb/rpm/AppImage/msi) quando houver release.
@@ -110,4 +110,4 @@ test/                      # vitest
 4. Edição `personal` recusa módulos business; edição `business` ativa-os.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

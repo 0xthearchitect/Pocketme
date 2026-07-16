@@ -6,7 +6,7 @@ import { SearchPalette } from '../components/SearchPalette';
 import { ProfileView } from '../views/ProfileView';
 import type { AtlasSession } from './useAtlasSession';
 
-const COLLAPSE_KEY = 'atlas_sidebar_collapsed';
+const COLLAPSE_KEY = 'pocketme_sidebar_collapsed';
 
 /**
  * Shell de página inteira, servido pelo browser: sidebar de módulos + área de
@@ -104,7 +104,7 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
 
       <main className="main">
         <header className="main-header">
-          <h2>{current?.label ?? 'Atlas'}</h2>
+          <h2>{current?.label ?? 'Pocketme'}</h2>
         </header>
         <div className="main-body" key={focus.nonce}>
           {current?.render(focus.view === current.key ? focus.id : undefined)}

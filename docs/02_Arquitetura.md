@@ -1,7 +1,7 @@
 # Arquitetura
 
 ## Visão geral
-O Atlas segue uma arquitetura modular em camadas, *offline-first* e *API-first*.
+O Pocketme segue uma arquitetura modular em camadas, *offline-first* e *API-first*.
 No centro está a [API](08_API.md), servida por dois grandes domínios — o
 [Business Server](03_Business_Server.md) e o
 [Workspace Server](04_Workspace_Server.md) — que partilham
@@ -65,4 +65,4 @@ Single-node no MVP; multi-node e federação no Enterprise. Ver [16 — Roadmap]
 - Deploy em contentores e orquestração para Enterprise.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

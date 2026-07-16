@@ -1,18 +1,18 @@
 {
-  "name": "projeto-atlas",
+  "name": "pocketme",
   "private": true,
   "version": "0.1.0",
-  "description": "Atlas — Sistema Operativo Empresarial para PMEs: offline-first, modular, IA local",
+  "description": "Pocketme — Sistema Operativo Empresarial para PMEs: offline-first, modular, IA local",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @atlas/server",
-    "test": "npm test -w @atlas/server",
-    "build": "npm run build -w @atlas/server",
-    "dev:desktop": "npm run dev -w @atlas/desktop",
-    "build:desktop": "npm run build -w @atlas/web && npm run build:sidecar -w @atlas/server && npm run build -w @atlas/desktop"
+    "dev": "npm run dev -w @pocketme/server",
+    "test": "npm test -w @pocketme/server",
+    "build": "npm run build -w @pocketme/server",
+    "dev:desktop": "npm run dev -w @pocketme/desktop",
+    "build:desktop": "npm run build -w @pocketme/web && npm run build:sidecar -w @pocketme/server && npm run build -w @pocketme/desktop"
   },
   "engines": {
     "node": ">=20"

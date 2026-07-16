@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, makeApp } from './helpers.js';
 
 // O core open-source (Personal) não contém código business. O overlay
-// atlas-business tem os seus próprios testes de gating (business ativa os 6).
+// pocketwork tem os seus próprios testes de gating (business ativa os 6).
 describe('núcleo Personal (open-source)', () => {
   let app: FastifyInstance;
 
@@ -23,7 +23,7 @@ describe('núcleo Personal (open-source)', () => {
     expect(wiki.statusCode).toBe(200);
   });
 
-  it('não contém endpoints business, mesmo com ATLAS_EDITION=business', async () => {
+  it('não contém endpoints business, mesmo com POCKETME_EDITION=business', async () => {
     app = await makeApp('business');
     const token = await bootstrapAdmin(app);
 

@@ -1,7 +1,7 @@
 # Marketplace
 
 ## Visão geral
-O **Marketplace** é o ecossistema de extensibilidade do Atlas: um catálogo de
+O **Marketplace** é o ecossistema de extensibilidade do Pocketme: um catálogo de
 módulos, integrações e agentes que se instalam sobre a plataforma modular.
 Distribuído pela [Cloud](05_Cloud.md), mas com módulos a correr localmente.
 
@@ -49,4 +49,4 @@ terceiros e monetização. Ver [16 — Roadmap](16_Roadmap.md).
 - Classificações e avaliações de módulos.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

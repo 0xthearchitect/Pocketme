@@ -1,8 +1,8 @@
 {
-  "name": "@atlas/web",
+  "name": "@pocketme/web",
   "private": true,
   "version": "0.1.0",
-  "description": "Atlas Web — cliente SPA sobre a API",
+  "description": "Pocketme Web — cliente SPA sobre a API",
   "type": "module",
   "scripts": {
     "dev": "vite",

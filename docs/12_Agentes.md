@@ -50,4 +50,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Agentes acionados por eventos e agendamentos.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

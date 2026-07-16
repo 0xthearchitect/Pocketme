@@ -1,13 +1,13 @@
 # Business Server
 
 ## Visão geral
-O **Business Server** é o núcleo de gestão comercial do Atlas. Concentra a
+O **Business Server** é o núcleo de gestão comercial do Pocketme. Concentra a
 operação de negócio de uma PME: ponto de venda, gestão de stock e inventário,
 clientes, compras, fornecedores, faturação e relatórios. Corre localmente
 (*offline-first*) e expõe tudo pela [API](08_API.md).
 
-> **Edição:** este componente pertence ao **Atlas Business (pago)**. O núcleo de
-> comunicação e IA local é gratuito no **Atlas Personal (open-source)**. Ver
+> **Edição:** este componente pertence ao **Pocketwork (pago)**. O núcleo de
+> comunicação e IA local é gratuito no **Pocketme (open-source)**. Ver
 > [21 — Edições](21_Edicoes.md).
 
 ## Módulos
@@ -69,4 +69,4 @@ Relatórios. Ver [16 — Roadmap](16_Roadmap.md).
 - Previsão de reposição assistida por [IA](10_IA.md).
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

@@ -50,4 +50,4 @@ MVP: back-office + POS. V1+: IA integrada e periféricos. Ver [16 — Roadmap](1
 - Modo multi-empresa.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

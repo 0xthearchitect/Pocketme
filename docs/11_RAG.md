@@ -86,4 +86,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
   sobrecarregar dispositivos modestos.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

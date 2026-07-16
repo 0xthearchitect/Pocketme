@@ -13,17 +13,17 @@ export interface Config {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const edition = env.ATLAS_EDITION ?? 'personal';
+  const edition = env.POCKETME_EDITION ?? 'personal';
   if (edition !== 'personal' && edition !== 'business') {
-    throw new Error(`ATLAS_EDITION inválida: "${edition}" (personal | business)`);
+    throw new Error(`POCKETME_EDITION inválida: "${edition}" (personal | business)`);
   }
   return {
-    host: env.ATLAS_HOST ?? '127.0.0.1',
-    port: Number(env.ATLAS_PORT ?? 8080),
-    dbPath: env.ATLAS_DB ?? path.join(process.cwd(), 'data', 'atlas.db'),
+    host: env.POCKETME_HOST ?? '127.0.0.1',
+    port: Number(env.POCKETME_PORT ?? 8080),
+    dbPath: env.POCKETME_DB ?? path.join(process.cwd(), 'data', 'pocketme.db'),
     edition,
-    logLevel: env.ATLAS_LOG_LEVEL ?? 'info',
-    sessionTtlHours: Number(env.ATLAS_SESSION_TTL_HOURS ?? 720),
-    rateLimit: env.ATLAS_RATE_LIMIT !== 'off',
+    logLevel: env.POCKETME_LOG_LEVEL ?? 'info',
+    sessionTtlHours: Number(env.POCKETME_SESSION_TTL_HOURS ?? 720),
+    rateLimit: env.POCKETME_RATE_LIMIT !== 'off',
   };
 }

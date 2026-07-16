@@ -1,4 +1,4 @@
-# Projeto Atlas — Plano Mestre
+# Projeto Pocketme — Plano Mestre
 
 Documento inicial do plano mestre.
 

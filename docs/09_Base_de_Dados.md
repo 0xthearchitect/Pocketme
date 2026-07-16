@@ -1,7 +1,7 @@
 # Base de Dados
 
 ## Visão geral
-A camada de dados do Atlas combina três repositórios: uma **base relacional**
+A camada de dados do Pocketme combina três repositórios: uma **base relacional**
 (fonte de verdade transacional), um **índice vetorial** (para [RAG](11_RAG.md) e
 pesquisa semântica) e um **armazenamento de ficheiros** (documentos, anexos).
 Toda a operação é *local-first*; a [Cloud](05_Cloud.md) apenas replica.
@@ -56,4 +56,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Retenção e arquivo automático de dados antigos.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

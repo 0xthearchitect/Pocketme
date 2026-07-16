@@ -1,7 +1,7 @@
 # API
 
 ## Visão geral
-A **API** é o contrato central do Atlas. Pelo princípio *API First*, toda a
+A **API** é o contrato central do Pocketme. Pelo princípio *API First*, toda a
 funcionalidade é exposta primeiro por API e só depois consumida por
 [Desktop](07_Desktop.md), [Mobile](06_Mobile.md) e Web. Concentra autenticação,
 autorização (RBAC), validação e versionamento.
@@ -55,4 +55,4 @@ MVP: núcleo REST + auth. V1+: WebSocket, webhooks, gRPC. Ver [16 — Roadmap](1
 - GraphQL como camada de consulta agregada.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

@@ -1,11 +1,11 @@
 [package]
-name = "atlas-desktop"
+name = "pocketme-desktop"
 version = "0.1.0"
-description = "Atlas Desktop — Sistema Operativo Empresarial para PMEs"
+description = "Pocketme Desktop — Sistema Operativo Empresarial para PMEs"
 edition = "2021"
 
 [lib]
-name = "atlas_desktop_lib"
+name = "pocketme_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

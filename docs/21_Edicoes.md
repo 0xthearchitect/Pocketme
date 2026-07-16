@@ -1,12 +1,12 @@
 # Edições — Pessoal (Open-Source) vs Business
 
 ## Visão geral
-O Atlas distribui-se em **duas edições** sobre a mesma base modular e
+O Pocketme distribui-se em **duas edições** sobre a mesma base modular e
 *offline-first*:
 
-- **Atlas Personal** — **open-source e gratuita**, para uso pessoal e de
+- **Pocketme** — **open-source e gratuita**, para uso pessoal e de
   comunidades. Centrada em self-hosting, comunicação e automação com IA local.
-- **Atlas Business** — **edição paga**, com a suíte de gestão comercial
+- **Pocketwork** — **edição paga**, com a suíte de gestão comercial
   ([Business Server](03_Business_Server.md): POS, stock, faturação, etc.).
 
 Ambas partilham a mesma [arquitetura](02_Arquitetura.md), [API](08_API.md),
@@ -15,13 +15,13 @@ acrescenta módulos, não substitui o núcleo.
 
 ## Implementação — duas repositórios
 A separação é **física**, em duas repos (ver [ADR-0002](adr/0002-divisao-open-core.md)):
-- **`atlas`** (público, OSS) = **Personal**: plataforma + chat/tarefas/wiki + web/desktop.
-- **`atlas-business`** (privado, proprietário) = overlay que traz o `atlas`
+- **`pocketme`** (público, OSS) = **Personal**: plataforma + chat/tarefas/wiki + web/desktop.
+- **`pocketwork`** (privado, proprietário) = overlay que traz o `pocketme`
   como submodule e injeta os módulos business via os pontos de extensão do core
   (`buildApp({ extraModules, extraMigrations })` no servidor; `registerModule`
   na web). O código proprietário nunca entra no repo público.
 
-## Atlas Personal (Open-Source)
+## Pocketme (Open-Source)
 Gratuita e auto-hospedável. Foco em comunicação e produtividade pessoal com IA
 local.
 
@@ -45,7 +45,7 @@ local.
 ### Licença
 Open-source (licença a definir). Sem custo, sem dependência de [Cloud](05_Cloud.md).
 
-## Atlas Business (Paga)
+## Pocketwork (Paga)
 Edição comercial para PMEs. Inclui tudo o que o Personal oferece e acrescenta a
 gestão de negócio.
 
@@ -80,9 +80,9 @@ Comercial, por instância/empresa. Ver [15 — Modelo Comercial](15_Modelo_Comer
 - Isolamento claro entre módulos gratuitos e pagos ([Modular](02_Arquitetura.md)).
 
 ## Casos de uso
-- Utilizador individual aloja o Atlas Personal para chat + notas + automações com IA.
+- Utilizador individual aloja o Pocketme para chat + notas + automações com IA.
 - Comunidade usa o servidor tipo Discord auto-hospedado.
-- PME adota o Atlas Business para vender e faturar, mantendo a comunicação da mesma base.
+- PME adota o Pocketwork para vender e faturar, mantendo a comunicação da mesma base.
 
 ## Fluxos
 Upgrade: instância Personal → ativação de licença Business → módulos comerciais
@@ -112,4 +112,4 @@ comerciais. Ver [16 — Roadmap](16_Roadmap.md).
 - Módulos da comunidade no [Marketplace](13_Marketplace.md).
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

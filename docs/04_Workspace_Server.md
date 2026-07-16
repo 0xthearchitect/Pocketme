@@ -1,7 +1,7 @@
 # Workspace Server
 
 ## Visão geral
-O **Workspace Server** é o núcleo de produtividade e colaboração do Atlas.
+O **Workspace Server** é o núcleo de produtividade e colaboração do Pocketme.
 Reúne comunicação, conhecimento e gestão de trabalho: chat, wiki, projetos,
 tarefas, tickets, emails, calendário, cofre de passwords e documentação. Corre
 localmente e expõe tudo pela [API](08_API.md).
@@ -65,4 +65,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Resumo automático de conversas e reuniões.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.

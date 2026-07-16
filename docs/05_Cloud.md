@@ -1,7 +1,7 @@
 # Cloud
 
 ## Visão geral
-Os **Cloud Services** são a camada **opcional** do Atlas. Como a plataforma é
+Os **Cloud Services** são a camada **opcional** do Pocketme. Como a plataforma é
 *offline-first* e *local-first*, a Cloud nunca é fonte de verdade: serve apenas
 sincronização entre dispositivos/filiais, backup remoto, distribuição do
 [Marketplace](13_Marketplace.md), licenciamento e atualizações.
@@ -57,4 +57,4 @@ Ver [16 — Roadmap](16_Roadmap.md).
 - Alta disponibilidade multi-região para Enterprise.
 
 ## Notas
-Este documento faz parte da documentação mestre do Projeto Atlas.
+Este documento faz parte da documentação mestre do Projeto Pocketme.
