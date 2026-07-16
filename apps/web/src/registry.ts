@@ -16,6 +16,13 @@ export interface NavEntry {
   order: number;
   /** Módulo de plataforma (sempre presente, não depende de /modules). */
   core?: boolean;
+  /** Tamanho do painel de conteúdo no desktop, à primeira abertura. */
+  paneSize?: { width: number; height: number };
+  /**
+   * A vista desenha os próprios cartões (ex.: um dashboard) — o painel não a
+   * embrulha num cartão único.
+   */
+  rendersOwnCards?: boolean;
   render: (focusId?: string) => JSX.Element;
 }
 

@@ -1,0 +1,199 @@
+/* Shell pocket — o widget do cliente desktop (conceito_pocketme.png).
+   Aqui a janela É o painel: não há barra de título do sistema, os cantos são
+   CSS, e encolher o painel é encolher a janela.
+
+   Todo o dimensionamento pende da largura do próprio painel (container
+   queries + cqw), nunca do ecrã — a janela pode ter qualquer tamanho. */
+
+.pocket-root { height: 100%; }
+
+.pocket-window {
+  container: pocket / inline-size;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-0);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-window);
+  overflow: hidden;
+}
+
+/* Zona de arrasto para ecrãs sem header próprio (login). */
+.pocket-dragstrip { height: 14px; flex-shrink: 0; }
+
+/* Pega de redimensionar: sem decorações o gestor de janelas não oferece
+   bordas de resize fiáveis. */
+.pocket-grip {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 16px; height: 16px;
+  cursor: se-resize;
+  z-index: 5;
+}
+.pocket-grip::after {
+  content: '';
+  position: absolute;
+  right: 4px; bottom: 4px;
+  width: 6px; height: 6px;
+  border-right: 2px solid var(--stroke);
+  border-bottom: 2px solid var(--stroke);
+  border-bottom-right-radius: 2px;
+}
+
+/* ---------- header ---------- */
+.pocket-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: clamp(10px, 3cqw, 16px);
+  background: var(--surface-header);
+  /* O cursor indica que a barra arrasta a janela. */
+  cursor: grab;
+  user-select: none;
+}
+.pocket-header:active { cursor: grabbing; }
+.pocket-header .avatar { cursor: pointer; }
+.pocket-header .hello { min-width: 0; flex: 1; line-height: 1.2; }
+.pocket-header .hello .hi { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
+.pocket-header .hello strong {
+  display: block;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pocket-controls { display: flex; gap: 2px; flex-shrink: 0; }
+.pocket-ctrl {
+  width: 26px; height: 26px;
+  flex-shrink: 0;
+  display: grid; place-items: center;
+  border: 0;
+  border-radius: var(--space-2);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.pocket-ctrl:hover { background: var(--surface-hover); color: var(--text); }
+.pocket-ctrl.on { color: var(--accent); background: var(--surface-active); }
+
+/* ---------- pesquisa ---------- */
+.pocket-search {
+  flex-shrink: 0;
+  display: flex; align-items: center; gap: var(--space-2);
+  margin: clamp(10px, 3cqw, 16px) clamp(10px, 3cqw, 16px) var(--space-2);
+  padding: 10px var(--space-3);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+.pocket-search:hover { border-color: var(--stroke); color: var(--text); }
+.pocket-search span { flex: 1; text-align: left; font-size: var(--fs-md); }
+.pocket-search kbd {
+  font-family: inherit; font-size: var(--fs-xs); font-weight: 600;
+  background: var(--surface-sunken);
+  border: 1px solid var(--stroke-soft);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+/* ---------- menu ---------- */
+.pocket-menu {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) clamp(10px, 3cqw, 16px);
+}
+
+.pocket-menu-items { display: flex; flex-direction: column; gap: 2px; }
+
+.pocket-item {
+  position: relative;
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 10px var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.pocket-item:hover { background: var(--surface-hover); }
+.pocket-item:active { background: var(--surface-active); }
+/* Módulo aberto na popup. */
+.pocket-item.active { background: var(--surface-active); font-weight: 600; }
+.pocket-item.active .pocket-chevron { color: var(--accent); transform: rotate(90deg); }
+.pocket-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pocket-chevron { flex-shrink: 0; color: var(--text-dim); }
+
+/* ---------- rodapé ---------- */
+.pocket-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: var(--space-2) clamp(10px, 3cqw, 16px) clamp(10px, 3cqw, 16px);
+  border-top: 1px solid var(--stroke);
+}
+.pocket-footer .pocket-item { min-height: 42px; font-size: var(--fs-md); }
+.pocket-footer .pocket-item svg { color: var(--text-dim); }
+
+/* ---------- rail: o painel encolhido a ícones ----------
+   Ativa-se pela largura, venha ela do botão de encolher ou de o utilizador
+   arrastar a pega — um só estado, sem contradições. */
+@container pocket (max-width: 192px) {
+  .pocket-header {
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-2);
+  }
+  .pocket-header .hello { display: none; }
+  .pocket-controls { flex-wrap: wrap; justify-content: center; }
+
+  .pocket-search { justify-content: center; padding: 10px; }
+  .pocket-search span,
+  .pocket-search kbd { display: none; }
+
+  .pocket-item { justify-content: center; padding: 10px; }
+  .pocket-item-label,
+  .pocket-chevron,
+  .pocket-item .count-badge { display: none; }
+
+  /* Tooltip em balão, mesmo padrão da sidebar do browser colapsada. */
+  .pocket-item[data-tip]:hover::after,
+  .pocket-search[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    background: var(--surface-2);
+    border: 1px solid var(--stroke);
+    box-shadow: var(--shadow-pop);
+    border-radius: var(--radius);
+    padding: var(--space-2) 14px;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 13px;
+    z-index: 60;
+    pointer-events: none;
+  }
+  .pocket-search { position: relative; }
+}
+
+/* Painel largo: mais respiro, sem deixar de ser um widget. */
+@container pocket (min-width: 480px) {
+  .pocket-item { min-height: 52px; }
+}

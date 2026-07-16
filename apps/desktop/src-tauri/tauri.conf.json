@@ -10,11 +10,16 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Atlas",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 900,
-        "minHeight": 600
+        "width": 360,
+        "height": 600,
+        "minWidth": 72,
+        "minHeight": 460,
+        "resizable": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false
       }
     ],
     "security": {

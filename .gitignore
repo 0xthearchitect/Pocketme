@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Cópias de segurança de editores (ex.: conceito_pocketme.png~)
+*~
 *.db
 *.db-journal
 *.db-wal

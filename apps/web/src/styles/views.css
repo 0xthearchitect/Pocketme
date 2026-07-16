@@ -1,0 +1,139 @@
+/* Estilos das vistas de módulo. Servem os dois shells — os seletores .pos* são
+   usados pelo overlay business (ADR-0002) e não podem ser renomeados. */
+
+/* ---------- login ---------- */
+.login-screen { min-height: 100dvh; display: grid; place-items: center; padding: var(--space-5); }
+.login-card {
+  width: min(380px, 92vw);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  box-shadow: var(--shadow-pop);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+}
+.login-card h1 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.login-card .subtitle { color: var(--text-dim); margin: 0 0 var(--space-5); font-size: var(--fs-sm); }
+
+/* No pocket a moldura já dá fundo, cantos e sombra: o cartão desaparece. */
+.pocket-window .login-screen { min-height: 0; height: 100%; padding: 0; }
+.pocket-window .login-card {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding: clamp(16px, 6cqw, 28px);
+}
+
+/* ---------- chat ---------- */
+.chat { display: flex; height: 100%; gap: 14px; min-height: 0; }
+.chat-channels { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.chat-thread {
+  flex: 1; display: flex; flex-direction: column; min-width: 0;
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+}
+.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-3); }
+.msg { padding: 7px var(--space-3); border-radius: var(--radius-sm); }
+.msg:hover { background: var(--surface-hover); }
+.msg .meta { font-size: 12px; color: var(--text-dim); margin-right: var(--space-2); }
+.msg .author { font-weight: 700; color: var(--accent); }
+.chat-compose { display: flex; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
+
+/* ---------- kanban ---------- */
+.kanban { display: grid; grid-template-columns: repeat(3, minmax(240px, 1fr)); gap: 14px; align-items: start; }
+.kanban .col {
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+}
+.kanban .col h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex; justify-content: space-between;
+}
+.task-card {
+  background: var(--surface-hover);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--radius);
+  padding: 10px var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.task-card .title { font-weight: 600; }
+.task-card .actions { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
+
+/* ---------- wiki ---------- */
+.wiki { display: flex; gap: 14px; height: 100%; min-height: 0; }
+.wiki-list { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-y: auto; }
+.wiki-content {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+.wiki-content textarea { flex: 1; resize: none; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.6; }
+.wiki-view { flex: 1; overflow-y: auto; white-space: pre-wrap; line-height: 1.7; }
+
+/* ---------- POS (overlay business) ---------- */
+.pos { display: grid; grid-template-columns: 1fr 320px; gap: 14px; align-items: start; }
+.pos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pos-product {
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  cursor: pointer;
+  text-align: left;
+  min-height: 80px;
+  transition: border-color 150ms ease, background 150ms ease, transform 120ms ease;
+}
+.pos-product:hover { border-color: var(--accent); background: var(--surface-active); }
+.pos-product:active { transform: scale(0.98); }
+.pos-product .name { font-weight: 600; display: block; }
+.pos-product .price { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+.pos-product .sku { font-size: 11px; color: var(--text-dim); }
+.cart-line {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-2);
+  padding: 7px 0; border-bottom: 1px solid var(--stroke-soft);
+}
+.cart-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; padding-top: var(--space-3); }
+.sale-ok {
+  background: rgba(139, 139, 255, 0.12);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  border-radius: var(--radius);
+  padding: 10px var(--space-3);
+  margin-top: var(--space-3);
+  font-weight: 600;
+}
+
+/* Num painel estreito não há espaço para colunas lado a lado. */
+@container pane (max-width: 520px) {
+  .chat,
+  .wiki { flex-direction: column; gap: var(--space-2); }
+  .chat-channels,
+  .wiki-list { width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0; }
+  .kanban,
+  .pos { grid-template-columns: 1fr; }
+}
+@container pane (max-width: 760px) {
+  .kanban { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .kanban { grid-template-columns: 1fr; }
+  .pos { grid-template-columns: 1fr; }
+}

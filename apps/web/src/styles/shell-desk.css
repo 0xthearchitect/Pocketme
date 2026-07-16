@@ -1,0 +1,151 @@
+/* A "secretária" do desktop: sidebar + cartões do módulo aberto, na MESMA
+   janela (pocketme_content_dashboard.png).
+
+   Uma janela só, e não duas, porque o Wayland não deixa uma aplicação saber nem
+   definir a posição das suas janelas — coladas só sendo a mesma. A janela é
+   transparente: o que se vê entre a sidebar e os cartões é o ambiente de
+   trabalho. Em contrapartida, essa folga apanha os cliques, por isso é estreita
+   e os cartões esticam-se para não sobrar vazio. */
+
+.desk {
+  display: flex;
+  gap: 12px; /* = GAP em PocketShell.tsx */
+  height: 100%;
+  position: relative;
+  background: transparent;
+}
+
+/* A sidebar manda na largura; o painel fica com o resto. */
+.desk > .pocket-root {
+  width: var(--sidebar-w, 360px);
+  flex-shrink: 0;
+}
+
+.desk-pane {
+  container: pane / inline-size;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+/* Pega de redimensionar no canto da janela (sem decorações não há bordas). */
+.desk-grip {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 16px; height: 16px;
+  cursor: se-resize;
+  z-index: 5;
+}
+.desk-grip::after {
+  content: '';
+  position: absolute;
+  right: 4px; bottom: 4px;
+  width: 6px; height: 6px;
+  border-right: 2px solid var(--stroke);
+  border-bottom: 2px solid var(--stroke);
+  border-bottom-right-radius: 2px;
+}
+
+/* ---------- cartões ---------- */
+.desk-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-0);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.desk-card-head {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: clamp(12px, 2cqw, 18px) clamp(14px, 2.5cqw, 22px) var(--space-2);
+}
+.desk-card-head h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.desk-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 clamp(14px, 2.5cqw, 22px) clamp(12px, 2cqw, 18px);
+}
+
+/* Módulo de cartão único (chat, tarefas…): ocupa o painel todo. */
+.desk-card-full { height: 100%; }
+
+/* ---------- dashboard (pocketme_content_dashboard.png) ----------
+   Dois cartões lado a lado e os serviços por baixo; em painel estreito,
+   empilha. Responde ao tamanho do painel, não ao do ecrã. */
+.dashboard {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  /* Estica até ao fundo: o que sobrasse seria janela invisível a comer cliques. */
+  height: 100%;
+}
+@container pane (min-width: 560px) {
+  .dashboard { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
+  .dash-services { grid-column: 1 / -1; }
+}
+
+.demo-badge { font-weight: 500; font-size: var(--fs-xs); }
+
+.stat-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) 0;
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+}
+.stat-value { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+.stat-value.ok { color: var(--ok); }
+
+.meter { padding: var(--space-2) 0; }
+.meter-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  margin-bottom: 6px;
+}
+.meter-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.meter-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); }
+.meter-fill.ram { background: #a855f7; }
+.meter-fill.storage { background: #22c55e; }
+
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3);
+  align-content: start;
+}
+.service {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  min-height: 130px;
+  padding: var(--space-3);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--radius);
+}
+.service header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.service-name { font-size: var(--fs-md); font-weight: 600; }
+.service-status { display: flex; align-items: center; gap: 6px; color: var(--ok); font-size: var(--fs-sm); }
+.service-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.service footer {
+  margin-top: auto;
+  display: flex; align-items: center; gap: 6px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+.dot-sep { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.link-action { font-size: var(--fs-sm); min-height: 28px; padding: 4px 10px; }

@@ -1,0 +1,57 @@
+/**
+ * Integração com a janela nativa (Tauri v2).
+ *
+ * Só o cliente desktop tem estas capacidades: no browser tudo aqui é no-op.
+ * O `@tauri-apps/api` entra por import dinâmico para ficar num chunk à parte —
+ * o bundle servido pelo browser nunca o carrega.
+ *
+ * As permissões correspondentes vivem em
+ * apps/desktop/src-tauri/capabilities/default.json; sem elas estas chamadas
+ * falham em runtime.
+ */
+
+/** true apenas dentro do webview do Tauri (não confundir com needsServerUrl). */
+export const isTauri = (): boolean => '__TAURI_INTERNALS__' in window;
+
+const appWindow = async () => (await import('@tauri-apps/api/window')).getCurrentWindow();
+
+/** Esconde a janela — fica acessível pelo ícone na bandeja. */
+export async function hideWindow(): Promise<void> {
+  if (!isTauri()) return;
+  await (await appWindow()).hide();
+}
+
+/** Fixa (ou solta) a janela por cima das outras. */
+export async function setAlwaysOnTop(value: boolean): Promise<void> {
+  if (!isTauri()) return;
+  await (await appWindow()).setAlwaysOnTop(value);
+}
+
+export interface WindowSize {
+  width: number;
+  height: number;
+}
+
+/** Tamanho lógico atual da janela (independente do DPI). */
+export async function getWindowSize(): Promise<WindowSize | null> {
+  if (!isTauri()) return null;
+  const win = await appWindow();
+  const size = (await win.innerSize()).toLogical(await win.scaleFactor());
+  return { width: size.width, height: size.height };
+}
+
+export async function setWindowSize(size: WindowSize): Promise<void> {
+  if (!isTauri()) return;
+  const { LogicalSize } = await import('@tauri-apps/api/window');
+  await (await appWindow()).setSize(new LogicalSize(size.width, size.height));
+}
+
+/**
+ * Inicia o redimensionamento a partir do canto inferior-direito. Sem
+ * decorações o gestor de janelas não oferece bordas de resize fiáveis, por
+ * isso o pocket desenha uma pega própria.
+ */
+export async function startResizeDragging(): Promise<void> {
+  if (!isTauri()) return;
+  await (await appWindow()).startResizeDragging('SouthEast');
+}

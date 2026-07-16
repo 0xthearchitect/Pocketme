@@ -1,0 +1,9 @@
+/* Ordem das camadas: valores → fundamentos → primitivas → shells → vistas.
+   Só os shells e as vistas conhecem layout; tudo o resto é reutilizável. */
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './shell-browser.css';
+@import './shell-pocket.css';
+@import './shell-desk.css';
+@import './views.css';
