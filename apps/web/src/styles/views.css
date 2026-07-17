@@ -42,12 +42,90 @@
   border-radius: var(--radius-lg);
   padding: 14px;
 }
-.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-3); }
-.msg { padding: 7px var(--space-3); border-radius: var(--radius-sm); }
-.msg:hover { background: var(--surface-hover); }
-.msg .meta { font-size: 12px; color: var(--text-dim); margin-right: var(--space-2); }
-.msg .author { font-weight: 700; color: var(--accent); }
+
+.chat-thread-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding-bottom: var(--space-3); margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--stroke-soft);
+}
+.chat-thread-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-thread-title svg { color: var(--text-dim); flex-shrink: 0; }
+/* O tópico é contexto, não título — não pode competir com o nome do canal. */
+.chat-topic {
+  color: var(--text-dim); font-size: var(--fs-sm);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-left: var(--space-2); border-left: 1px solid var(--stroke-soft);
+}
+.chat-thread-head .btn.active { color: var(--accent); background: var(--surface-hover); }
+
+.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-3); }
+
+/* Separador de dia: uma linha com o rótulo a meio, como no resto dos chats. */
+.chat-day-sep { display: flex; align-items: center; gap: var(--space-3); color: var(--text-dim); font-size: var(--fs-xs); margin: var(--space-2) 0; }
+.chat-day-sep::before, .chat-day-sep::after { content: ''; flex: 1; height: 1px; background: var(--stroke-soft); }
+
+/* Mensagens seguidas do mesmo autor partilham grupo: um avatar e um
+   cabeçalho só, para a conversa não repetir o óbvio a cada linha. */
+.msg-group { display: flex; gap: 10px; align-items: flex-start; }
+.msg-avatar {
+  width: 30px; height: 30px; flex-shrink: 0; margin-top: 2px;
+  border-radius: 50%;
+  display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 700; color: #fff;
+}
+.msg-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.msg-meta { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
+.msg-meta strong { font-weight: 700; }
+.msg-time { color: var(--text-dim); font-size: var(--fs-xs); }
+
+.msg-bubble {
+  position: relative;
+  align-self: flex-start;
+  max-width: min(78%, 480px);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  padding: 7px var(--space-3);
+  display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+}
+.msg-text { white-space: pre-wrap; word-break: break-word; }
+.msg-edited { color: var(--text-dim); font-size: var(--fs-xs); }
+.msg-actions {
+  position: absolute; top: -14px; right: 6px;
+  display: none; gap: 2px;
+  background: var(--surface-1); border: 1px solid var(--stroke); border-radius: var(--radius-sm);
+  padding: 2px;
+}
+.msg-bubble:hover .msg-actions { display: flex; }
+.msg-actions .btn { min-width: 22px; padding: 4px; }
+
+.msg-bubble.editing { background: transparent; padding: 0; max-width: 100%; width: 100%; gap: var(--space-2); }
+.msg-bubble.editing .input { min-height: 32px; padding: 6px var(--space-2); }
+
+/* As tuas mensagens: alinhadas à direita, sem repetir o teu próprio avatar. */
+.msg-group.mine { flex-direction: row-reverse; }
+.msg-group.mine .msg-avatar { display: none; }
+.msg-group.mine .msg-col { align-items: flex-end; }
+.msg-group.mine .msg-meta { flex-direction: row-reverse; }
+.msg-group.mine .msg-bubble { background: var(--accent); color: #fff; align-self: flex-end; }
+.msg-group.mine .msg-edited { color: rgba(255, 255, 255, 0.75); }
+.msg-group.mine .msg-actions { right: auto; left: 6px; }
+
 .chat-compose { display: flex; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
+
+/* Painel de informação do canal: tópico, e quem lá tem acesso. */
+.chat-info {
+  width: 220px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: var(--space-4);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  overflow-y: auto;
+}
+.chat-info h3 { margin: 0; }
+.chat-info-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.chat-member { padding: 2px 0; }
+.chat-info .btn.danger { border-color: var(--danger); }
 
 /* ---------- kanban ---------- */
 .kanban { display: grid; grid-template-columns: repeat(3, minmax(240px, 1fr)); gap: 14px; align-items: start; }
@@ -163,6 +241,7 @@
   .wiki { flex-direction: column; gap: var(--space-2); }
   .chat-channels,
   .wiki-list { width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0; }
+  .chat-info { width: 100%; }
   .kanban,
   .pos { grid-template-columns: 1fr; }
 }

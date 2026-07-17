@@ -55,3 +55,26 @@ export async function startResizeDragging(): Promise<void> {
   if (!isTauri()) return;
   await (await appWindow()).startResizeDragging('SouthEast');
 }
+
+/**
+ * Pede a permissão de notificações do sistema. Chamar uma vez a seguir ao
+ * login chega: o SO lembra-se da resposta entre arranques, e pedir de novo a
+ * quem já respondeu não faz nada.
+ */
+export async function requestNotificationPermission(): Promise<void> {
+  if (!isTauri()) return;
+  const { isPermissionGranted, requestPermission } = await import('@tauri-apps/plugin-notification');
+  if (!(await isPermissionGranted())) await requestPermission();
+}
+
+/**
+ * Notificação nativa do SO — para o que chega enquanto o widget está na
+ * bandeja ou sem foco. Falha calada sem permissão: pedi-la é
+ * responsabilidade de requestNotificationPermission, não de quem notifica.
+ */
+export async function notify(title: string, body: string): Promise<void> {
+  if (!isTauri()) return;
+  const { isPermissionGranted, sendNotification } = await import('@tauri-apps/plugin-notification');
+  if (!(await isPermissionGranted())) return;
+  sendNotification({ title, body });
+}

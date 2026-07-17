@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, can, getToken, setToken, type Me, type ModuleManifest } from '../api';
 import type { SearchTarget } from '../components/SearchPalette';
+import { notify, requestNotificationPermission } from '../desktop/tauri';
 import { getModules, type NavEntry } from '../registry';
 import { realtime } from '../ws';
+
+interface ChatMessage {
+  channel_id: string;
+  author_id: string;
+  display_name: string;
+  content: string;
+}
+
+/** Um resumo cabe numa linha da notificação; a mensagem toda não. */
+const PREVIEW_LENGTH = 120;
+const preview = (text: string): string =>
+  text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text;
 
 export interface Focus {
   view: string;
@@ -52,6 +65,7 @@ export function useAtlasSession(): AtlasSession {
     setModules(modulesData);
     setEdition(health.edition);
     realtime.start();
+    void requestNotificationPermission();
   }, []);
 
   useEffect(() => {
@@ -97,9 +111,17 @@ export function useAtlasSession(): AtlasSession {
         }
         if (event.type === 'chat.message') {
           setChatUnread((count) => (focus.view === 'chat' ? 0 : count + 1));
+          const message = event.data as unknown as ChatMessage;
+          // O contador acima é só do módulo estar aberto; a notificação do SO
+          // pede mais: a janela também tem de estar mesmo em foco, senão o
+          // pocket escondido na bandeja nunca avisaria de nada.
+          const looking = focus.view === 'chat' && document.hasFocus();
+          if (!looking && message.author_id !== me?.id) {
+            void notify(message.display_name, preview(message.content));
+          }
         }
       }),
-    [refreshTasksCount, focus.view],
+    [refreshTasksCount, focus.view, me?.id],
   );
 
   useEffect(() => {
