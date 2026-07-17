@@ -5,7 +5,23 @@ O cliente **Desktop** é a interface principal para operação intensiva:
 back-office, POS de balcão, gestão de projetos e uso do assistente de
 [IA](10_IA.md). Funciona em Windows/macOS/Linux, *offline-first*, ligando-se a
 um [Business Server](03_Business_Server.md)/[Workspace Server](04_Workspace_Server.md)
-local pela [API](08_API.md).
+local pela [API](08_API.md). É o único cliente que existe hoje — não há
+acesso por browser (ver [21 — Edições](21_Edicoes.md)).
+
+## Implementado (Personal, hoje)
+- **Widget "pocket"** — janela sem decorações, redimensionável, que vive na
+  bandeja do sistema; sidebar + cartões do módulo aberto, tudo na mesma
+  janela (o Wayland não deixa uma app saber/definir a posição de duas
+  janelas próprias, por isso não há duas). Ver `apps/desktop`.
+- **Sidecar** — a app arranca e embute o próprio [Workspace Server](04_Workspace_Server.md)
+  (binário `bun --compile`, porta fixa 8722, BD no diretório de dados da app).
+- **Quota de disco** — teto configurável (Settings) de quanto o Pocketme pode
+  ocupar da máquina; ao atingi-lo o servidor recusa escrever (mas continua a
+  deixar ler e apagar). Ver [09 — Base de Dados](09_Base_de_Dados.md).
+- **Notificações nativas do SO** — uma mensagem de chat que chega com a
+  janela sem foco dispara uma notificação do sistema
+  (`tauri-plugin-notification`).
+- Chat, Tarefas, Wiki e gestão de utilizadores, todos em tempo real.
 
 ## Requisitos funcionais
 - Acesso completo a todos os módulos ativos.
@@ -43,7 +59,9 @@ Densa e produtiva, atalhos de teclado, multi-janela. Ver [17 — UI/UX](17_UI_UX
 Sessão autenticada; dados em cache cifrados. Ver [14 — Segurança](14_Seguranca.md).
 
 ## Roadmap
-MVP: back-office + POS. V1+: IA integrada e periféricos. Ver [16 — Roadmap](16_Roadmap.md).
+MVP (Personal, feito): widget pocket + sidecar + chat/tarefas/wiki em tempo
+real + quota de disco + notificações nativas. MVP (Business): back-office +
+POS. V1+: IA integrada e periféricos. Ver [16 — Roadmap](16_Roadmap.md).
 
 ## Melhorias futuras
 - Extensões/plugins locais via [Marketplace](13_Marketplace.md).

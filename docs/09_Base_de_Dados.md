@@ -20,7 +20,8 @@ Toda a operação é *local-first*; a [Cloud](05_Cloud.md) apenas replica.
 ## Entidades principais
 - **Negócio**: Produto, Stock, Movimento, Venda, Fatura, Cliente, Fornecedor, Compra.
 - **Trabalho**: Canal, Mensagem, Projeto, Tarefa, Ticket, PáginaWiki, Documento, Evento, SegredoVault.
-- **Plataforma**: Utilizador, Papel, Permissão, Auditoria, RegistoSync, Licença.
+- **Plataforma**: Utilizador, Papel, Permissão, Auditoria, RegistoSync, Licença,
+  Definição (chave/valor — ex.: teto de disco, ver [07 — Desktop](07_Desktop.md)).
 
 ## Casos de uso
 - Escrita transacional de venda + movimento de stock.

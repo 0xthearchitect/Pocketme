@@ -14,7 +14,9 @@
 Duas repositórios:
 - **`pocketme`** (este repo) — **público, open-source**: plataforma (auth, RBAC,
   auditoria, DB, eventos, WebSocket) + módulos Personal (chat, tarefas, wiki) +
-  cliente web e desktop. É a edição Personal, autossuficiente.
+  cliente desktop (Tauri). Sem acesso por browser — `apps/web` é só a
+  fonte da UI que o Tauri embebe, nunca é servida por HTTP. É a edição
+  Personal, autossuficiente.
 - **`pocketwork`** — **privado, proprietário**: overlay que traz o `pocketme`
   como **git submodule** (`core/`) e acrescenta os módulos business.
 

@@ -7,8 +7,10 @@ Construir uma plataforma operacional híbrida, offline-first, modular e extensí
 Ver os restantes documentos para a especificação funcional e técnica.
 
 - `apps/server` — plataforma + módulos Personal (chat, tarefas, wiki)
-- `apps/web` — cliente web (SPA)
-- `apps/desktop` — cliente desktop (Tauri) que embute o servidor
+- `apps/web` — código-fonte da UI (React/Vite); compila para dentro da app
+  desktop, nunca é servido a um browser
+- `apps/desktop` — cliente desktop (Tauri), o único cliente atual — embute o
+  servidor como sidecar
 - `docs/` — especificação; `docs/adr/` — decisões de arquitetura
 
 ## Edições e licença
@@ -24,8 +26,8 @@ Modelo **open-core** em duas repositórios (ver
 ## Correr (Personal)
 ```bash
 npm install
-npm run build -w @pocketme/web   # constrói a SPA
-npm run dev                    # servidor em http://127.0.0.1:8080
+npm run dev                    # só o servidor, http://127.0.0.1:8080
+npm run build:desktop          # app desktop completa (web → sidecar → Tauri)
 ```
 
 ## Princípios

@@ -18,11 +18,12 @@ Projeto-Pocketme/
 ├── docs/                  # especificação (existente) + adr/
 ├── diagrams/
 ├── apps/
-│   ├── server/            # Pocketme Server (Business + Workspace como módulos)
-│   ├── desktop/           # (MVP tardio) Tauri/Electron sobre a app web
-│   └── web/               # (MVP tardio) UI web
+│   ├── server/            # Pocketme Server (Personal; Business via overlay)
+│   ├── desktop/           # Tauri v2 — único cliente hoje, embute o servidor
+│   └── web/               # UI (React/Vite); só compila para dentro do Tauri,
+│                          #   nunca servida a um browser
 └── packages/
-    └── shared/            # (quando necessário) DTOs/tipos partilhados
+    └── shared/            # (ainda não existe) DTOs/tipos partilhados
 ```
 
 ### Arquitetura do servidor (`apps/server`)
@@ -31,22 +32,28 @@ Projeto-Pocketme/
 src/
 ├── core/                  # plataforma transversal
 │   ├── config.ts          # env POCKETME_* (porta, edição, caminho da BD)
-│   ├── db.ts              # SQLite + runner de migrações
-│   ├── auth/              # registo, login, sessões por dispositivo
-│   ├── rbac.ts            # papéis, permissões, guard por endpoint
+│   ├── db.ts              # SQLite + runner de migrações (dual driver, ver 19)
+│   ├── auth.ts            # registo, login, sessões, RBAC — papéis vêm da
+│   │                      #   tabela `roles`, não de um enum (ver ADR-0002)
 │   ├── audit.ts           # registo imutável de ações sensíveis
-│   └── modules.ts         # registo de módulos + gating por edição
+│   ├── events.ts          # EventBus (WebSocket, filtrado por permissão)
+│   ├── presence.ts        # utilizadores online, por ligação WebSocket
+│   ├── storage.ts         # quota de disco (507 acima do teto; GET/DELETE livres)
+│   ├── modules.ts         # registo de módulos + gating por edição
+│   └── routes/            # auth, users, meta (system/health), storage, ws
 ├── modules/               # cada módulo = plugin Fastify com manifesto
-│   ├── wiki/              #   edição: personal
-│   ├── tasks/             #   edição: personal
-│   ├── chat/              #   edição: personal
-│   ├── products/          #   edição: business
-│   ├── customers/         #   edição: business
-│   └── sales/             #   edição: business (vendas + stock + faturação)
-├── app.ts                 # build da app (usado por testes e main)
+│   ├── wiki.ts            #   edição: personal — feito
+│   ├── tasks.ts           #   edição: personal — feito
+│   ├── chat.ts            #   edição: personal — feito (canais, mensagens,
+│   │                      #     moderação, tempo real)
+│   ├── products.ts        #   edição: business — no overlay, gitignored aqui
+│   ├── customers.ts       #   edição: business — no overlay, gitignored aqui
+│   └── sales.ts           #   edição: business — no overlay, gitignored aqui
+├── app.ts                 # buildApp(config, { extraModules, extraMigrations })
 └── main.ts                # entrypoint
-migrations/                # SQL versionado
-test/                      # vitest
+migrations/                # SQL versionado; regenerar migrations-embedded.ts
+                            #   após editar (npm run embed-migrations)
+test/                      # vitest, fastify.inject() — sem servidor real
 ```
 
 ## Fases
@@ -57,15 +64,22 @@ test/                      # vitest
   (`id` UUID, `created_at`, `updated_at`, `deleted_at`).
 - Auth: argon2id, tokens opacos hashed, sessões por dispositivo, bootstrap do
   primeiro admin.
-- RBAC declarativo por endpoint; papéis do MVP: `admin`, `manager`, `member`,
-  `cashier`.
+- RBAC declarativo por endpoint; papéis vêm da tabela `roles`, não de um enum
+  fixo. Núcleo: `admin`, `moderator`, `member` — `manager`/`cashier` eram um
+  erro (conceitos do Business que tinham ficado semeados no core; corrigido,
+  ver [ADR-0002](adr/0002-divisao-open-core.md)). Permissões por módulo
+  distinguem `:read`/`:write` (usar) de `:manage` (administrar) onde faz
+  sentido — ex.: `chat:manage` para criar/apagar canais e moderar.
 - Auditoria em todas as operações de escrita sensíveis.
 - OpenAPI gerado (`/docs`), health check (`/health`).
 
 ### Fase 1 — Núcleo Personal (OSS) *(esta iteração)*
 - **Wiki**: páginas CRUD com slug, soft-delete.
 - **Tarefas**: CRUD com estados (todo/doing/done), atribuição, prazo.
-- **Chat**: canais + mensagens por REST (polling); WebSocket na Fase 3.
+- **Chat**: canais (criar/tópico/apagar exigem `chat:manage`), mensagens em
+  tempo real com edição e apagar (autor, ou `chat:manage` a moderar),
+  agrupadas por autor/dia com avatar, notificação nativa do SO quando a
+  janela não está em foco. Sem mensagens diretas — só canais.
 
 ### Fase 2 — Primeiros módulos Business *(esta iteração)*
 - **Produtos**: CRUD com SKU, preço, IVA.
@@ -75,21 +89,33 @@ test/                      # vitest
   produto e movimentos.
 - Gating por edição: módulos business só carregam com `POCKETME_EDITION=business`.
 
-### Fase 3 — Tempo real e clientes *(WebSocket + Web feitos)*
+### Fase 3 — Tempo real e cliente desktop *(feito, Personal)*
 - ✅ WebSocket autenticado em `/ws` com barramento de eventos filtrado por RBAC
-  (`chat.message`, `task.created`, `task.updated`).
-- ✅ `apps/web`: SPA React (Vite) servida pelo próprio servidor — login/bootstrap,
-  chat em tempo real, kanban de tarefas, wiki, POS, produtos/stock, clientes;
-  navegação adapta-se aos módulos ativos e às permissões do utilizador.
-- ✅ `apps/desktop`: shell Tauri v2 sobre a mesma app web — campo "Servidor"
-  no login (o cliente liga a qualquer Pocketme Server local/LAN, como especifica
-  o doc 07), WebSocket e módulos a funcionar. `npm run build:desktop`.
+  (`chat.message` e variantes, `task.created`, `task.updated`,
+  `presence.changed`, `chat.channel.*`).
+- ✅ `apps/web`: fonte da UI (React/Vite) — login/bootstrap, chat em tempo
+  real, kanban de tarefas, wiki, dashboard, gestão de utilizadores. Compila
+  só para dentro do Tauri; **não há mais SPA servida por HTTP nem acesso por
+  browser** — essa via foi removida de propósito (o servidor deixou de servir
+  estáticos, `BrowserShell` foi apagado). Navegação adapta-se aos módulos
+  ativos e às permissões do utilizador.
+- ✅ `apps/desktop`: o único cliente — widget "pocket" sem decorações na
+  bandeja, campo "Servidor" no login para ligar a qualquer Pocketme Server
+  local/LAN (doc 07), WebSocket e módulos a funcionar. `npm run build:desktop`
+  (a app é um **binário compilado**: mudar código-fonte não afeta uma
+  instância já a correr, é preciso recompilar e reabrir).
 - ✅ **Sidecar**: a app desktop embute e arranca o próprio servidor (porta
   8722, BD no diretório de dados da app) — binário único `bun --compile`
   com driver `bun:sqlite` e migrações embebidas. Watchdog no servidor
   desliga-o se a app morrer (mesmo com SIGKILL); `POCKETME_NO_SIDECAR=1` para
   modo só-cliente. Login auto-deteta instância nova (`/health.initialized`)
   e propõe criar o administrador.
+- ✅ **Quota de disco**: teto configurável (Settings) de quanto o Pocketme
+  ocupa da máquina; acima do teto o servidor recusa `POST/PUT/PATCH` (507),
+  mas `GET`/`DELETE` continuam livres — nunca tranca o dono fora dos próprios
+  dados. Dashboard e Settings partilham a mesma medição.
+- ✅ **Notificações nativas** (`tauri-plugin-notification`): mensagem de chat
+  que chega com a janela sem foco dispara notificação do SO.
   Próximo: bundles de distribuição (deb/rpm/AppImage/msi) quando houver release.
 
 ### Fase 4 — IA local (V1 do roadmap)

@@ -7,10 +7,16 @@ tarefas, tickets, emails, calendário, cofre de passwords e documentação. Corr
 localmente e expõe tudo pela [API](08_API.md).
 
 ## Módulos
-- **Chat** — canais e mensagens diretas, em tempo real.
+Feitos (MVP Personal):
+- **Chat** — canais (criar/apagar/tópico geridos por quem modera), mensagens
+  em tempo real com edição e apagar (autor, ou moderação), agrupadas por
+  autor/dia, avatares, notificação nativa do SO quando a janela não está em
+  foco. Sem mensagens diretas ainda — só canais.
 - **Wiki** — base de conhecimento com páginas e ligações.
-- **Projetos** — projetos com marcos, membros e progresso.
 - **Tarefas** — quadros/kanban, atribuições, prazos.
+
+Por fazer (roadmap V1+):
+- **Projetos** — projetos com marcos, membros e progresso.
 - **Tickets** — pedidos de suporte com estados e SLAs.
 - **Emails** — caixa de correio integrada.
 - **Calendário** — eventos, reuniões, disponibilidade.
@@ -39,8 +45,14 @@ localmente e expõe tudo pela [API](08_API.md).
 Ticket → tarefa → projeto → documentação. Ver [18 — Fluxos](18_Fluxos.md).
 
 ## Permissões
-Papéis: Membro, Gestor de projeto, Agente de suporte, Administrador.
-Acesso ao Vault por grupo. Ver [14 — Segurança](14_Seguranca.md).
+Papéis do núcleo (feito): `admin`, `moderator`, `member` — `manager` e
+`cashier` são conceitos do Business (`docs/03`) e não vivem aqui (ver
+[ADR-0002](adr/0002-divisao-open-core.md)). Por módulo, a permissão distingue
+usar de administrar: `chat:read`/`chat:write` (falar) vs `chat:manage`
+(criar/apagar canais, editar tópico, moderar mensagens de outros) — o
+`admin` passa por tudo. Projetos/Tickets trarão os seus próprios papéis
+(Gestor de projeto, Agente de suporte) quando existirem. Acesso ao Vault por
+grupo, quando existir. Ver [14 — Segurança](14_Seguranca.md).
 
 ## APIs relacionadas
 `/chat`, `/wiki`, `/projects`, `/tasks`, `/tickets`, `/mail`, `/calendar`,

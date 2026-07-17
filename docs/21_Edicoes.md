@@ -15,7 +15,8 @@ acrescenta módulos, não substitui o núcleo.
 
 ## Implementação — duas repositórios
 A separação é **física**, em duas repos (ver [ADR-0002](adr/0002-divisao-open-core.md)):
-- **`pocketme`** (público, OSS) = **Personal**: plataforma + chat/tarefas/wiki + web/desktop.
+- **`pocketme`** (público, OSS) = **Personal**: plataforma + chat/tarefas/wiki +
+  cliente desktop (o único cliente atual — sem acesso por browser).
 - **`pocketwork`** (privado, proprietário) = overlay que traz o `pocketme`
   como submodule e injeta os módulos business via os pontos de extensão do core
   (`buildApp({ extraModules, extraMigrations })` no servidor; `registerModule`

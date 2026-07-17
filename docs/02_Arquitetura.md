@@ -6,12 +6,14 @@ No centro está a [API](08_API.md), servida por dois grandes domínios — o
 [Business Server](03_Business_Server.md) e o
 [Workspace Server](04_Workspace_Server.md) — que partilham
 [base de dados](09_Base_de_Dados.md), motor de [IA](10_IA.md) local e camada de
-[segurança](14_Seguranca.md). Clientes [Desktop](07_Desktop.md),
-[Mobile](06_Mobile.md) e Web consomem a mesma API. A [Cloud](05_Cloud.md) é
-opcional e serve apenas sincronização, backup e licenciamento.
+[segurança](14_Seguranca.md). Hoje o único cliente é o [Desktop](07_Desktop.md)
+(Tauri) — [Mobile](06_Mobile.md) e um cliente Web ficam no roadmap (ver
+[16 — Roadmap](16_Roadmap.md)); todos consumiriam a mesma API. A
+[Cloud](05_Cloud.md) é opcional e serve apenas sincronização, backup e
+licenciamento.
 
 ## Camadas
-1. **Clientes** — Desktop, Mobile, Web.
+1. **Clientes** — Desktop (atual); Mobile e Web (roadmap).
 2. **API** — contrato único (*API First*), autenticação e RBAC.
 3. **Serviços de domínio** — Business Server, Workspace Server.
 4. **IA** — Ollama + [RAG](11_RAG.md) + [Agentes](12_Agentes.md).

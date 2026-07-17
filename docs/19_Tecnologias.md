@@ -11,7 +11,8 @@ ficam as categorias e critérios.
 - **[API](08_API.md)** — REST/JSON + tempo real (WebSocket); gRPC opcional.
 - **[Base de Dados](09_Base_de_Dados.md)** — relacional embebível + índice vetorial + ficheiros.
 - **[IA](10_IA.md)** — Ollama para modelos locais; [RAG](11_RAG.md) sobre o índice vetorial.
-- **Clientes** — [Desktop](07_Desktop.md) multiplataforma, [Mobile](06_Mobile.md), Web.
+- **Clientes** — [Desktop](07_Desktop.md) multiplataforma (atual, Tauri);
+  [Mobile](06_Mobile.md) e Web ficam no roadmap.
 - **Sincronização** — mecanismo de replicação eventual com resolução de conflitos.
 - **[Segurança](14_Seguranca.md)** — TLS, cifra em repouso, RBAC, auditoria.
 

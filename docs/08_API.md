@@ -2,9 +2,10 @@
 
 ## Visão geral
 A **API** é o contrato central do Pocketme. Pelo princípio *API First*, toda a
-funcionalidade é exposta primeiro por API e só depois consumida por
-[Desktop](07_Desktop.md), [Mobile](06_Mobile.md) e Web. Concentra autenticação,
-autorização (RBAC), validação e versionamento.
+funcionalidade é exposta primeiro por API e só depois consumida pelo cliente —
+hoje só o [Desktop](07_Desktop.md); [Mobile](06_Mobile.md) e um cliente Web
+ficam no roadmap. Concentra autenticação, autorização (RBAC), validação e
+versionamento.
 
 ## Estilo e protocolos
 - REST/JSON como base; gRPC opcional para integrações de alto débito.

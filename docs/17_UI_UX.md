@@ -3,8 +3,9 @@
 ## Visão geral
 A experiência do Pocketme deve fazer sentir uma plataforma única, apesar de
 modular. Prioriza clareza operacional (POS rápido, back-office denso),
-consistência entre [Desktop](07_Desktop.md), [Mobile](06_Mobile.md) e Web, e um
-estado offline sempre visível e confiável.
+consistência entre clientes — hoje só o [Desktop](07_Desktop.md); a mesma
+linguagem visual deve estender-se a [Mobile](06_Mobile.md) e a um cliente Web
+quando existirem — e um estado offline sempre visível e confiável.
 
 ## Princípios de design
 - **Consistência** — mesma linguagem visual em todos os módulos e clientes.
