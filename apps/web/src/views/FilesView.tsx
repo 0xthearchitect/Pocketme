@@ -144,6 +144,17 @@ export function FilesView(): JSX.Element {
   const manage = me ? can(me, 'files:manage') : false;
   const canTouch = (item: FileItem): boolean => manage || (write && item.owner_id === me?.id);
 
+  // Um clique fora do menu de ações fecha-o — sem isto só fechava clicando de
+  // volta nos 3 pontinhos que o abriram.
+  useEffect(() => {
+    if (!menuFor) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!(event.target as HTMLElement).closest('.files-menu, .files-row-actions')) setMenuFor(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuFor]);
+
   useEffect(() => {
     void api<Me>('GET', '/auth/me').then(setMe);
   }, []);
