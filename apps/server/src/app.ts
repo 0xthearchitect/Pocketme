@@ -1,13 +1,9 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   jsonSchemaTransform,
   serializerCompiler,
@@ -68,23 +64,12 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   //
   // `methods` tem de ser explícito: o default do @fastify/cors é só
   // GET,HEAD,POST, e o preflight passaria a recusar PATCH/PUT/DELETE — todas as
-  // escritas do cliente desktop, que fala de tauri://localhost para cá. No
-  // browser isto não se via: a SPA é servida por este servidor, logo same-origin
-  // e sem CORS pelo meio.
+  // escritas do cliente desktop, que fala de tauri://localhost para cá.
   await app.register(cors, {
     origin: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
   await app.register(websocket);
-
-  // Serve a SPA (apps/web) quando existir build — um único servidor local.
-  const webDist = path.join(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '..', '..', 'web', 'dist',
-  );
-  if (fs.existsSync(webDist)) {
-    await app.register(fastifyStatic, { root: webDist });
-  }
 
   await app.register(swagger, {
     openapi: {
