@@ -135,6 +135,115 @@
 .chat-member { padding: 2px 0; }
 .chat-info .btn.danger { border-color: var(--danger); }
 
+/* ---------- files ---------- */
+/* Mesma forma do .chat: rail + área principal + painel opcional que soma
+   largura à janela em vez de a dividir (ver PROPS_PANEL_DELTA em FilesView). */
+.files { display: flex; height: 100%; gap: 14px; min-height: 0; overflow-x: auto; }
+/* Sem card à volta (rendersOwnCards, ao contrário do chat) — sem fundo
+   próprio, o vidro do pocket via a área transparente e o que estiver por
+   trás da janela (ex.: um terminal) via se ao mesmo tempo. */
+.files-rail {
+  width: 190px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+}
+.files-storage-meter { margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
+.files-storage-meter .meter-head span { display: flex; align-items: center; gap: 6px; }
+.files-storage-counts { margin: var(--space-1) 0 0; color: var(--text-dim); font-size: var(--fs-xs); }
+
+.files-explorer {
+  flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: var(--space-2);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  overflow: hidden;
+}
+.files-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.files-breadcrumb { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: var(--fs-sm); min-width: 0; }
+.files-crumb { display: flex; align-items: center; gap: 4px; }
+.files-crumb-btn {
+  border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 2px 4px;
+  border-radius: var(--radius-sm);
+}
+.files-crumb-btn:hover { background: var(--surface-hover); color: var(--text); }
+.files-crumb:last-child .files-crumb-btn { color: var(--text); font-weight: 600; }
+
+.files-search {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 var(--space-2);
+  background: var(--surface-sunken);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--radius-pill);
+  color: var(--text-dim);
+}
+.files-search .input { border: 0; background: transparent; padding: 6px 0; min-height: 30px; }
+
+.files-table { flex: 1; overflow-y: auto; display: block; }
+.files-table tbody tr { cursor: pointer; }
+.files-table tr.active td { background: var(--surface-active); }
+.files-name-cell { display: flex; align-items: center; gap: 8px; }
+.files-name-cell svg { flex-shrink: 0; color: var(--text-dim); }
+.files-favorite-mark { color: var(--warn); fill: var(--warn); }
+.files-row-actions { position: relative; text-align: right; }
+
+.files-menu {
+  position: absolute; right: 0; top: 100%; z-index: 5;
+  display: flex; flex-direction: column;
+  min-width: 170px;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  padding: 4px;
+}
+.files-menu-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px;
+  border: 0; background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-align: left;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.files-menu-item:hover { background: var(--surface-hover); }
+.files-menu-item.danger { color: var(--danger); }
+
+.files-props {
+  width: 240px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: var(--space-3);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  overflow-y: auto;
+}
+.files-props-head { display: flex; align-items: center; justify-content: space-between; }
+.files-props-head h3 { margin: 0; }
+.files-props-list { display: flex; flex-direction: column; gap: var(--space-1); }
+.files-props-row { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-sm); padding: 4px 0; border-bottom: 1px solid var(--stroke-soft); }
+.files-props-row span { color: var(--text-dim); }
+.files-props-row strong { text-align: right; word-break: break-word; }
+.files-props-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.files-preview-image { width: 100%; border-radius: var(--radius); object-fit: contain; max-height: 160px; }
+.files-preview-pdf { width: 100%; height: 160px; border: 1px solid var(--stroke-soft); border-radius: var(--radius); }
+.files-preview-text {
+  max-height: 160px; overflow-y: auto;
+  background: var(--surface-sunken);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* ---------- kanban ---------- */
 .kanban { display: grid; grid-template-columns: repeat(3, minmax(240px, 1fr)); gap: 14px; align-items: start; }
 .kanban .col {
@@ -246,10 +355,13 @@
 /* Num painel estreito não há espaço para colunas lado a lado. */
 @container pane (max-width: 520px) {
   .chat,
-  .wiki { flex-direction: column; gap: var(--space-2); }
+  .wiki,
+  .files { flex-direction: column; gap: var(--space-2); }
   .chat-channels,
-  .wiki-list { width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0; }
-  .chat-info { width: 100%; }
+  .wiki-list,
+  .files-rail { width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0; }
+  .chat-info,
+  .files-props { width: 100%; }
   .kanban,
   .pos { grid-template-columns: 1fr; }
 }

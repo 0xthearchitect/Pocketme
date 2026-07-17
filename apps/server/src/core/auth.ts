@@ -72,8 +72,12 @@ export function listRoles(db: DB): string[] {
   return rows.map((row) => row.name);
 }
 
+// `!= null` (não `!== undefined`): o better-sqlite3 devolve undefined quando
+// uma .get() não encontra linha, mas o bun:sqlite do binário sidecar devolve
+// null — um `!== undefined` isolado ficava sempre true nesse driver, e esta
+// função dizia que qualquer papel existia, sempre.
 export const roleExists = (db: DB, name: string): boolean =>
-  db.prepare('SELECT 1 FROM roles WHERE name = ?').get(name) !== undefined;
+  db.prepare('SELECT 1 FROM roles WHERE name = ?').get(name) != null;
 
 export async function setPassword(db: DB, userId: string, password: string): Promise<void> {
   const hash = await hashPassword(password);

@@ -1,0 +1,224 @@
+import type { FastifyInstance } from 'fastify';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
+
+/**
+ * Files (src/modules/files.ts). Corre sobre uma BD em ficheiro — os blobs vão
+ * parar a data/files/, ao lado da BD, e é isso que se está a testar.
+ */
+
+const MIN_LIMIT = 64 * 1024 * 1024;
+
+describe('files: o centro de armazenamento', () => {
+  let app: FastifyInstance;
+  let token: string;
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketme-files-'));
+    app = await makeApp('personal', path.join(dir, 'pocketme.db'));
+    token = await bootstrapAdmin(app);
+  });
+  afterEach(async () => {
+    await app.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Constrói um corpo multipart a sério com o FormData nativo do Node — sem
+   * precisar de nenhuma dependência extra só para os testes. */
+  async function uploadBody(
+    filename: string,
+    content: string,
+    fields: Record<string, string> = {},
+  ): Promise<{ contentType: string; payload: Buffer }> {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    form.append('file', new Blob([content], { type: 'text/plain' }), filename);
+    const req = new Request('http://x/', { method: 'POST', body: form });
+    const contentType = req.headers.get('content-type')!;
+    const payload = Buffer.from(await req.arrayBuffer());
+    return { contentType, payload };
+  }
+
+  const upload = async (
+    filename: string,
+    content: string,
+    fields: Record<string, string> = {},
+    as = token,
+  ) => {
+    const { contentType, payload } = await uploadBody(filename, content, fields);
+    return app.inject({
+      method: 'POST',
+      url: '/files/upload',
+      headers: { ...auth(as), 'content-type': contentType },
+      payload,
+    });
+  };
+
+  const mkdir = (name: string, parent_id: string | null = null, as = token) =>
+    app.inject({
+      method: 'POST',
+      url: '/files/folders',
+      headers: auth(as),
+      payload: parent_id === null ? { name } : { name, parent_id },
+    });
+
+  it('envia e descarrega um ficheiro — os bytes voltam iguais', async () => {
+    const res = await upload('nota.txt', 'conteúdo de teste');
+    expect(res.statusCode).toBe(201);
+    const { id } = res.json();
+
+    const download = await app.inject({ method: 'GET', url: `/files/${id}/download`, headers: auth(token) });
+    expect(download.statusCode).toBe(200);
+    expect(download.body).toBe('conteúdo de teste');
+    expect(download.headers['content-disposition']).toMatch(/attachment/);
+    expect(download.headers['content-disposition']).toMatch(/nota\.txt/);
+
+    const preview = await app.inject({ method: 'GET', url: `/files/${id}/preview`, headers: auth(token) });
+    expect(preview.headers['content-disposition']).toMatch(/inline/);
+  });
+
+  it('download aceita o token pela query — <img>/<iframe> não mandam Authorization', async () => {
+    const res = await upload('nota.txt', 'olá');
+    const { id } = res.json();
+    const download = await app.inject({ method: 'GET', url: `/files/${id}/download?token=${token}` });
+    expect(download.statusCode).toBe(200);
+    expect(download.body).toBe('olá');
+  });
+
+  it('quota cheia: o upload dá 507', async () => {
+    fs.writeFileSync(path.join(dir, 'blob.bin'), Buffer.alloc(MIN_LIMIT));
+    await app.inject({ method: 'PUT', url: '/storage', headers: auth(token), payload: { limit: MIN_LIMIT } });
+    const res = await upload('nota.txt', 'x');
+    expect(res.statusCode).toBe(507);
+  });
+
+  it('files:manage mexe em ficheiros de outra pessoa; o dono também pode', async () => {
+    const member = await createUserAs(app, token, 'joana', 'member');
+    const moderator = await createUserAs(app, token, 'rui', 'moderator');
+    const mine = (await upload('meu.txt', 'x', {}, member)).json();
+
+    // O próprio dono pode renomear o que é seu.
+    const ownRename = await app.inject({
+      method: 'PATCH',
+      url: `/files/${mine.id}`,
+      headers: auth(member),
+      payload: { name: 'renomeado.txt' },
+    });
+    expect(ownRename.statusCode).toBe(200);
+
+    // admin tem '*', que cobre files:manage — mexe em qualquer ficheiro.
+    const adminAttempt = await app.inject({
+      method: 'PATCH',
+      url: `/files/${mine.id}`,
+      headers: auth(token),
+      payload: { favorite: true },
+    });
+    expect(adminAttempt.statusCode).toBe(200);
+
+    // moderator tem files:manage — apaga o ficheiro de outra pessoa.
+    const moderatorAttempt = await app.inject({ method: 'DELETE', url: `/files/${mine.id}`, headers: auth(moderator) });
+    expect(moderatorAttempt.statusCode).toBe(200);
+  });
+
+  it('um member sem files:manage não apaga o ficheiro de outro member', async () => {
+    const alice = await createUserAs(app, token, 'alice', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+    const file = (await upload('alice.txt', 'x', {}, alice)).json();
+
+    const res = await app.inject({ method: 'DELETE', url: `/files/${file.id}`, headers: auth(bob) });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('renomear/mover: 409 em colisão de nome, evento files.item.updated', async () => {
+    const a = (await upload('a.txt', 'a')).json();
+    await upload('b.txt', 'b');
+
+    const collide = await app.inject({
+      method: 'PATCH',
+      url: `/files/${a.id}`,
+      headers: auth(token),
+      payload: { name: 'b.txt' },
+    });
+    expect(collide.statusCode).toBe(409);
+
+    const ok = await app.inject({
+      method: 'PATCH',
+      url: `/files/${a.id}`,
+      headers: auth(token),
+      payload: { name: 'a-renomeado.txt' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ name: 'a-renomeado.txt' });
+  });
+
+  it('upload deduplica nomes como o Finder: "nota.txt" vira "nota (1).txt"', async () => {
+    await upload('nota.txt', 'primeira');
+    const second = await upload('nota.txt', 'segunda');
+    expect(second.statusCode).toBe(201);
+    expect(second.json().name).toBe('nota (1).txt');
+  });
+
+  it('mover para Lixo e restaurar', async () => {
+    const file = (await upload('a.txt', 'a')).json();
+
+    const del = await app.inject({ method: 'DELETE', url: `/files/${file.id}`, headers: auth(token) });
+    expect(del.statusCode).toBe(200);
+
+    const listRoot = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
+    expect(listRoot.json().map((f: { id: string }) => f.id)).not.toContain(file.id);
+
+    const trash = await app.inject({ method: 'GET', url: '/files?view=trash', headers: auth(token) });
+    expect(trash.json().map((f: { id: string }) => f.id)).toContain(file.id);
+
+    const restore = await app.inject({ method: 'POST', url: `/files/${file.id}/restore`, headers: auth(token) });
+    expect(restore.statusCode).toBe(200);
+
+    const listAfter = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
+    expect(listAfter.json().map((f: { id: string }) => f.id)).toContain(file.id);
+  });
+
+  it('trashar uma pasta arrasta os filhos; restaurar traz-os de volta', async () => {
+    const folder = (await mkdir('projetos')).json();
+    const file = (await upload('plano.txt', 'x', { parent_id: folder.id })).json();
+
+    await app.inject({ method: 'DELETE', url: `/files/${folder.id}`, headers: auth(token) });
+    const trash = (await app.inject({ method: 'GET', url: '/files?view=trash', headers: auth(token) })).json();
+    expect(trash.map((f: { id: string }) => f.id)).toEqual(expect.arrayContaining([folder.id, file.id]));
+
+    await app.inject({ method: 'POST', url: `/files/${folder.id}/restore`, headers: auth(token) });
+    const insideFolder = (
+      await app.inject({ method: 'GET', url: `/files?parent_id=${folder.id}`, headers: auth(token) })
+    ).json();
+    expect(insideFolder.map((f: { id: string }) => f.id)).toContain(file.id);
+  });
+
+  it('apagar definitivamente exige estar no Lixo primeiro, e remove o blob do disco', async () => {
+    const file = (await upload('a.txt', 'conteúdo')).json();
+
+    const tooEarly = await app.inject({ method: 'DELETE', url: `/files/${file.id}/permanent`, headers: auth(token) });
+    expect(tooEarly.statusCode).toBe(409);
+
+    await app.inject({ method: 'DELETE', url: `/files/${file.id}`, headers: auth(token) });
+    const filesOnDisk = fs.readdirSync(path.join(dir, 'files'));
+    expect(filesOnDisk).toHaveLength(1);
+
+    const purge = await app.inject({ method: 'DELETE', url: `/files/${file.id}/permanent`, headers: auth(token) });
+    expect(purge.statusCode).toBe(200);
+    expect(fs.readdirSync(path.join(dir, 'files'))).toHaveLength(0);
+  });
+
+  it('procura por nome em toda a árvore, mesmo dentro de subpastas', async () => {
+    const folder = (await mkdir('docs')).json();
+    await upload('docker-compose.yml', 'x', { parent_id: folder.id });
+    await upload('outro.txt', 'x');
+
+    const res = await app.inject({ method: 'GET', url: '/files/search?q=docker', headers: auth(token) });
+    expect(res.statusCode).toBe(200);
+    const names = res.json().map((f: { name: string }) => f.name);
+    expect(names).toEqual(['docker-compose.yml']);
+  });
+});

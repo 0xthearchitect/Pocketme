@@ -6,7 +6,7 @@ Construir uma plataforma operacional híbrida, offline-first, modular e extensí
 ## Estrutura
 Ver os restantes documentos para a especificação funcional e técnica.
 
-- `apps/server` — plataforma + módulos Personal (chat, tarefas, wiki)
+- `apps/server` — plataforma + módulos Personal (chat, tarefas, wiki, ficheiros)
 - `apps/web` — código-fonte da UI (React/Vite); compila para dentro da app
   desktop, nunca é servido a um browser
 - `apps/desktop` — cliente desktop (Tauri), o único cliente atual — embute o

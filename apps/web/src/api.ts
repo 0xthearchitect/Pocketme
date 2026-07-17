@@ -56,6 +56,28 @@ export async function api<T = unknown>(
   return data as T;
 }
 
+/** Envio de multipart/form-data — a única forma de mandar bytes a sério, ao
+ * contrário de api() que só fala JSON. Sem content-type próprio: o browser
+ * preenche a boundary sozinho a partir do FormData. */
+export async function apiUpload<T = unknown>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(getServerUrl() + path, { method: 'POST', headers, body: form });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    throw new ApiError(res.status, (data?.error ?? data?.message ?? res.statusText) as string);
+  }
+  return data as T;
+}
+
+/** URL com o token na query, para <img>/<iframe>/<a> — não conseguem mandar
+ * Authorization, o servidor aceita o token assim nessas rotas (core/routes/ws
+ * já faz o mesmo truque para o WebSocket). */
+export const fileUrl = (path: string): string =>
+  `${getServerUrl()}${path}${path.includes('?') ? '&' : '?'}token=${getToken() ?? ''}`;
+
 export interface Me {
   id: string;
   username: string;

@@ -23,6 +23,7 @@ import { registerMetaRoutes } from './core/routes/meta.js';
 import { registerStorageRoutes } from './core/routes/storage.js';
 import { registerUserRoutes } from './core/routes/users.js';
 import { chatModule } from './modules/chat.js';
+import { filesModule } from './modules/files.js';
 import { tasksModule } from './modules/tasks.js';
 import { wikiModule } from './modules/wiki.js';
 import './core/types.js';
@@ -30,7 +31,7 @@ import './core/types.js';
 // Módulos do núcleo open-source (Pocketme). Os módulos business são
 // injetados por um overlay (repo pocketwork) via opts.extraModules —
 // nunca importados aqui, para o core não conter código proprietário.
-const CORE_MODULES: AtlasModule[] = [wikiModule, tasksModule, chatModule];
+const CORE_MODULES: AtlasModule[] = [wikiModule, tasksModule, chatModule, filesModule];
 
 export interface BuildOptions {
   /** Base de dados já aberta (ex.: testes com :memory:). */

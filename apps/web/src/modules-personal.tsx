@@ -1,7 +1,8 @@
-import { CheckSquare, LayoutDashboard, MessageSquare, Notebook, Users } from 'lucide-react';
+import { CheckSquare, FolderOpen, LayoutDashboard, MessageSquare, Notebook, Users } from 'lucide-react';
 import { registerModule } from './registry';
 import { ChatView } from './views/ChatView';
 import { DashboardView } from './views/DashboardView';
+import { FilesView } from './views/FilesView';
 import { TasksView } from './views/TasksView';
 import { UsersView } from './views/UsersView';
 import { WikiView } from './views/WikiView';
@@ -38,6 +39,14 @@ export function registerPersonalModules(): void {
     key: 'wiki', label: 'Wiki', icon: Notebook, module: 'wiki',
     permission: 'wiki:read', order: 30, paneSize: { width: 720, height: 560 },
     render: (id) => <WikiView focusSlug={id} />,
+  });
+  registerModule({
+    key: 'files', label: 'Files', icon: FolderOpen, module: 'files',
+    // A sidebar de propriedades soma largura à janela, tal como o painel de
+    // info do chat — ver PROPS_PANEL_DELTA em FilesView.tsx.
+    permission: 'files:read', order: 40, rendersOwnCards: true,
+    paneSize: { width: 760, height: 620 },
+    render: () => <FilesView />,
   });
   // Plataforma: gestão de utilizadores (present em todas as edições).
   registerModule({
