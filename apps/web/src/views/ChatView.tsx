@@ -11,8 +11,22 @@ import {
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, can, type Me } from '../api';
 import { avatarFace } from '../avatar';
+import { getWindowSize, setWindowSize } from '../desktop/tauri';
 import { usePresence } from '../usePresence';
 import { realtime } from '../ws';
+
+/** Tem de casar com o gap de .chat em views.css — é o espaço que o painel
+    de info soma à janela, não só a sua própria largura. */
+const INFO_PANEL_DELTA = 220 + 14;
+
+/** Cresce ou encolhe a janela real ao abrir/fechar o painel de info — a
+    mesma mecânica que o PocketShell usa para todos os outros painéis, só
+    que despoletada por dentro do módulo, não pelo shell. */
+async function growWindow(delta: number): Promise<void> {
+  const size = await getWindowSize();
+  if (!size) return;
+  await setWindowSize({ width: Math.max(240, size.width + delta), height: size.height });
+}
 
 interface Channel {
   id: string;
@@ -215,7 +229,8 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
       setMessages([]);
       return;
     }
-    setInfoOpen(false);
+    // O painel de info não fecha ao trocar de canal: o tópico e os membros
+    // já se atualizam sozinhos (efeitos abaixo) para refletir o novo canal.
     void api<Message[]>('GET', `/chat/channels/${selected.id}/messages?limit=100`).then(setMessages);
     void api<Member[]>('GET', `/chat/channels/${selected.id}/members`).then(setMembers);
   }, [selected?.id]);
@@ -316,10 +331,19 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     if (!selected || !confirm(`Delete #${selected.name}? This cannot be undone.`)) return;
     try {
       await api('DELETE', `/chat/channels/${selected.id}`);
-      setInfoOpen(false);
+      closeInfo();
     } catch (err) {
       setError((err as Error).message);
     }
+  };
+
+  const openInfo = (): void => {
+    setInfoOpen(true);
+    void growWindow(INFO_PANEL_DELTA);
+  };
+  const closeInfo = (): void => {
+    setInfoOpen(false);
+    void growWindow(-INFO_PANEL_DELTA);
   };
 
   const manage = me ? can(me, 'chat:write') : false;
@@ -380,7 +404,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
               type="button"
               className={`btn ghost icon ${infoOpen ? 'active' : ''}`}
               aria-label="Channel info"
-              onClick={() => setInfoOpen((v) => !v)}
+              onClick={() => (infoOpen ? closeInfo() : openInfo())}
             >
               <Info size={15} />
             </button>
@@ -454,7 +478,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
               type="button"
               className="btn ghost icon"
               aria-label="Close channel info"
-              onClick={() => setInfoOpen(false)}
+              onClick={closeInfo}
             >
               <X size={15} />
             </button>
