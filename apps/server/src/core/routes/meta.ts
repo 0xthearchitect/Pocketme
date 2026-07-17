@@ -3,13 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { countUsers, requirePermission } from '../auth.js';
-import {
-  dataSize,
-  diskTotal,
-  localInterfaces,
-  processCpuUsage,
-  type SystemInfo,
-} from '../system.js';
+import { localInterfaces, processCpuUsage, type SystemInfo } from '../system.js';
 
 /** Janela de medição do CPU: curta para o pedido não arrastar, longa que chegue
     para a amostra não ser ruído. */
@@ -38,9 +32,12 @@ export function registerMetaRoutes(app: FastifyInstance): void {
       preHandler: requirePermission('dashboard:read'),
     },
     async (): Promise<SystemInfo> => {
-      const { dbPath } = app.config;
       const cpus = os.cpus();
-      const disk = diskTotal(dbPath);
+      // A mesma fonte da quota (core/storage.ts): com um teto definido, o
+      // dashboard mede-se contra ele, não contra o disco inteiro — senão
+      // "14 MB of 792 GB" continuava a aparecer depois de o dono baixar o
+      // teto para 23 GB nas definições, e as duas vistas contradiziam-se.
+      const disk = app.storage.status();
       return {
         cpu: {
           usage: await processCpuUsage(CPU_SAMPLE_MS),
@@ -48,7 +45,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
           model: cpus[0]?.model.trim() ?? 'desconhecido',
         },
         memory: { used: process.memoryUsage().rss, total: os.totalmem() },
-        storage: disk === null ? null : { used: dataSize(dbPath), total: disk },
+        storage: disk.disk === null ? null : { used: disk.used, total: disk.limit ?? disk.disk },
         network: { hostname: os.hostname(), interfaces: localInterfaces() },
         server: {
           edition: app.config.edition,

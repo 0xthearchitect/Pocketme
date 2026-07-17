@@ -55,4 +55,17 @@ describe('GET /system', () => {
     const res = await app.inject({ method: 'GET', url: '/system', headers: auth(adminToken) });
     expect(res.json().storage?.used ?? 0).toBe(0);
   });
+
+  it('com um teto definido, o disco mede-se contra ele — não contra o disco', async () => {
+    const limit = 5 * 1024 ** 3;
+    await app.inject({
+      method: 'PUT',
+      url: '/storage',
+      headers: auth(adminToken),
+      payload: { limit },
+    });
+    const res = await app.inject({ method: 'GET', url: '/system', headers: auth(adminToken) });
+    // Sem o teto, "total" seria o disco físico — muito maior que 5 GB.
+    expect(res.json().storage.total).toBe(limit);
+  });
 });
