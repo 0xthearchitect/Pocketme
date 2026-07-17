@@ -448,7 +448,17 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
 
       {selected && infoOpen && (
         <div className="chat-info">
-          <h3>#{selected.name}</h3>
+          <div className="chat-info-head">
+            <h3>#{selected.name}</h3>
+            <button
+              type="button"
+              className="btn ghost icon"
+              aria-label="Close channel info"
+              onClick={() => setInfoOpen(false)}
+            >
+              <X size={15} />
+            </button>
+          </div>
           <label className="field">
             <span className="label-text">Topic</span>
             <input

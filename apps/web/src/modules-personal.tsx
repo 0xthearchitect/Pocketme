@@ -21,8 +21,12 @@ export function registerPersonalModules(): void {
     paneSize: { width: 760, height: 580 }, render: () => <DashboardView />,
   });
   registerModule({
+    // Mais largo que os outros de propósito: canais + conversa + o painel de
+    // informação do canal (tópico, membros) são três colunas lado a lado, e
+    // este é o tamanho em que a janela abre — a mesma mecânica que redimensiona
+    // para qualquer outro painel, não um caso especial do chat.
     key: 'chat', label: 'Chat', icon: MessageSquare, module: 'chat',
-    permission: 'chat:read', order: 10, paneSize: { width: 540, height: 620 },
+    permission: 'chat:read', order: 10, paneSize: { width: 780, height: 620 },
     render: (id) => <ChatView focusId={id} />,
   });
   registerModule({
