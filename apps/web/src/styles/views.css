@@ -244,43 +244,6 @@
   word-break: break-word;
 }
 
-/* ---------- kanban ---------- */
-.kanban { display: grid; grid-template-columns: repeat(3, minmax(240px, 1fr)); gap: 14px; align-items: start; }
-.kanban .col {
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: 14px;
-}
-.kanban .col h3 {
-  margin: 0 0 var(--space-3);
-  font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  display: flex; justify-content: space-between;
-}
-.task-card {
-  background: var(--surface-hover);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius);
-  padding: 10px var(--space-3);
-  margin-bottom: var(--space-2);
-}
-.task-card .title { font-weight: 600; }
-.task-card .actions { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
-
-/* ---------- wiki ---------- */
-.wiki { display: flex; gap: 14px; height: 100%; min-height: 0; }
-.wiki-list { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-y: auto; }
-.wiki-content {
-  flex: 1; min-width: 0; display: flex; flex-direction: column;
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-}
-.wiki-content textarea { flex: 1; resize: none; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.6; }
-.wiki-view { flex: 1; overflow-y: auto; white-space: pre-wrap; line-height: 1.7; }
 
 /* ---------- definições ---------- */
 .settings { display: flex; flex-direction: column; gap: var(--space-5); }
@@ -355,21 +318,14 @@
 /* Num painel estreito não há espaço para colunas lado a lado. */
 @container pane (max-width: 520px) {
   .chat,
-  .wiki,
   .files { flex-direction: column; gap: var(--space-2); }
   .chat-channels,
-  .wiki-list,
   .files-rail { width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0; }
   .chat-info,
   .files-props { width: 100%; }
-  .kanban,
   .pos { grid-template-columns: 1fr; }
-}
-@container pane (max-width: 760px) {
-  .kanban { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 900px) {
-  .kanban { grid-template-columns: 1fr; }
   .pos { grid-template-columns: 1fr; }
 }

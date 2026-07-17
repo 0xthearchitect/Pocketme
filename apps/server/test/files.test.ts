@@ -221,4 +221,24 @@ describe('files: o centro de armazenamento', () => {
     const names = res.json().map((f: { name: string }) => f.name);
     expect(names).toEqual(['docker-compose.yml']);
   });
+
+  it('a listagem devolve o tamanho de uma pasta como a soma recursiva do conteúdo', async () => {
+    const outer = (await mkdir('outer')).json();
+    const inner = (await mkdir('inner', outer.id)).json();
+    await upload('a.txt', 'aaaaa', { parent_id: outer.id }); // 5 bytes, filho direto
+    await upload('b.txt', 'bbb', { parent_id: inner.id }); // 3 bytes, um nível abaixo
+
+    const root = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
+    const outerRow = root.json().find((f: { id: string }) => f.id === outer.id);
+    expect(outerRow.size).toBe(8); // soma toda a subárvore, não só os filhos diretos
+
+    const insideOuter = await app.inject({ method: 'GET', url: `/files?parent_id=${outer.id}`, headers: auth(token) });
+    const innerRow = insideOuter.json().find((f: { id: string }) => f.id === inner.id);
+    expect(innerRow.size).toBe(3);
+
+    const empty = (await mkdir('vazia')).json();
+    const rootAgain = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
+    const emptyRow = rootAgain.json().find((f: { id: string }) => f.id === empty.id);
+    expect(emptyRow.size).toBe(0); // pasta sem conteúdo fica a 0 (a UI mostra "—")
+  });
 });

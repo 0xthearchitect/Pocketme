@@ -1,4 +1,4 @@
-import { CheckSquare, FileText, Hash, Package, Users } from 'lucide-react';
+import { Hash, Package, Users } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, can, type Me, type ModuleManifest } from '../api';
 
@@ -56,26 +56,6 @@ export function SearchBody({
         ),
       );
     }
-    if (allowed('wiki', 'wiki:read')) {
-      wants.push(
-        api<{ slug: string; title: string }[]>('GET', '/wiki').then((rows) =>
-          rows.map((p) => ({
-            group: 'Wiki', icon: FileText, label: p.title, sub: p.slug,
-            target: { view: 'wiki', focusId: p.slug },
-          })),
-        ),
-      );
-    }
-    if (allowed('tasks', 'tasks:read')) {
-      wants.push(
-        api<{ id: string; title: string; status: string }[]>('GET', '/tasks').then((rows) =>
-          rows.map((t) => ({
-            group: 'Tasks', icon: CheckSquare, label: t.title, sub: t.status,
-            target: { view: 'tasks' },
-          })),
-        ),
-      );
-    }
     if (allowed('products', 'products:read')) {
       wants.push(
         api<{ id: string; sku: string; name: string }[]>('GET', '/products').then((rows) =>
@@ -123,7 +103,7 @@ export function SearchBody({
         className="search-input"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search channels, pages, tasks, products…"
+        placeholder="Search channels, files, products…"
         aria-label="Search"
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {

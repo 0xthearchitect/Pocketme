@@ -35,8 +35,11 @@ describe('quota de disco', () => {
   const setLimit = (limit: number | null, as = token) =>
     app.inject({ method: 'PUT', url: '/storage', headers: auth(as), payload: { limit } });
 
-  const newTask = (as = token) =>
-    app.inject({ method: 'POST', url: '/tasks', headers: auth(as), payload: { title: 'x' } });
+  // Uma escrita qualquer serve para exercer o hook de quota (bloqueia
+  // POST/PUT/PATCH quando cheio) — aqui criar uma pasta nos Files.
+  let folderSeq = 0;
+  const newItem = (as = token) =>
+    app.inject({ method: 'POST', url: '/files/folders', headers: auth(as), payload: { name: `pasta-${folderSeq++}` } });
 
   /** Põe o uso acima do teto mínimo, para o servidor se ver cheio. */
   const fillDisk = (): void => {
@@ -64,38 +67,37 @@ describe('quota de disco', () => {
 
   it('escrever passa enquanto houver folga', async () => {
     await setLimit(10 * GIB);
-    expect((await newTask()).statusCode).toBe(201);
+    expect((await newItem()).statusCode).toBe(201);
   });
 
   it('cheio: escrever dá 507', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
-    const res = await newTask();
+    const res = await newItem();
     expect(res.statusCode).toBe(507);
     expect(res.json().error).toMatch(/limit/i);
   });
 
   it('cheio: ler continua a passar — os dados são de quem lá os pôs', async () => {
     await setLimit(10 * GIB);
-    const task = (await newTask()).json();
+    const item = (await newItem()).json();
     fillDisk();
     await setLimit(MIN_LIMIT);
 
-    const res = await app.inject({ method: 'GET', url: '/tasks', headers: auth(token) });
+    const res = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toHaveLength(1);
-    expect(res.json()[0].id).toBe(task.id);
+    expect(res.json().some((f: { id: string }) => f.id === item.id)).toBe(true);
   });
 
   it('cheio: apagar continua a passar — é o que a pessoa precisa de fazer', async () => {
     await setLimit(10 * GIB);
-    const task = (await newTask()).json();
+    const item = (await newItem()).json();
     fillDisk();
     await setLimit(MIN_LIMIT);
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/tasks/${task.id}`,
+      url: `/files/${item.id}`,
       headers: auth(token),
     });
     expect(res.statusCode).toBe(200);
@@ -105,10 +107,10 @@ describe('quota de disco', () => {
   it('cheio: levantar o teto continua a passar, e volta a deixar escrever', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
-    expect((await newTask()).statusCode).toBe(507);
+    expect((await newItem()).statusCode).toBe(507);
 
     expect((await setLimit(10 * GIB)).statusCode).toBe(200);
-    expect((await newTask()).statusCode).toBe(201);
+    expect((await newItem()).statusCode).toBe(201);
   });
 
   it('cheio: entrar na app continua a passar', async () => {
@@ -126,7 +128,7 @@ describe('quota de disco', () => {
   it('sem sessão é 401, não 507 — quem nem entrou não tem culpa do disco', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
-    const res = await app.inject({ method: 'POST', url: '/tasks', payload: { title: 'x' } });
+    const res = await app.inject({ method: 'POST', url: '/files/folders', payload: { name: 'x' } });
     expect(res.statusCode).toBe(401);
   });
 });

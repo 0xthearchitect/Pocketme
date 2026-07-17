@@ -17,10 +17,10 @@ describe('núcleo Personal (open-source)', () => {
 
     const modules = await app.inject({ method: 'GET', url: '/modules', headers: auth(token) });
     const names = modules.json().map((m: { name: string }) => m.name);
-    expect(names).toEqual(['wiki', 'tasks', 'chat', 'files']);
+    expect(names).toEqual(['chat', 'files']);
 
-    const wiki = await app.inject({ method: 'GET', url: '/wiki', headers: auth(token) });
-    expect(wiki.statusCode).toBe(200);
+    const files = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
+    expect(files.statusCode).toBe(200);
   });
 
   it('não contém endpoints business, mesmo com POCKETME_EDITION=business', async () => {

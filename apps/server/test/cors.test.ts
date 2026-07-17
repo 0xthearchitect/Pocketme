@@ -29,7 +29,7 @@ describe('CORS para o cliente desktop', () => {
       },
     });
 
-  // Todas as escritas da app: perfil (PATCH), wiki (PUT), tarefas e sessões
+  // Todas as escritas da app: perfil (PATCH), ficheiros (POST/DELETE) e sessões
   // (DELETE). O default do @fastify/cors só traz GET,HEAD,POST.
   it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])('o preflight aceita %s', async (method) => {
     const res = await preflight(method);

@@ -219,7 +219,7 @@ export const chatModule: AtlasModule = {
           .get(req.params.id) as { id: string; author_id: string } | undefined;
         if (!message) return reply.code(404).send({ error: 'Message not found' });
         // Editar é falar por alguém: só quem escreveu pode, mesmo que outros
-        // tenham chat:write — ao contrário da wiki, aqui a permissão não chega.
+        // tenham chat:write — aqui a permissão sozinha não chega.
         if (message.author_id !== req.user!.id) {
           return reply.code(403).send({ error: "You can't edit someone else's message" });
         }

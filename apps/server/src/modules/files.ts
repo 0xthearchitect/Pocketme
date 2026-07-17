@@ -78,6 +78,47 @@ function nameTaken(db: DB, parentId: string | null, name: string, excludeId?: st
   return row != null;
 }
 
+interface Sized {
+  id: string;
+  kind: 'file' | 'folder';
+  size: number;
+}
+
+/** Tamanho agregado de cada pasta: a soma dos ficheiros em toda a subárvore
+ * abaixo dela, não só os filhos diretos. Uma CTE recursiva enumera (raiz,
+ * descendente) para as pastas dadas e soma o tamanho dos ficheiros por raiz —
+ * um ficheiro em profundidade conta para todos os seus antepassados. */
+function folderSizes(db: DB, ids: string[]): Map<string, number> {
+  if (ids.length === 0) return new Map();
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = db
+    .prepare(
+      `WITH RECURSIVE sub(root, id) AS (
+         SELECT id, id FROM files WHERE id IN (${placeholders})
+         UNION ALL
+         SELECT sub.root, f.id FROM files f JOIN sub ON f.parent_id = sub.id WHERE f.deleted_at IS NULL
+       )
+       SELECT sub.root AS root, COALESCE(SUM(f.size), 0) AS total
+       FROM sub JOIN files f ON f.id = sub.id AND f.kind = 'file' AND f.deleted_at IS NULL
+       GROUP BY sub.root`,
+    )
+    .all(...ids) as { root: string; total: number }[];
+  const map = new Map<string, number>();
+  for (const row of rows) map.set(row.root, row.total);
+  return map;
+}
+
+/** Preenche o `size` das pastas de uma listagem (ficheiros ficam como estão),
+ * para a coluna de tamanho não mostrar sempre "—" numa pasta com conteúdo. */
+function withFolderSizes<T extends Sized>(db: DB, rows: T[]): T[] {
+  const folderIds = rows.filter((row) => row.kind === 'folder').map((row) => row.id);
+  const sizes = folderSizes(db, folderIds);
+  for (const row of rows) {
+    if (row.kind === 'folder') row.size = sizes.get(row.id) ?? 0;
+  }
+  return rows;
+}
+
 /** Como o Finder/Explorer: um upload que colide com um nome existente ganha
  * " (1)", " (2)", ... em vez de recusar — ao contrário de criar pasta/renomear,
  * onde o nome foi escolhido de propósito e um 409 faz mais sentido. */
@@ -253,9 +294,12 @@ export const filesModule: AtlasModule = {
             .all();
         }
         if (view === 'favorites') {
-          return app.db
-            .prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.favorite = 1 AND f.deleted_at IS NULL ORDER BY f.name`)
-            .all();
+          return withFolderSizes(
+            app.db,
+            app.db
+              .prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.favorite = 1 AND f.deleted_at IS NULL ORDER BY f.name`)
+              .all() as Sized[],
+          );
         }
         if (view === 'large') {
           return app.db
@@ -265,19 +309,25 @@ export const filesModule: AtlasModule = {
             .all(LARGE_FILE_BYTES);
         }
         if (view === 'trash') {
-          return app.db
-            .prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NOT NULL ORDER BY f.updated_at DESC`)
-            .all();
+          return withFolderSizes(
+            app.db,
+            app.db
+              .prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NOT NULL ORDER BY f.updated_at DESC`)
+              .all() as Sized[],
+          );
         }
         const parentId = parent_id ?? null;
         if (parentId !== null && !parentExists(app.db, parentId)) {
           return reply.code(404).send({ error: 'Folder not found' });
         }
-        return app.db
-          .prepare(
-            `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.parent_id IS ? AND f.deleted_at IS NULL ORDER BY f.kind DESC, f.name`,
-          )
-          .all(parentId);
+        return withFolderSizes(
+          app.db,
+          app.db
+            .prepare(
+              `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.parent_id IS ? AND f.deleted_at IS NULL ORDER BY f.kind DESC, f.name`,
+            )
+            .all(parentId) as Sized[],
+        );
       },
     );
 
@@ -293,11 +343,14 @@ export const filesModule: AtlasModule = {
       },
       async (req) => {
         const escaped = req.query.q.replace(/[%_\\]/g, (c) => `\\${c}`);
-        return app.db
-          .prepare(
-            `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NULL AND f.name LIKE ? ESCAPE '\\' ORDER BY f.name LIMIT 100`,
-          )
-          .all(`%${escaped}%`);
+        return withFolderSizes(
+          app.db,
+          app.db
+            .prepare(
+              `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NULL AND f.name LIKE ? ESCAPE '\\' ORDER BY f.name LIMIT 100`,
+            )
+            .all(`%${escaped}%`) as Sized[],
+        );
       },
     );
 
@@ -392,7 +445,7 @@ export const filesModule: AtlasModule = {
           )
           .run(id, parentId, name, file.type || null, bytes.length, diskName, req.user!.id);
 
-        const created = { id, parent_id: parentId, name, mime: file.type || null, size: bytes.length };
+        const created = { id, parent_id: parentId, name, mime: file.type || null, size: bytes.length, owner_id: req.user!.id };
         app.events.publish({ type: 'files.file.created', permission: 'files:read', data: created });
         return reply.code(201).send(created);
       },
@@ -409,6 +462,17 @@ export const filesModule: AtlasModule = {
           | FileRow
           | undefined;
         if (!row || row.kind !== 'file' || !row.disk_name) return reply.code(404).send({ error: 'File not found' });
+        app.events.publish({
+          type: 'files.file.downloaded',
+          permission: 'files:read',
+          data: {
+            id: row.id,
+            name: row.name,
+            owner_id: row.owner_id,
+            downloaded_by: req.user!.id,
+            downloaded_by_name: req.user!.displayName,
+          },
+        });
         const dest = path.join(filesRoot(app.config.dbPath), row.disk_name);
         return sendFile(reply, dest, row.mime, 'attachment', row.name, req.headers.range);
       },

@@ -63,7 +63,7 @@ describe('auth', () => {
   });
 
   it('pedido sem token é 401', async () => {
-    const res = await app.inject({ method: 'GET', url: '/tasks' });
+    const res = await app.inject({ method: 'GET', url: '/files' });
     expect(res.statusCode).toBe(401);
   });
 

@@ -23,6 +23,21 @@ import { useSearchShortcut } from './useSearchShortcut';
 const PIN_KEY = 'pocketme_pocket_pin';
 const WIDTH_KEY = 'pocketme_pocket_width';
 const PANE_KEY = 'pocketme_pane_size_';
+/** Sobe quando um bug corrompeu larguras guardadas e é preciso limpá-las uma
+ * vez. v1: o resize transitório de um painel (props dos Files) ficava gravado
+ * como a largura do módulo, reabrindo-o esticado com uma zona morta. */
+const PANE_RESET_KEY = 'pocketme_pane_reset_v1';
+
+/** Limpa uma só vez as larguras de painel guardadas, para apagar valores
+ * inchados por versões anteriores. Corre antes de qualquer paneFor() os ler. */
+function resetStalePanes(): void {
+  if (localStorage.getItem(PANE_RESET_KEY)) return;
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(PANE_KEY)) localStorage.removeItem(key);
+  }
+  localStorage.setItem(PANE_RESET_KEY, '1');
+}
+resetStalePanes();
 
 /** Largura da sidebar em modo rail. */
 const RAIL_WIDTH = 72;
@@ -94,6 +109,12 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   openRef.current = openKey;
   const sidebarRef = useRef(sidebarWidth);
   sidebarRef.current = sidebarWidth;
+  /** Só um redimensionamento a sério (arrastar a pega) é que se guarda. Uma
+   * vista pode crescer a janela por conta própria — o painel de propriedades
+   * dos Files, o painel de info do Chat — e esse tamanho transitório NÃO é uma
+   * escolha do utilizador: se fosse guardado, o módulo reabria já esticado com
+   * uma zona morta onde o painel esteve. Ver desk-grip / PocketFrame. */
+  const draggingRef = useRef(false);
 
   // O "fixar por cima" é do sistema, não do DOM: reaplicar a cada arranque.
   useEffect(() => {
@@ -122,19 +143,31 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
       const key = openRef.current;
       clearTimeout(timer);
       if (key) {
+        // Sem drag do utilizador, este resize veio de uma vista a esticar-se
+        // para um painel — não é a largura do módulo, não se guarda.
+        if (!draggingRef.current) return;
         const pane = { width: Math.max(240, width - sidebarRef.current - GAP), height };
         timer = setTimeout(() => localStorage.setItem(PANE_KEY + key, JSON.stringify(pane)), 300);
         return;
       }
       setSidebarWidth(width);
       // Só a largura expandida se guarda: o rail é um estado, não uma medida.
-      if (width > RAIL_THRESHOLD) {
+      if (draggingRef.current && width > RAIL_THRESHOLD) {
         timer = setTimeout(() => localStorage.setItem(WIDTH_KEY, String(width)), 300);
       }
     };
+    const stopDragging = (): void => {
+      draggingRef.current = false;
+    };
     window.addEventListener('resize', onResize);
+    // A pega passa o controlo ao SO (startResizeDragging); o pointerup pode não
+    // voltar cá, por isso o blur serve de rede quando o SO fica com o rato.
+    window.addEventListener('pointerup', stopDragging);
+    window.addEventListener('blur', stopDragging);
     return () => {
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointerup', stopDragging);
+      window.removeEventListener('blur', stopDragging);
       clearTimeout(timer);
     };
   }, []);
@@ -239,7 +272,10 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
 
       <div
         className="desk-grip"
-        onPointerDown={() => void startResizeDragging()}
+        onPointerDown={() => {
+          draggingRef.current = true;
+          void startResizeDragging();
+        }}
         role="presentation"
         title="Resize"
       />

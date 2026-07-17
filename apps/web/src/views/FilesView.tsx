@@ -238,15 +238,22 @@ export function FilesView(): JSX.Element {
 
   const openProps = (item: FileItem): void => {
     setSelected(item);
-    if (!propsOpen) {
-      setPropsOpen(true);
-      void growWindow(PROPS_PANEL_DELTA);
-    }
+    setPropsOpen(true);
   };
   const closeProps = (): void => {
     setPropsOpen(false);
-    void growWindow(-PROPS_PANEL_DELTA);
   };
+
+  // A janela cresce enquanto o painel de propriedades está aberto e volta a
+  // encolher quando fecha OU quando a vista desmonta (trocar de módulo/navegar).
+  // Ligar o resize ao ciclo de vida do efeito mantém o crescer/encolher
+  // equilibrado — antes eram chamadas soltas e um desmonte com o painel aberto
+  // deixava a janela larga com a lista esticada para o vazio.
+  useEffect(() => {
+    if (!propsOpen) return;
+    void growWindow(PROPS_PANEL_DELTA);
+    return () => void growWindow(-PROPS_PANEL_DELTA);
+  }, [propsOpen]);
 
   const createFolder = async (): Promise<void> => {
     if (!newFolderName.trim()) return;
@@ -493,7 +500,7 @@ export function FilesView(): JSX.Element {
                   </span>
                 </td>
                 <td>{item.owner_name ?? '—'}</td>
-                <td className="num">{item.kind === 'file' ? formatBytes(item.size) : '—'}</td>
+                <td className="num">{item.kind === 'file' || item.size > 0 ? formatBytes(item.size) : '—'}</td>
                 <td>{dateLabel(item.updated_at)}</td>
                 <td className="files-row-actions">
                   <button
@@ -567,7 +574,7 @@ export function FilesView(): JSX.Element {
               <span>Type</span>
               <strong>{selected.kind === 'folder' ? 'Folder' : selected.mime ?? 'Unknown'}</strong>
             </div>
-            {selected.kind === 'file' && (
+            {(selected.kind === 'file' || selected.size > 0) && (
               <div className="files-props-row">
                 <span>Size</span>
                 <strong>{formatBytes(selected.size)}</strong>

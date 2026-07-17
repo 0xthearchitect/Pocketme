@@ -12,6 +12,20 @@ interface ChatMessage {
   content: string;
 }
 
+interface UploadedFile {
+  id: string;
+  name: string;
+  owner_id: string;
+}
+
+interface DownloadedFile {
+  id: string;
+  name: string;
+  owner_id: string | null;
+  downloaded_by: string;
+  downloaded_by_name: string;
+}
+
 /** Um resumo cabe numa linha da notificação; a mensagem toda não. */
 const PREVIEW_LENGTH = 120;
 const preview = (text: string): string =>
@@ -51,7 +65,6 @@ export function useAtlasSession(): AtlasSession {
   const [edition, setEdition] = useState('');
   const [focus, setFocus] = useState<Focus>({ view: 'chat', nonce: 0 });
   const [connected, setConnected] = useState(false);
-  const [tasksCount, setTasksCount] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
   const [booting, setBooting] = useState(Boolean(getToken()));
 
@@ -91,24 +104,9 @@ export function useAtlasSession(): AtlasSession {
     }
   }, [nav, focus.view]);
 
-  // Badge de tarefas abertas (todo+doing), atualizado em tempo real.
-  const tasksVisible = nav.some((entry) => entry.key === 'tasks');
-  const refreshTasksCount = useCallback(async () => {
-    if (!tasksVisible) return;
-    const tasks = await api<{ status: string }[]>('GET', '/tasks').catch(() => []);
-    setTasksCount(tasks.filter((task) => task.status !== 'done').length);
-  }, [tasksVisible]);
-
-  useEffect(() => {
-    void refreshTasksCount();
-  }, [refreshTasksCount]);
-
   useEffect(
     () =>
       realtime.on((event) => {
-        if (event.type === 'task.created' || event.type === 'task.updated') {
-          void refreshTasksCount();
-        }
         if (event.type === 'chat.message') {
           setChatUnread((count) => (focus.view === 'chat' ? 0 : count + 1));
           const message = event.data as unknown as ChatMessage;
@@ -120,8 +118,24 @@ export function useAtlasSession(): AtlasSession {
             void notify(message.display_name, preview(message.content));
           }
         }
+        if (event.type === 'files.file.created') {
+          const file = event.data as unknown as UploadedFile;
+          const looking = focus.view === 'files' && document.hasFocus();
+          if (!looking && file.owner_id !== me?.id) {
+            void notify('Novo ficheiro', file.name);
+          }
+        }
+        if (event.type === 'files.file.downloaded') {
+          const file = event.data as unknown as DownloadedFile;
+          // Ao contrário do upload, um download não deixa rasto nenhum na
+          // listagem — por isso notifica mesmo que a vista Files esteja
+          // aberta, é a única forma do dono saber.
+          if (file.owner_id === me?.id && file.downloaded_by !== me?.id) {
+            void notify('Ficheiro descarregado', `${file.downloaded_by_name} descarregou ${file.name}`);
+          }
+        }
       }),
-    [refreshTasksCount, focus.view, me?.id],
+    [focus.view, me?.id],
   );
 
   useEffect(() => {
@@ -153,7 +167,7 @@ export function useAtlasSession(): AtlasSession {
     current: nav.find((entry) => entry.key === focus.view) ?? nav[0],
     focus,
     navigate,
-    badgeFor: (key) => (key === 'tasks' ? tasksCount : key === 'chat' ? chatUnread : 0),
+    badgeFor: (key) => (key === 'chat' ? chatUnread : 0),
     refreshMe: () => void api<Me>('GET', '/auth/me').then(setMe),
     onLogin,
     logout,

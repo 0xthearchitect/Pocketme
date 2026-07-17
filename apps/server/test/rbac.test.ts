@@ -55,13 +55,13 @@ describe('RBAC', () => {
     expect(channels.statusCode).toBe(200);
   });
 
-  it('member pode ler e escrever na wiki', async () => {
-    const memberToken = await createUserAs(app, adminToken, 'membro-wiki', 'member');
+  it('member pode ler e escrever nos ficheiros', async () => {
+    const memberToken = await createUserAs(app, adminToken, 'membro-files', 'member');
     const created = await app.inject({
       method: 'POST',
-      url: '/wiki',
+      url: '/files/folders',
       headers: auth(memberToken),
-      payload: { slug: 'nota', title: 'Nota', content: 'olá' },
+      payload: { name: 'nota' },
     });
     expect(created.statusCode).toBe(201);
   });

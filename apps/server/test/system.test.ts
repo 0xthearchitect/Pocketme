@@ -40,7 +40,7 @@ describe('GET /system', () => {
     expect(Array.isArray(body.network.interfaces)).toBe(true);
 
     expect(body.server.edition).toBe('personal');
-    expect(body.server.modules).toEqual(expect.arrayContaining(['chat', 'tasks', 'wiki']));
+    expect(body.server.modules).toEqual(expect.arrayContaining(['chat', 'files']));
     expect(body.server.online).toBe(0);
     expect(body.server.uptime).toBeGreaterThanOrEqual(0);
   });
