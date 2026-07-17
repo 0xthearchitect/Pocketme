@@ -106,15 +106,23 @@
   border-bottom: 1px solid var(--stroke-soft);
 }
 .settings-row:last-of-type { border-bottom: 0; }
-.settings-row.toggle { cursor: pointer; }
 .settings-row strong { display: block; font-weight: 600; }
 /* Explicação por baixo do nome da opção — presente, mas nunca a competir. */
 .settings-sub { display: block; color: var(--text-dim); font-size: var(--fs-sm); margin-top: 2px; }
 .settings-value { color: var(--text-dim); font-weight: 500; text-align: right; word-break: break-all; }
 
-.session-info { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.session-info svg { color: var(--text-dim); flex-shrink: 0; margin-top: 2px; }
-.session-info .badge { margin-left: var(--space-2); }
+/* Quanto do computador o Pocketme pode ocupar. A barra mede-o contra o teto
+   escolhido e não contra o disco: é o teto que decide quando ele pára. */
+.storage-meter { margin-top: var(--space-3); }
+.storage-note { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.storage-note.warn { color: var(--warn); }
+.storage-note.full { color: var(--danger); }
+
+.storage-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.storage-custom { margin-top: var(--space-4); margin-bottom: 0; }
+.storage-custom-row { display: flex; align-items: center; gap: var(--space-2); }
+.storage-custom-row .input { flex: 1; min-width: 0; }
+.storage-unit { color: var(--text-dim); font-size: var(--fs-sm); }
 
 /* ---------- POS (overlay business) ---------- */
 .pos { display: grid; grid-template-columns: 1fr 320px; gap: 14px; align-items: start; }

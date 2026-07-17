@@ -134,6 +134,48 @@
 .badge.ok { color: var(--ok); background: rgba(52, 211, 153, 0.14); }
 .badge.low { color: var(--warn); background: rgba(251, 191, 36, 0.14); }
 
+/* ---------- medidores ---------- */
+/* Um valor contra a escala em que se lê: o dashboard mede o Pocketme contra a
+   máquina, as definições medem-no contra o teto escolhido. */
+.meter { padding: var(--space-2) 0; }
+.meter-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  margin-bottom: 6px;
+}
+.meter-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
+/* O total é só a escala do valor ao lado — não compete com ele. */
+.meter-total { color: var(--text-dim); font-weight: 400; }
+.meter-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); }
+.meter-fill.storage { background: #22c55e; }
+/* Estados do que tem teto: a cor diz o que o servidor vai fazer a seguir. */
+.meter-fill.ok { background: var(--ok); }
+.meter-fill.warn { background: var(--warn); }
+.meter-fill.full { background: var(--danger); }
+
+/* ---------- chips ---------- */
+/* Escolha rápida entre poucas opções fixas: um clique decide, sem confirmar. */
+.chip {
+  padding: 6px var(--space-3);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--text-dim);
+  font-size: var(--fs-sm); font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.chip:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
+.chip.active { color: var(--text); background: var(--indigo-600); border-color: var(--indigo-500); }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* ---------- tabelas ---------- */
 .table { width: 100%; border-collapse: collapse; }
 .table th {

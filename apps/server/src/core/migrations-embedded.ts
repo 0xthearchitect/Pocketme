@@ -22,4 +22,8 @@ export const EMBEDDED_MIGRATIONS: EmbeddedMigration[] = [
     version: "0005_avatar_image",
     sql: "-- Foto de avatar, a par da cor de 0004: a cor (e as iniciais) passam a ser o\n-- fallback de quem não escolhe foto.\n--\n-- Guarda-se o data URI em TEXT, e não o ficheiro em disco nem um BLOB, porque\n-- o cliente redimensiona a imagem para 256px antes de enviar: o que chega é\n-- sempre pequeno, dispensa biblioteca de imagem no servidor e viaja no mesmo\n-- JSON do resto do perfil — sem endpoint de binários nem ficheiros soltos para\n-- o backup ter de acompanhar. docs/17_UI_UX.md.\nALTER TABLE users ADD COLUMN avatar_image TEXT;\n",
   },
+  {
+    version: "0006_settings",
+    sql: "-- Definições do servidor, em chave/valor.\n--\n-- Chave/valor e não uma coluna por definição: são poucas, esparsas e cada uma\n-- nasce sozinha — uma tabela larga obrigaria a uma migração por definição nova.\n-- O valor é TEXT e quem lê é que sabe interpretá-lo (ver core/storage.ts).\n\nCREATE TABLE settings (\n  key TEXT PRIMARY KEY,\n  value TEXT NOT NULL,\n  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))\n);\n",
+  },
 ];

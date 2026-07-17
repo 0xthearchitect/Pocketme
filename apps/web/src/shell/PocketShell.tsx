@@ -232,14 +232,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
               />
             )}
             {openKey === PROFILE_KEY && <ProfileBody me={me} onUpdated={session.refreshMe} />}
-            {openKey === SETTINGS_KEY && (
-              <SettingsView
-                me={me}
-                pinned={pinned}
-                onTogglePin={togglePin}
-                onSessionRevoked={closeAndLogout}
-              />
-            )}
+            {openKey === SETTINGS_KEY && <SettingsView me={me} />}
           </DeskCard>
         </div>
       )}

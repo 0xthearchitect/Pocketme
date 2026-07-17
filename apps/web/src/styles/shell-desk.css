@@ -113,25 +113,6 @@
 .stat-value { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
 .stat-value.ok { color: var(--ok); }
 
-.meter { padding: var(--space-2) 0; }
-.meter-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
-  color: var(--text-dim);
-  font-size: var(--fs-md);
-  margin-bottom: 6px;
-}
-.meter-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
-/* O total da máquina é só a escala do valor ao lado — não compete com ele. */
-.meter-total { color: var(--text-dim); font-weight: 400; }
-.meter-track {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  overflow: hidden;
-}
-.meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); }
-.meter-fill.storage { background: #22c55e; }
-
 .service-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));

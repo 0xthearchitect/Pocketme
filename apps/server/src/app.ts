@@ -16,9 +16,11 @@ import { openDb, type DB, type EmbeddedMigration } from './core/db.js';
 import { EventBus } from './core/events.js';
 import { isModuleActive, type AtlasModule } from './core/modules.js';
 import { registerPresence } from './core/presence.js';
+import { registerStorage } from './core/storage.js';
 import { registerAuthRoutes } from './core/routes/auth.js';
 import { registerWsRoute } from './core/routes/ws.js';
 import { registerMetaRoutes } from './core/routes/meta.js';
+import { registerStorageRoutes } from './core/routes/storage.js';
 import { registerUserRoutes } from './core/routes/users.js';
 import { chatModule } from './modules/chat.js';
 import { tasksModule } from './modules/tasks.js';
@@ -85,6 +87,9 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
 
   registerAudit(app);
   registerAuthHook(app);
+  // Antes das rotas: o travão da quota é um hook, e um hook só apanha as rotas
+  // registadas depois dele.
+  registerStorage(app);
 
   const active = [...CORE_MODULES, ...extraModules].filter((m) =>
     isModuleActive(m.manifest, config.edition),
@@ -93,6 +98,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
 
   registerMetaRoutes(app);
   registerAuthRoutes(app);
+  registerStorageRoutes(app);
   registerUserRoutes(app);
   registerWsRoute(app);
   for (const mod of active) {

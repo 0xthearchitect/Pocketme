@@ -1,36 +1,36 @@
-import { LogOut, Monitor } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { api, getServerUrl, type Me } from '../api';
+import { api, can, getServerUrl, type Me } from '../api';
+import { formatBytes, GIB } from '../format';
 
 /**
- * Definições da app — distintas do perfil: aqui trata-se do cliente e do
- * acesso, não de quem tu és (nome, avatar, password vivem no ProfileView).
+ * Definições da app — distintas do perfil: aqui trata-se do cliente e da
+ * máquina, não de quem tu és (nome, avatar, password vivem no ProfileView).
  *
  * Só tem o que faz alguma coisa. Tema, idioma e notificações são as secções
  * óbvias que faltam, mas hoje não haveria nada por trás delas: a app é só
  * escura, só inglesa e não notifica. Entram quando existirem.
  */
 
-interface Session {
-  id: string;
-  device_name: string;
-  created_at: string;
-  last_used_at: string;
-  expires_at: string;
-  revoked_at: string | null;
+interface StorageStatus {
+  used: number;
+  /** null = sem limite. */
+  limit: number | null;
+  disk: number | null;
+  full: boolean;
 }
 
-/** "há 5 min", "há 2 h" — a data exata não interessa, a recência sim. */
-function timeAgo(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} d ago`;
-}
+/** Tem de casar com o MIN_LIMIT do servidor (core/routes/storage.ts). */
+const MIN_LIMIT = 64 * 1024 * 1024;
+
+/** A partir daqui avisa-se, para o limite não apanhar ninguém de surpresa. */
+const WARN_AT = 0.8;
+
+const PRESETS: { label: string; bytes: number | null }[] = [
+  { label: '1 GB', bytes: GIB },
+  { label: '5 GB', bytes: 5 * GIB },
+  { label: '20 GB', bytes: 20 * GIB },
+  { label: 'No limit', bytes: null },
+];
 
 const Section = ({
   title,
@@ -48,122 +48,182 @@ const Section = ({
   </section>
 );
 
-export function SettingsView({
-  me,
-  pinned,
-  onTogglePin,
-  onSessionRevoked,
-}: {
-  me: Me;
-  /** Ausente fora do desktop: no browser não há janela para fixar. */
-  pinned?: boolean;
-  onTogglePin?: () => void;
-  /** Revogar a sessão deste cliente é ficar sem acesso — quem chama trata. */
-  onSessionRevoked: () => void;
-}): JSX.Element {
-  const [sessions, setSessions] = useState<Session[] | null>(null);
-  const [error, setError] = useState('');
+/** O teto em GB, como se escreve num campo: sem casas decimais a mais. */
+const toGb = (bytes: number): string => String(Math.round((bytes / GIB) * 10) / 10);
 
-  const load = async (): Promise<void> => {
-    try {
-      const rows = await api<Session[]>('GET', '/auth/sessions');
-      // O servidor devolve o histórico todo; aqui só interessa o que ainda dá
-      // acesso — sessões revogadas ou expiradas são ruído.
-      const now = Date.now();
-      setSessions(
-        rows.filter((s) => !s.revoked_at && new Date(s.expires_at).getTime() > now),
-      );
-      setError('');
-    } catch (err) {
-      setError((err as Error).message);
-    }
+/**
+ * Quanto do computador o Pocketme pode ocupar.
+ *
+ * O teto não é decorativo: cheio, o servidor recusa gravar (507) e a app
+ * passa a só ler e apagar. Por isso o estado à vista é o do servidor — o que
+ * está aqui é o que ele vai fazer.
+ */
+function StorageSection({ me }: { me: Me }): JSX.Element {
+  const [status, setStatus] = useState<StorageStatus | null>(null);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const apply = (next: StorageStatus): void => {
+    setStatus(next);
+    setDraft(next.limit === null ? '' : toGb(next.limit));
+    setError('');
   };
 
   useEffect(() => {
-    void load();
+    void (async () => {
+      try {
+        apply(await api<StorageStatus>('GET', '/storage'));
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    })();
   }, []);
 
-  const revoke = async (session: Session): Promise<void> => {
-    const isCurrent = session.id === me.session_id;
-    const question = isCurrent
-      ? 'This is the device you are using. Revoking it signs you out. Continue?'
-      : `Sign out "${session.device_name}"?`;
-    if (!confirm(question)) return;
+  const save = async (limit: number | null): Promise<void> => {
+    setBusy(true);
     try {
-      await api('DELETE', `/auth/sessions/${session.id}`);
-      if (isCurrent) {
-        onSessionRevoked();
-        return;
-      }
-      await load();
+      apply(await api<StorageStatus>('PUT', '/storage', { limit }));
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const others = sessions?.filter((s) => s.id !== me.session_id) ?? [];
-
-  const revokeOthers = async (): Promise<void> => {
-    if (!confirm(`Sign out ${others.length} other device(s)?`)) return;
-    try {
-      await Promise.all(others.map((s) => api('DELETE', `/auth/sessions/${s.id}`)));
-      await load();
-    } catch (err) {
-      setError((err as Error).message);
+  const saveDraft = (): void => {
+    const gb = Number(draft.replace(',', '.'));
+    if (!Number.isFinite(gb) || gb <= 0) {
+      setError('Enter a size in GB.');
+      return;
     }
+    const bytes = Math.round(gb * GIB);
+    if (bytes < MIN_LIMIT) {
+      setError(`The smallest limit is ${formatBytes(MIN_LIMIT)}.`);
+      return;
+    }
+    void save(bytes);
   };
 
-  return (
-    <div className="settings">
-      {onTogglePin && (
-        <Section title="Window" hint="How the widget behaves on your desktop.">
-          <label className="settings-row toggle">
-            <span>
-              <strong>Keep on top</strong>
-              <span className="settings-sub">Stays visible above other windows.</span>
-            </span>
-            <input type="checkbox" checked={pinned ?? false} onChange={onTogglePin} />
-          </label>
-        </Section>
-      )}
-
-      <Section title="Active sessions" hint="Devices signed in to your account.">
-        {error && (
+  if (!status) {
+    return (
+      <Section title="Storage">
+        {error ? (
           <p className="error-text" role="alert">
             {error}
           </p>
-        )}
-        {sessions === null && !error && <p className="empty-state">Loading…</p>}
-        {sessions?.map((session) => {
-          const isCurrent = session.id === me.session_id;
-          return (
-            <div key={session.id} className="settings-row">
-              <span className="session-info">
-                <Monitor size={15} aria-hidden />
-                <span>
-                  <strong>{session.device_name}</strong>
-                  {isCurrent && <span className="badge ok">this device</span>}
-                  <span className="settings-sub">Last used {timeAgo(session.last_used_at)}</span>
-                </span>
-              </span>
-              <button
-                type="button"
-                className="btn ghost icon danger"
-                onClick={() => void revoke(session)}
-                title={isCurrent ? 'Sign out this device' : `Sign out ${session.device_name}`}
-                aria-label={isCurrent ? 'Sign out this device' : `Sign out ${session.device_name}`}
-              >
-                <LogOut size={15} />
-              </button>
-            </div>
-          );
-        })}
-        {others.length > 0 && (
-          <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => void revokeOthers()}>
-            Sign out all other devices
-          </button>
+        ) : (
+          <p className="empty-state">Loading…</p>
         )}
       </Section>
+    );
+  }
+
+  const editable = can(me, 'storage:manage');
+  const fraction = status.limit ? Math.min(1, status.used / status.limit) : 0;
+  const level = status.full ? 'full' : fraction >= WARN_AT ? 'warn' : 'ok';
+
+  return (
+    <Section title="Storage" hint="How much of this computer Pocketme may use.">
+      <div className="storage-meter">
+        <div className="meter-head">
+          <span>Used by Pocketme</span>
+          <strong>
+            {formatBytes(status.used)}
+            {status.limit !== null && (
+              <span className="meter-total"> of {formatBytes(status.limit)}</span>
+            )}
+          </strong>
+        </div>
+        {status.limit === null ? (
+          <p className="settings-sub">
+            No limit — Pocketme grows until the disk is full.
+            {status.disk !== null && ` Disk: ${formatBytes(status.disk)}.`}
+          </p>
+        ) : (
+          <>
+            <div
+              className="meter-track"
+              role="meter"
+              aria-label="Storage used"
+              aria-valuenow={status.used}
+              aria-valuemin={0}
+              aria-valuemax={status.limit}
+              aria-valuetext={`${formatBytes(status.used)} of ${formatBytes(status.limit)}`}
+            >
+              <span
+                className={`meter-fill ${level}`}
+                style={{ width: fraction > 0 ? `max(3px, ${fraction * 100}%)` : '0' }}
+              />
+            </div>
+            <p className={`storage-note ${level}`} role={status.full ? 'alert' : undefined}>
+              {status.full
+                ? 'Limit reached — Pocketme has stopped saving new data. Raise the limit to continue.'
+                : fraction >= WARN_AT
+                  ? 'Getting close to the limit.'
+                  : `${Math.round(fraction * 100)}% used${status.disk === null ? '' : ` · ${formatBytes(status.disk)} disk`}`}
+            </p>
+          </>
+        )}
+      </div>
+
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+
+      {editable ? (
+        <>
+          <div className="storage-presets">
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className={`chip ${status.limit === preset.bytes ? 'active' : ''}`}
+                disabled={busy}
+                onClick={() => void save(preset.bytes)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="field storage-custom">
+            <label className="label-text" htmlFor="storage-limit">
+              Custom limit
+            </label>
+            <div className="storage-custom-row">
+              <input
+                id="storage-limit"
+                className="input"
+                type="number"
+                min={MIN_LIMIT / GIB}
+                step="0.5"
+                placeholder="No limit"
+                value={draft}
+                disabled={busy}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => event.key === 'Enter' && saveDraft()}
+              />
+              <span className="storage-unit">GB</span>
+              <button type="button" className="btn" disabled={busy} onClick={saveDraft}>
+                Save
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <p className="settings-sub">Only an admin can change this limit.</p>
+      )}
+    </Section>
+  );
+}
+
+export function SettingsView({ me }: { me: Me }): JSX.Element {
+  return (
+    <div className="settings">
+      {/* O disco é da máquina, não da conta: quem não manda nele não vê a secção. */}
+      {can(me, 'storage:read') && <StorageSection me={me} />}
 
       <Section title="About">
         <div className="settings-row">

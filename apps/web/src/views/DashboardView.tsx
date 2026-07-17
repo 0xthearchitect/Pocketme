@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { formatBytes } from '../format';
 import { DeskCard } from '../shell/desk/DeskCard';
 
 /**
@@ -40,16 +41,6 @@ interface SystemInfo {
 
 /** De quanto em quanto tempo se refresca. O pedido mede o CPU durante 150ms. */
 const POLL_MS = 5000;
-
-const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-
-/** Bytes em binário (1 KB = 1024 B), como o resto do sistema operativo conta. */
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  const power = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), UNITS.length - 1);
-  const value = bytes / 1024 ** power;
-  return `${value.toFixed(value < 10 && power > 0 ? 1 : 0)} ${UNITS[power]}`;
-}
 
 function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86400);
