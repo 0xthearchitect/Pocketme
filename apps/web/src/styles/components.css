@@ -176,6 +176,31 @@
 .chip.active { color: var(--text); background: var(--indigo-600); border-color: var(--indigo-500); }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* ---------- listas de navegação ---------- */
+/* Um item por linha, ícone + rótulo — canais do chat, páginas da wiki. Sem
+   fundo nem borda por omissão, para a lista respirar; a seleção é a única
+   coisa que se destaca. Perdeu-se ao apagar o shell de browser (que a
+   definia sem se saber que o chat e a wiki também dependiam dela) — mora
+   aqui agora por ser partilhada por duas vistas, não de um shell só. */
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: var(--fs-sm); font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.nav-item svg { flex-shrink: 0; color: var(--text-dim); }
+.nav-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item:hover { background: var(--surface-hover); color: var(--text); }
+.nav-item.active { background: var(--surface-active); color: var(--text); font-weight: 600; }
+.nav-item.active svg { color: var(--accent); }
+
 /* ---------- tabelas ---------- */
 .table { width: 100%; border-collapse: collapse; }
 .table th {
