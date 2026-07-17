@@ -1,6 +1,6 @@
 import { Minus, PanelLeftClose, PanelLeftOpen, Pin, PinOff } from 'lucide-react';
 import type { Me } from '../../api';
-import { colorFor, initialsOf } from '../../avatar';
+import { avatarFace } from '../../avatar';
 
 /**
  * Barra do topo: identidade à esquerda, controlos de janela à direita.
@@ -24,17 +24,18 @@ export function PocketHeader({
   onOpenProfile: () => void;
   onHide: () => void;
 }): JSX.Element {
+  const face = avatarFace(me.display_name, me.avatar_color, me.avatar_image);
   return (
     <header className="pocket-header" data-tauri-drag-region>
       <button
         type="button"
         className="avatar"
-        style={{ background: colorFor(me.display_name, me.avatar_color) }}
+        style={face.style}
         onClick={onOpenProfile}
         title="My profile"
         aria-label="Open my profile"
       >
-        {initialsOf(me.display_name)}
+        {face.initials}
       </button>
 
       <div className="hello" data-tauri-drag-region>

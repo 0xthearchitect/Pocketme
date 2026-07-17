@@ -9,6 +9,7 @@ import {
   startResizeDragging,
 } from '../desktop/tauri';
 import { ProfileBody } from '../views/ProfileView';
+import { SettingsView } from '../views/SettingsView';
 import { ContentPane } from './desk/ContentPane';
 import { DeskCard } from './desk/DeskCard';
 import { PocketFooter } from './pocket/PocketFooter';
@@ -40,14 +41,20 @@ interface PaneSize {
 /**
  * Painéis do próprio shell. Não são módulos — não vêm do registry nem dependem
  * de edição ou permissões — mas abrem no mesmo sítio e com o mesmo cartão, para
- * a pesquisa e o perfil não taparem a sidebar de onde saíram.
+ * a pesquisa e as definições não taparem a sidebar de onde saíram.
+ *
+ * Perfil e definições são coisas distintas e por isso painéis distintos: o
+ * perfil é quem tu és (nome, avatar, password) e sai do avatar; as definições
+ * são o cliente e o acesso, e saem do botão do rodapé.
  */
 const SEARCH_KEY = 'pocket:search';
 const PROFILE_KEY = 'pocket:profile';
+const SETTINGS_KEY = 'pocket:settings';
 
 const SHELL_PANES: Record<string, { title: string; size: PaneSize }> = {
   [SEARCH_KEY]: { title: 'Search', size: { width: 420, height: 520 } },
   [PROFILE_KEY]: { title: 'My profile', size: { width: 440, height: 640 } },
+  [SETTINGS_KEY]: { title: 'Settings', size: { width: 460, height: 560 } },
 };
 
 const readPane = (key: string): PaneSize | null => {
@@ -206,8 +213,8 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
         <PocketSearch active={openKey === SEARCH_KEY} onOpen={() => togglePane(SEARCH_KEY)} />
         <PocketMenu nav={nav} badgeFor={badgeFor} activeKey={openKey} onOpen={togglePane} />
         <PocketFooter
-          settingsActive={openKey === PROFILE_KEY}
-          onSettings={() => togglePane(PROFILE_KEY)}
+          settingsActive={openKey === SETTINGS_KEY}
+          onSettings={() => togglePane(SETTINGS_KEY)}
           onLogout={closeAndLogout}
         />
       </PocketFrame>
@@ -217,14 +224,21 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
       {shellPane && (
         <div className="desk-pane">
           <DeskCard title={shellPane.title} className="desk-card-full">
-            {openKey === SEARCH_KEY ? (
+            {openKey === SEARCH_KEY && (
               <SearchBody
                 me={me}
                 modules={session.modules}
                 onNavigate={(target) => openPane(target.view, target.focusId)}
               />
-            ) : (
-              <ProfileBody me={me} onUpdated={session.refreshMe} />
+            )}
+            {openKey === PROFILE_KEY && <ProfileBody me={me} onUpdated={session.refreshMe} />}
+            {openKey === SETTINGS_KEY && (
+              <SettingsView
+                me={me}
+                pinned={pinned}
+                onTogglePin={togglePin}
+                onSessionRevoked={closeAndLogout}
+              />
             )}
           </DeskCard>
         </div>

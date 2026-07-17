@@ -66,4 +66,16 @@ describe('auth', () => {
     const res = await app.inject({ method: 'GET', url: '/tasks' });
     expect(res.statusCode).toBe(401);
   });
+
+  // As definições listam as sessões e deixam revogá-las: sem saber qual é a
+  // sua, o cliente não consegue avisar que revogar aquela é sair.
+  it('/auth/me identifica a sessão do próprio pedido', async () => {
+    const token = await bootstrapAdmin(app);
+    const me = await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) });
+    const sessions = await app.inject({ method: 'GET', url: '/auth/sessions', headers: auth(token) });
+
+    const sessionId = me.json().session_id as string;
+    expect(sessionId).toBeTruthy();
+    expect(sessions.json().map((s: { id: string }) => s.id)).toContain(sessionId);
+  });
 });

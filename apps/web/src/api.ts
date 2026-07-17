@@ -61,7 +61,11 @@ export interface Me {
   username: string;
   display_name: string;
   avatar_color: string | null;
+  /** Foto como data URI; null = iniciais sobre avatar_color. */
+  avatar_image: string | null;
   role: string;
+  /** A sessão deste cliente — distingue "este dispositivo" dos outros. */
+  session_id: string;
   permissions: string[];
 }
 

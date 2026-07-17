@@ -67,15 +67,7 @@ function formatPercent(fraction: number): string {
   return `${pct.toFixed(pct < 10 ? 1 : 0)}%`;
 }
 
-function Meter({
-  label,
-  usage,
-  tone,
-}: {
-  label: string;
-  usage: Usage;
-  tone: 'ram' | 'storage';
-}): JSX.Element {
+function Meter({ label, usage }: { label: string; usage: Usage }): JSX.Element {
   const fraction = usage.total > 0 ? usage.used / usage.total : 0;
   // A barra mede o Pocketme contra a máquina toda, por isso o traço é sempre
   // fino; sem um mínimo visível, "pouco" e "nada" ficariam iguais.
@@ -98,7 +90,7 @@ function Meter({
         aria-valuemax={usage.total}
         aria-valuetext={`${formatBytes(usage.used)} of ${formatBytes(usage.total)}`}
       >
-        <span className={`meter-fill ${tone}`} style={{ width }} />
+        <span className="meter-fill storage" style={{ width }} />
       </div>
     </div>
   );
@@ -166,9 +158,14 @@ export function DashboardView(): JSX.Element {
           <span title={`${cpu.model} · ${cpu.cores} cores`}>CPU</span>
           <strong className="stat-value">{formatPercent(cpu.usage)}</strong>
         </div>
-        <Meter label="RAM" usage={memory} tone="ram" />
+        <div className="stat-row">
+          <span title={`${formatBytes(memory.used)} of ${formatBytes(memory.total)}`}>RAM</span>
+          <strong className="stat-value">
+            {formatPercent(memory.total > 0 ? memory.used / memory.total : 0)}
+          </strong>
+        </div>
         {storage ? (
-          <Meter label="Disk" usage={storage} tone="storage" />
+          <Meter label="Disk" usage={storage} />
         ) : (
           <Row label="Disk" value="unavailable" />
         )}

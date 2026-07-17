@@ -20,6 +20,18 @@ const credentialsSchema = z.object({
   device_name: z.string().max(128).optional(),
 });
 
+/**
+ * Foto de avatar como data URI. O cliente corta e redimensiona para 256px
+ * antes de enviar (ver toAvatarDataUrl), por isso o que chega aqui é sempre
+ * pequeno; o limite existe para o campo não virar armazenamento de ficheiros
+ * por outra via. Só formatos que o webview desenha sem plugins.
+ */
+const AVATAR_MAX_CHARS = 512 * 1024;
+const avatarImageSchema = z
+  .string()
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Invalid image')
+  .max(AVATAR_MAX_CHARS, 'Image too large');
+
 export function registerAuthRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -87,15 +99,19 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     { schema: { tags: ['auth'], summary: 'Sessão atual' }, preHandler: requirePermission() },
     async (req) => {
       const u = req.user!;
-      const row = app.db.prepare('SELECT avatar_color FROM users WHERE id = ?').get(u.id) as
-        | { avatar_color: string | null }
-        | undefined;
+      const row = app.db
+        .prepare('SELECT avatar_color, avatar_image FROM users WHERE id = ?')
+        .get(u.id) as { avatar_color: string | null; avatar_image: string | null } | undefined;
       return {
         id: u.id,
         username: u.username,
         display_name: u.displayName,
         avatar_color: row?.avatar_color ?? null,
+        avatar_image: row?.avatar_image ?? null,
         role: u.role,
+        // Para o cliente saber qual das sessões é a dele: revogá-la é
+        // desligar-se a si próprio, e isso tem de se ver antes de acontecer.
+        session_id: u.sessionId,
         permissions: [...u.permissions].sort(),
       };
     },
@@ -110,6 +126,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         body: z.object({
           display_name: z.string().min(1).max(128).optional(),
           avatar_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+          /** null tira a foto e devolve o avatar às iniciais sobre a cor. */
+          avatar_image: avatarImageSchema.nullable().optional(),
         }),
       },
       preHandler: requirePermission(),
@@ -117,13 +135,21 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     async (req) => {
       const b = req.body;
       const current = app.db
-        .prepare('SELECT display_name, avatar_color FROM users WHERE id = ?')
-        .get(req.user!.id) as { display_name: string; avatar_color: string | null };
+        .prepare('SELECT display_name, avatar_color, avatar_image FROM users WHERE id = ?')
+        .get(req.user!.id) as {
+        display_name: string;
+        avatar_color: string | null;
+        avatar_image: string | null;
+      };
       app.db
-        .prepare('UPDATE users SET display_name = ?, avatar_color = ?, updated_at = ? WHERE id = ?')
+        .prepare(
+          `UPDATE users SET display_name = ?, avatar_color = ?, avatar_image = ?, updated_at = ?
+           WHERE id = ?`,
+        )
         .run(
           b.display_name ?? current.display_name,
           b.avatar_color === undefined ? current.avatar_color : b.avatar_color,
+          b.avatar_image === undefined ? current.avatar_image : b.avatar_image,
           now(),
           req.user!.id,
         );

@@ -24,22 +24,14 @@
 .pocket-dragstrip { height: 14px; flex-shrink: 0; }
 
 /* Pega de redimensionar: sem decorações o gestor de janelas não oferece
-   bordas de resize fiáveis. */
+   bordas de resize fiáveis. Invisível de propósito — só a zona de arrasto,
+   sem marca visual. */
 .pocket-grip {
   position: absolute;
   right: 0; bottom: 0;
   width: 16px; height: 16px;
   cursor: se-resize;
   z-index: 5;
-}
-.pocket-grip::after {
-  content: '';
-  position: absolute;
-  right: 4px; bottom: 4px;
-  width: 6px; height: 6px;
-  border-right: 2px solid var(--stroke);
-  border-bottom: 2px solid var(--stroke);
-  border-bottom-right-radius: 2px;
 }
 
 /* ---------- header ---------- */
@@ -132,9 +124,10 @@
 }
 .pocket-item:hover { background: var(--surface-hover); }
 .pocket-item:active { background: var(--surface-active); }
-/* Módulo aberto na popup. */
+/* Módulo aberto ao lado — nunca por baixo, por isso o chevron não roda
+   (rodar para 90° sugeriria um acordeão a abrir para baixo). */
 .pocket-item.active { background: var(--surface-active); font-weight: 600; }
-.pocket-item.active .pocket-chevron { color: var(--accent); transform: rotate(90deg); }
+.pocket-item.active .pocket-chevron { color: var(--accent); }
 .pocket-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pocket-chevron { flex-shrink: 0; color: var(--text-dim); }
 

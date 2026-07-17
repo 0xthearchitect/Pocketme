@@ -18,4 +18,8 @@ export const EMBEDDED_MIGRATIONS: EmbeddedMigration[] = [
     version: "0004_profile",
     sql: "-- Perfil de utilizador: cor do avatar (o avatar é iniciais + cor; sem upload\n-- de ficheiro nesta fase). docs/14_Seguranca.md, docs/17_UI_UX.md.\nALTER TABLE users ADD COLUMN avatar_color TEXT;\n",
   },
+  {
+    version: "0005_avatar_image",
+    sql: "-- Foto de avatar, a par da cor de 0004: a cor (e as iniciais) passam a ser o\n-- fallback de quem não escolhe foto.\n--\n-- Guarda-se o data URI em TEXT, e não o ficheiro em disco nem um BLOB, porque\n-- o cliente redimensiona a imagem para 256px antes de enviar: o que chega é\n-- sempre pequeno, dispensa biblioteca de imagem no servidor e viaja no mesmo\n-- JSON do resto do perfil — sem endpoint de binários nem ficheiros soltos para\n-- o backup ter de acompanhar. docs/17_UI_UX.md.\nALTER TABLE users ADD COLUMN avatar_image TEXT;\n",
+  },
 ];

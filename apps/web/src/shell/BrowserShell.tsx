@@ -1,7 +1,7 @@
 import { LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useState } from 'react';
 import type { Me } from '../api';
-import { colorFor, initialsOf } from '../avatar';
+import { avatarFace } from '../avatar';
 import { SearchPalette } from '../components/SearchPalette';
 import { ProfileView } from '../views/ProfileView';
 import type { AtlasSession } from './useAtlasSession';
@@ -31,6 +31,8 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
     });
   };
 
+  const face = avatarFace(me.display_name, me.avatar_color, me.avatar_image);
+
   return (
     <div className="app">
       <nav className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Modules">
@@ -38,12 +40,12 @@ export function BrowserShell({ session, me }: { session: AtlasSession; me: Me })
           <button
             type="button"
             className="avatar"
-            style={{ background: colorFor(me.display_name, me.avatar_color) }}
+            style={face.style}
             onClick={() => setProfileOpen(true)}
             title="My profile"
             aria-label="Open my profile"
           >
-            {initialsOf(me.display_name)}
+            {face.initials}
             <span
               className={`status-dot ${connected ? 'online' : ''}`}
               role="status"

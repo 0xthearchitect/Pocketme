@@ -126,6 +126,65 @@ describe('gestão de utilizadores e perfil', () => {
     expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { username: 'zeca', password: 'zeca-nova-789' } })).statusCode).toBe(200);
   });
 
+  // A foto chega como data URI (o cliente já a redimensionou) e o campo tem de
+  // aceitar só imagens: é servida de volta para dentro de um style/url().
+  it('o próprio põe e tira foto de avatar', async () => {
+    const token = await createUserAs(app, admin, 'foto', 'member');
+    const image = `data:image/jpeg;base64,${Buffer.from('fake-jpeg-bytes').toString('base64')}`;
+
+    const set = await app.inject({
+      method: 'PATCH',
+      url: '/auth/me',
+      headers: auth(token),
+      payload: { avatar_image: image },
+    });
+    expect(set.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json().avatar_image).toBe(image);
+
+    // A lista mostra as fotos dos outros, e não só a nossa.
+    const list = await app.inject({ method: 'GET', url: '/users', headers: auth(admin) });
+    expect(list.json().find((u: { username: string }) => u.username === 'foto').avatar_image).toBe(image);
+
+    const clear = await app.inject({
+      method: 'PATCH',
+      url: '/auth/me',
+      headers: auth(token),
+      payload: { avatar_image: null },
+    });
+    expect(clear.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json().avatar_image).toBeNull();
+  });
+
+  it('recusa um avatar que não seja imagem', async () => {
+    const token = await createUserAs(app, admin, 'mau', 'member');
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/auth/me',
+      headers: auth(token),
+      payload: { avatar_image: 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==' },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('mexer na foto não desfaz o nome nem a cor', async () => {
+    const token = await createUserAs(app, admin, 'parcial', 'member');
+    await app.inject({
+      method: 'PATCH',
+      url: '/auth/me',
+      headers: auth(token),
+      payload: { display_name: 'Parcial Silva', avatar_color: '#10b981' },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: '/auth/me',
+      headers: auth(token),
+      payload: { avatar_image: `data:image/png;base64,${Buffer.from('x').toString('base64')}` },
+    });
+    const me = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json();
+    expect(me.display_name).toBe('Parcial Silva');
+    expect(me.avatar_color).toBe('#10b981');
+  });
+
   it('membro sem users:manage não edita utilizadores', async () => {
     const memberToken = await createUserAs(app, admin, 'simples', 'member');
     const res = await app.inject({

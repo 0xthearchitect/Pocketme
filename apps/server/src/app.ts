@@ -65,7 +65,16 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   }
 
   // Tokens Bearer (não cookies) — CORS aberto é aceitável no servidor local.
-  await app.register(cors, { origin: true });
+  //
+  // `methods` tem de ser explícito: o default do @fastify/cors é só
+  // GET,HEAD,POST, e o preflight passaria a recusar PATCH/PUT/DELETE — todas as
+  // escritas do cliente desktop, que fala de tauri://localhost para cá. No
+  // browser isto não se via: a SPA é servida por este servidor, logo same-origin
+  // e sem CORS pelo meio.
+  await app.register(cors, {
+    origin: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  });
   await app.register(websocket);
 
   // Serve a SPA (apps/web) quando existir build — um único servidor local.

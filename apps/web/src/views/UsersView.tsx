@@ -1,7 +1,7 @@
 import { KeyRound, Plus, UserCheck, UserX } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, can, type Me } from '../api';
-import { colorFor, initialsOf } from '../avatar';
+import { avatarFace } from '../avatar';
 import { usePresence } from '../usePresence';
 
 interface User {
@@ -9,6 +9,7 @@ interface User {
   username: string;
   display_name: string;
   avatar_color: string | null;
+  avatar_image: string | null;
   role: string;
   active: number;
 }
@@ -118,12 +119,14 @@ export function UsersView(): JSX.Element {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => (
+            {users.map((user) => {
+              const face = avatarFace(user.display_name, user.avatar_color, user.avatar_image);
+              return (
               <tr key={user.id} style={{ opacity: user.active ? 1 : 0.5 }}>
                 <td>
                   <span className="row">
-                    <span className="user-chip-avatar" style={{ background: colorFor(user.display_name, user.avatar_color) }}>
-                      {initialsOf(user.display_name)}
+                    <span className="user-chip-avatar" style={face.style}>
+                      {face.initials}
                       <span className={`status-dot ${online.has(user.id) ? 'online' : ''}`} />
                     </span>
                     <span>
@@ -159,7 +162,8 @@ export function UsersView(): JSX.Element {
                   </td>
                 )}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

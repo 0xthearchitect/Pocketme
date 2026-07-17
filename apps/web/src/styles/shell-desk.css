@@ -29,22 +29,14 @@
   overflow: auto;
 }
 
-/* Pega de redimensionar no canto da janela (sem decorações não há bordas). */
+/* Pega de redimensionar no canto da janela (sem decorações não há bordas).
+   Invisível de propósito — só a zona de arrasto, sem marca visual. */
 .desk-grip {
   position: absolute;
   right: 0; bottom: 0;
   width: 16px; height: 16px;
   cursor: se-resize;
   z-index: 5;
-}
-.desk-grip::after {
-  content: '';
-  position: absolute;
-  right: 4px; bottom: 4px;
-  width: 6px; height: 6px;
-  border-right: 2px solid var(--stroke);
-  border-bottom: 2px solid var(--stroke);
-  border-bottom-right-radius: 2px;
 }
 
 /* ---------- cartões ---------- */
@@ -138,7 +130,6 @@
   overflow: hidden;
 }
 .meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); }
-.meter-fill.ram { background: #a855f7; }
 .meter-fill.storage { background: #22c55e; }
 
 .service-grid {

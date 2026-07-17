@@ -45,8 +45,10 @@
   transition: border-color 150ms ease;
 }
 .input:focus { border-color: var(--accent); outline: none; }
-label.field { display: block; margin-bottom: var(--space-3); }
-label.field .label-text {
+/* Nem todo o campo envolve um input direto (ex.: um grupo de botões), por
+   isso o espaçamento é da classe, não do elemento label. */
+.field { display: block; margin-bottom: var(--space-3); }
+.field .label-text {
   display: block;
   font-size: var(--fs-sm); font-weight: 500;
   color: var(--text-dim);

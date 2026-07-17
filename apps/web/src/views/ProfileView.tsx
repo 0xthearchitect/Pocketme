@@ -1,7 +1,7 @@
-import { X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { ImageUp, Trash2, X } from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api, type Me } from '../api';
-import { AVATAR_COLORS, colorFor, initialsOf } from '../avatar';
+import { AVATAR_COLORS, avatarFace, toAvatarDataUrl } from '../avatar';
 
 /**
  * Perfil e password, sem chrome à volta. Quem chama decide o invólucro: modal
@@ -10,17 +10,39 @@ import { AVATAR_COLORS, colorFor, initialsOf } from '../avatar';
 export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }): JSX.Element {
   const [displayName, setDisplayName] = useState(me.display_name);
   const [color, setColor] = useState<string | null>(me.avatar_color);
+  const [image, setImage] = useState<string | null>(me.avatar_image);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const face = avatarFace(displayName, color, image);
+
+  const pickPhoto = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0];
+    // Limpa já: escolher o mesmo ficheiro outra vez tem de voltar a disparar.
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setMsg('');
+    try {
+      setImage(await toAvatarDataUrl(file));
+    } catch {
+      setError('Could not read that image.');
+    }
+  };
 
   const saveProfile = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     setError('');
     setMsg('');
     try {
-      await api('PATCH', '/auth/me', { display_name: displayName, avatar_color: color });
+      await api('PATCH', '/auth/me', {
+        display_name: displayName,
+        avatar_color: color,
+        avatar_image: image,
+      });
       setMsg('Profile saved.');
       onUpdated();
     } catch (err) {
@@ -45,8 +67,8 @@ export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }
   return (
     <>
       <div className="row" style={{ marginBottom: 16 }}>
-        <span className="profile-avatar" style={{ background: colorFor(displayName, color) }}>
-          {initialsOf(displayName)}
+        <span className="profile-avatar" style={face.style}>
+          {face.initials}
         </span>
         <div>
           <strong>@{me.username}</strong>
@@ -59,24 +81,51 @@ export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }
           <span className="label-text">Display name</span>
           <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={128} />
         </label>
-        <label className="field">
-          <span className="label-text">Avatar color</span>
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            {AVATAR_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`Color ${c}`}
-                onClick={() => setColor(c)}
-                className="color-swatch"
-                style={{ background: c, outline: color === c ? '2px solid #fff' : 'none' }}
-              />
-            ))}
-            <button type="button" className="btn ghost" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => setColor(null)}>
-              Automatic
+
+        <div className="field">
+          <span className="label-text">Photo</span>
+          <div className="row">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => void pickPhoto(e)}
+            />
+            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+              <ImageUp size={15} aria-hidden /> {image ? 'Change photo' : 'Choose photo'}
             </button>
+            {image && (
+              <button type="button" className="btn ghost danger" onClick={() => setImage(null)}>
+                <Trash2 size={15} aria-hidden /> Remove
+              </button>
+            )}
           </div>
-        </label>
+        </div>
+
+        {/* A cor é o avatar de quem não tem foto: com foto escolhida não pinta
+            nada, e mostrá-la só faria pensar que sim. */}
+        {!image && (
+          <label className="field">
+            <span className="label-text">Avatar color</span>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              {AVATAR_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Color ${c}`}
+                  onClick={() => setColor(c)}
+                  className="color-swatch"
+                  style={{ background: c, outline: color === c ? '2px solid #fff' : 'none' }}
+                />
+              ))}
+              <button type="button" className="btn ghost" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => setColor(null)}>
+                Automatic
+              </button>
+            </div>
+          </label>
+        )}
+
         <button type="submit" className="btn primary" style={{ width: '100%', justifyContent: 'center' }}>Save profile</button>
       </form>
 

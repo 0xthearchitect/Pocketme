@@ -23,7 +23,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
       const where = req.query.include_inactive ? '1=1' : 'u.deleted_at IS NULL';
       return app.db
         .prepare(
-          `SELECT u.id, u.username, u.display_name, u.avatar_color, r.name AS role,
+          `SELECT u.id, u.username, u.display_name, u.avatar_color, u.avatar_image, r.name AS role,
                   u.created_at, (u.deleted_at IS NULL) AS active
            FROM users u JOIN roles r ON r.id = u.role_id
            WHERE ${where} ORDER BY u.username`,
