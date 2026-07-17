@@ -14,10 +14,9 @@ interface User {
   active: number;
 }
 
-const ROLES = ['admin', 'manager', 'member', 'cashier'] as const;
-
 export function UsersView(): JSX.Element {
   const [users, setUsers] = useState<User[]>([]);
+  const [roles, setRoles] = useState<string[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', display_name: '', role: 'member' });
@@ -30,6 +29,10 @@ export function UsersView(): JSX.Element {
   useEffect(() => {
     void load();
     void api<Me>('GET', '/auth/me').then(setMe);
+    // Os papéis vêm do servidor e não de uma lista aqui: são extensíveis por
+    // overlays (o Business acrescenta os seus), e uma cópia no cliente
+    // ficaria a mentir na edição paga.
+    void api<string[]>('GET', '/roles').then(setRoles);
   }, []);
 
   const manage = me ? can(me, 'users:manage') : false;
@@ -98,7 +101,7 @@ export function UsersView(): JSX.Element {
               <label className="field" style={{ margin: 0 }}>
                 <span className="label-text">Role</span>
                 <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                  {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  {roles.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
               </label>
               <button type="submit" className="btn primary" style={{ alignSelf: 'flex-end' }}>Create</button>
@@ -138,7 +141,7 @@ export function UsersView(): JSX.Element {
                 <td>
                   {manage && user.id !== me?.id ? (
                     <select className="input" style={{ width: 130, minHeight: 32, padding: '4px 8px' }} value={user.role} onChange={(e) => void changeRole(user, e.target.value)}>
-                      {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                      {roles.map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
                   ) : (
                     <span className="badge">{user.role}</span>

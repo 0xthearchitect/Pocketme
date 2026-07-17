@@ -1,13 +1,34 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { createUser, findUserByUsername, requirePermission, ROLES, setPassword } from '../auth.js';
+import {
+  createUser,
+  findUserByUsername,
+  listRoles,
+  requirePermission,
+  roleExists,
+  setPassword,
+} from '../auth.js';
 import { now } from '../db.js';
 
-const roleEnum = z.enum(ROLES);
+/**
+ * O papel valida-se contra a tabela `roles`, não contra um enum no schema: a
+ * lista de papéis é extensível por overlays (ADR-0002), e um enum fixo aqui
+ * recusaria os papéis que o Business cria na sua migração.
+ */
+const roleName = z.string().min(1).max(64);
 
 export function registerUserRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    '/roles',
+    {
+      schema: { tags: ['users'], summary: 'Papéis existentes' },
+      preHandler: requirePermission('users:read'),
+    },
+    async () => listRoles(app.db),
+  );
 
   r.get(
     '/users',
@@ -42,7 +63,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
           username: z.string().min(3).max(64).regex(/^[a-z0-9_.-]+$/i),
           password: z.string().min(8).max(256),
           display_name: z.string().min(1).max(128).optional(),
-          role: z.enum(['admin', 'manager', 'member', 'cashier']),
+          role: roleName,
         }),
       },
       preHandler: requirePermission('users:manage'),
@@ -52,6 +73,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
       if (findUserByUsername(app.db, username)) {
         return reply.code(409).send({ error: 'Username already exists' });
       }
+      if (!roleExists(app.db, role)) return reply.code(400).send({ error: 'Invalid role' });
       const id = await createUser(app.db, {
         username,
         password,
@@ -72,7 +94,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
         params: z.object({ id: z.string() }),
         body: z.object({
           display_name: z.string().min(1).max(128).optional(),
-          role: roleEnum.optional(),
+          role: roleName.optional(),
           active: z.boolean().optional(),
         }),
       },

@@ -30,12 +30,12 @@ describe('gestão de utilizadores e perfil', () => {
       method: 'PATCH',
       url: `/users/${id}`,
       headers: auth(admin),
-      payload: { role: 'manager' },
+      payload: { role: 'moderator' },
     });
     expect(patch.statusCode).toBe(200);
     const list = await app.inject({ method: 'GET', url: '/users', headers: auth(admin) });
     const joana = list.json().find((u: { id: string }) => u.id === id);
-    expect(joana.role).toBe('manager');
+    expect(joana.role).toBe('moderator');
   });
 
   it('desativar um utilizador revoga a sessão e bloqueia o login', async () => {

@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 
 const API = 'http://127.0.0.1:8080';
 const apiPaths = [
-  '/auth', '/users', '/audit', '/modules', '/health', '/storage',
+  '/auth', '/users', '/roles', '/audit', '/modules', '/health', '/storage',
   '/wiki', '/tasks', '/chat', '/products', '/customers', '/stock', '/sales',
 ];
 

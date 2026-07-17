@@ -63,13 +63,13 @@ describe('chat: mensagens e canais', () => {
     expect(after.updated_at).not.toBe(before.updated_at);
   });
 
-  it('outro utilizador não pode editar a mensagem — nem sequer um manager', async () => {
-    const manager = await createUserAs(app, token, 'gestor', 'manager');
+  it('outro utilizador não pode editar a mensagem — nem sequer quem modera', async () => {
+    const moderator = await createUserAs(app, token, 'mod-edit', 'moderator');
     const created = await send('mensagem do admin');
     const res = await app.inject({
       method: 'PATCH',
       url: `/chat/messages/${created.json().id}`,
-      headers: auth(manager),
+      headers: auth(moderator),
       payload: { content: 'reescrita por outro' },
     });
     expect(res.statusCode).toBe(403);
@@ -133,7 +133,7 @@ describe('chat: mensagens e canais', () => {
     expect(list.json().find((c: { id: string }) => c.id === channelId).topic).toBe('Novo tópico');
   });
 
-  it('apaga o canal — desaparece da listagem e das mensagens', async () => {
+  it('quem criou o canal apaga-o — desaparece da listagem', async () => {
     const res = await app.inject({
       method: 'DELETE',
       url: `/chat/channels/${channelId}`,
@@ -142,6 +142,64 @@ describe('chat: mensagens e canais', () => {
     expect(res.statusCode).toBe(200);
     const list = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(token) });
     expect(list.json()).toHaveLength(0);
+  });
+
+  // chat:write é falar, não deitar abaixo a conversa de toda a gente.
+  it('um member não apaga um canal que não criou', async () => {
+    const member = await createUserAs(app, token, 'membro-del', 'member');
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/chat/channels/${channelId}`,
+      headers: auth(member),
+    });
+    expect(res.statusCode).toBe(403);
+
+    const list = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(token) });
+    expect(list.json()).toHaveLength(1);
+  });
+
+  it('mas apaga o canal que criou, e quem modera apaga qualquer um', async () => {
+    const member = await createUserAs(app, token, 'membro-dono', 'member');
+    const own = await app.inject({
+      method: 'POST',
+      url: '/chat/channels',
+      headers: auth(member),
+      payload: { name: 'do-membro' },
+    });
+    expect(own.statusCode).toBe(201);
+    const deleteOwn = await app.inject({
+      method: 'DELETE',
+      url: `/chat/channels/${own.json().id}`,
+      headers: auth(member),
+    });
+    expect(deleteOwn.statusCode).toBe(200);
+
+    const moderator = await createUserAs(app, token, 'mod-del', 'moderator');
+    const deleteOther = await app.inject({
+      method: 'DELETE',
+      url: `/chat/channels/${channelId}`,
+      headers: auth(moderator),
+    });
+    expect(deleteOther.statusCode).toBe(200);
+  });
+
+  it('quem modera apaga a mensagem de outro; um member não', async () => {
+    const created = await send('mensagem do admin');
+    const member = await createUserAs(app, token, 'membro-msg', 'member');
+    const denied = await app.inject({
+      method: 'DELETE',
+      url: `/chat/messages/${created.json().id}`,
+      headers: auth(member),
+    });
+    expect(denied.statusCode).toBe(403);
+
+    const moderator = await createUserAs(app, token, 'mod-msg', 'moderator');
+    const allowed = await app.inject({
+      method: 'DELETE',
+      url: `/chat/messages/${created.json().id}`,
+      headers: auth(moderator),
+    });
+    expect(allowed.statusCode).toBe(200);
   });
 
   it('sem sessão não edita o tópico — mesmo caminho do resto da RBAC', async () => {

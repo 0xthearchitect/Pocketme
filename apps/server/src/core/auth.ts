@@ -61,8 +61,19 @@ export async function createUser(
   return id;
 }
 
-export const ROLES = ['admin', 'manager', 'member', 'cashier'] as const;
-export type Role = (typeof ROLES)[number];
+/**
+ * Os papéis que existem. Quem manda é a tabela, não uma lista no código: o
+ * núcleo traz admin/moderator/member (migrações 0001 e 0007) e um overlay
+ * acrescenta os seus na sua própria migração — o Business tem caixa e gestor
+ * de stock, que o core não conhece nem precisa de conhecer (ADR-0002).
+ */
+export function listRoles(db: DB): string[] {
+  const rows = db.prepare('SELECT name FROM roles ORDER BY name').all() as { name: string }[];
+  return rows.map((row) => row.name);
+}
+
+export const roleExists = (db: DB, name: string): boolean =>
+  db.prepare('SELECT 1 FROM roles WHERE name = ?').get(name) !== undefined;
 
 export async function setPassword(db: DB, userId: string, password: string): Promise<void> {
   const hash = await hashPassword(password);

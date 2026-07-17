@@ -15,7 +15,7 @@ export const chatModule: AtlasModule = {
     name: 'chat',
     edition: 'personal',
     description: 'Canais e mensagens, em tempo real',
-    permissions: ['chat:read', 'chat:write'],
+    permissions: ['chat:read', 'chat:write', 'chat:manage'],
   },
   register(app) {
     const r = app.withTypeProvider<ZodTypeProvider>();
@@ -84,16 +84,24 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Apagar canal',
+          summary: 'Apagar canal (quem o criou, ou quem modera)',
           params: z.object({ id: z.string() }),
         },
         preHandler: requirePermission('chat:write'),
       },
       async (req, reply) => {
-        const result = app.db
-          .prepare('UPDATE channels SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
-          .run(now(), req.params.id);
-        if (result.changes === 0) return reply.code(404).send({ error: 'Channel not found' });
+        const channel = app.db
+          .prepare('SELECT id, created_by FROM channels WHERE id = ? AND deleted_at IS NULL')
+          .get(req.params.id) as { id: string; created_by: string } | undefined;
+        if (!channel) return reply.code(404).send({ error: 'Channel not found' });
+        // chat:write é falar, não deitar abaixo: apagar um canal leva com ele a
+        // conversa de toda a gente. Fica para quem o criou e para quem modera.
+        if (channel.created_by !== req.user!.id && !hasPermission(req.user!, 'chat:manage')) {
+          return reply.code(403).send({ error: "You can't delete a channel you didn't create" });
+        }
+        app.db
+          .prepare('UPDATE channels SET deleted_at = ? WHERE id = ?')
+          .run(now(), channel.id);
         app.audit(req, 'chat.channel_delete', 'channel', req.params.id);
         app.events.publish({
           type: 'chat.channel.deleted',
@@ -237,7 +245,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Apagar mensagem (autor, ou admin a moderar)',
+          summary: 'Apagar mensagem (o autor, ou quem modera)',
           params: z.object({ id: z.string() }),
         },
         preHandler: requirePermission('chat:write'),
@@ -247,7 +255,7 @@ export const chatModule: AtlasModule = {
           .prepare('SELECT id, channel_id, author_id FROM messages WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id) as { id: string; channel_id: string; author_id: string } | undefined;
         if (!message) return reply.code(404).send({ error: 'Message not found' });
-        if (message.author_id !== req.user!.id && !hasPermission(req.user!, '*')) {
+        if (message.author_id !== req.user!.id && !hasPermission(req.user!, 'chat:manage')) {
           return reply.code(403).send({ error: "You can't delete someone else's message" });
         }
         app.db.prepare('UPDATE messages SET deleted_at = ? WHERE id = ?').run(now(), message.id);

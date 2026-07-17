@@ -83,16 +83,16 @@ describe('websocket', () => {
   });
 
   it('eventos são filtrados pela permissão do utilizador (RBAC)', async () => {
-    // cashier não tem wiki:read, mas tem chat:read
-    const cashierToken = await createUserAs(app, token, 'caixa1', 'cashier');
-    const { ws, next } = await connect(`${base}/ws?token=${cashierToken}`);
+    // member não tem dashboard:read (é do admin), mas tem chat:read.
+    const memberToken = await createUserAs(app, token, 'membro-ws', 'member');
+    const { ws, next } = await connect(`${base}/ws?token=${memberToken}`);
     const hello = await next();
     expect(hello.type).toBe('hello');
 
-    app.events.publish({ type: 'wiki.updated', permission: 'wiki:read', data: {} });
+    app.events.publish({ type: 'system.alert', permission: 'dashboard:read', data: {} });
     app.events.publish({ type: 'chat.message', permission: 'chat:read', data: {} });
 
-    // Se o filtro falhasse, o primeiro evento a chegar seria wiki.updated.
+    // Se o filtro falhasse, o primeiro evento a chegar seria system.alert.
     const event = await next();
     expect(event.type).toBe('chat.message');
     ws.close();

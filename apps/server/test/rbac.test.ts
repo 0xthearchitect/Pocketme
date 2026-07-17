@@ -14,23 +14,44 @@ describe('RBAC', () => {
     await app.close();
   });
 
-  it('cashier não pode escrever na wiki nem ler auditoria, mas usa o chat', async () => {
-    const cashierToken = await createUserAs(app, adminToken, 'caixa1', 'cashier');
+  // Os papéis do core são estes três e mais nenhum: caixa e gestor de stock
+  // são do Business e vivem no overlay (ADR-0002).
+  it('o núcleo só conhece admin, moderator e member', async () => {
+    const res = await app.inject({ method: 'GET', url: '/roles', headers: auth(adminToken) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(['admin', 'member', 'moderator']);
+  });
 
-    // cashier não tem wiki:read/write no core Personal
-    const createPage = await app.inject({
+  it('um papel que não existe é recusado ao criar e ao atualizar', async () => {
+    const created = await app.inject({
       method: 'POST',
-      url: '/wiki',
-      headers: auth(cashierToken),
-      payload: { slug: 'x1', title: 'Página X', content: '' },
+      url: '/users',
+      headers: auth(adminToken),
+      payload: { username: 'caixa1', password: 'caixa-pass-123', role: 'cashier' },
     });
-    expect(createPage.statusCode).toBe(403);
+    expect(created.statusCode).toBe(400);
 
-    const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(cashierToken) });
+    const member = await app.inject({
+      method: 'POST',
+      url: '/users',
+      headers: auth(adminToken),
+      payload: { username: 'alguem', password: 'alguem-pass-123', role: 'member' },
+    });
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/users/${created.json().id ?? member.json().id}`,
+      headers: auth(adminToken),
+      payload: { role: 'cashier' },
+    });
+    expect(patched.statusCode).toBe(400);
+  });
+
+  it('member não lê auditoria, mas usa o chat', async () => {
+    const memberToken = await createUserAs(app, adminToken, 'membro-audit', 'member');
+    const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(memberToken) });
     expect(audit.statusCode).toBe(403);
 
-    // ...mas tem chat:read
-    const channels = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(cashierToken) });
+    const channels = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(memberToken) });
     expect(channels.statusCode).toBe(200);
   });
 
@@ -65,9 +86,9 @@ describe('RBAC', () => {
     expect(allowed.statusCode).toBe(201);
   });
 
-  it('manager consegue ler auditoria', async () => {
-    const managerToken = await createUserAs(app, adminToken, 'gestor1', 'manager');
-    const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(managerToken) });
+  it('moderator consegue ler auditoria', async () => {
+    const moderatorToken = await createUserAs(app, adminToken, 'mod1', 'moderator');
+    const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(moderatorToken) });
     expect(audit.statusCode).toBe(200);
   });
 });
