@@ -144,37 +144,55 @@ describe('chat: mensagens e canais', () => {
     expect(list.json()).toHaveLength(0);
   });
 
-  // chat:write é falar, não deitar abaixo a conversa de toda a gente.
-  it('um member não apaga um canal que não criou', async () => {
-    const member = await createUserAs(app, token, 'membro-del', 'member');
-    const res = await app.inject({
+  // chat:write é falar, não decidir a estrutura de canais de toda a gente —
+  // isso é gerir o chat (chat:manage), só de moderator/admin.
+  it('um member não cria, não edita o tópico, nem apaga canais', async () => {
+    const member = await createUserAs(app, token, 'membro-canais', 'member');
+
+    const create = await app.inject({
+      method: 'POST',
+      url: '/chat/channels',
+      headers: auth(member),
+      payload: { name: 'tentativa' },
+    });
+    expect(create.statusCode).toBe(403);
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/chat/channels/${channelId}`,
+      headers: auth(member),
+      payload: { topic: 'x' },
+    });
+    expect(patch.statusCode).toBe(403);
+
+    const del = await app.inject({
       method: 'DELETE',
       url: `/chat/channels/${channelId}`,
       headers: auth(member),
     });
-    expect(res.statusCode).toBe(403);
+    expect(del.statusCode).toBe(403);
 
     const list = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(token) });
     expect(list.json()).toHaveLength(1);
   });
 
-  it('mas apaga o canal que criou, e quem modera apaga qualquer um', async () => {
-    const member = await createUserAs(app, token, 'membro-dono', 'member');
+  it('um moderator cria, edita o tópico e apaga canais — mesmo os que não criou', async () => {
+    const moderator = await createUserAs(app, token, 'mod-canais', 'moderator');
     const own = await app.inject({
       method: 'POST',
       url: '/chat/channels',
-      headers: auth(member),
-      payload: { name: 'do-membro' },
+      headers: auth(moderator),
+      payload: { name: 'do-moderator' },
     });
     expect(own.statusCode).toBe(201);
     const deleteOwn = await app.inject({
       method: 'DELETE',
       url: `/chat/channels/${own.json().id}`,
-      headers: auth(member),
+      headers: auth(moderator),
     });
     expect(deleteOwn.statusCode).toBe(200);
 
-    const moderator = await createUserAs(app, token, 'mod-del', 'moderator');
+    // channelId foi criado pelo admin — o moderator apaga-o na mesma.
     const deleteOther = await app.inject({
       method: 'DELETE',
       url: `/chat/channels/${channelId}`,

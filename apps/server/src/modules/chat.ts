@@ -36,13 +36,15 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Criar canal',
+          summary: 'Criar canal (quem modera)',
           body: z.object({
             name: z.string().min(1).max(64).regex(/^[a-z0-9-]+$/),
             topic: z.string().max(256).default(''),
           }),
         },
-        preHandler: requirePermission('chat:write'),
+        // Falar (chat:write) não é o mesmo que decidir a estrutura de canais
+        // que toda a gente vê — isso é gerir o chat, não usá-lo.
+        preHandler: requirePermission('chat:manage'),
       },
       async (req, reply) => {
         const exists = app.db
@@ -66,7 +68,7 @@ export const chatModule: AtlasModule = {
           params: z.object({ id: z.string() }),
           body: z.object({ topic: z.string().max(256) }),
         },
-        preHandler: requirePermission('chat:write'),
+        preHandler: requirePermission('chat:manage'),
       },
       async (req, reply) => {
         const result = app.db
@@ -84,24 +86,16 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Apagar canal (quem o criou, ou quem modera)',
+          summary: 'Apagar canal (quem modera)',
           params: z.object({ id: z.string() }),
         },
-        preHandler: requirePermission('chat:write'),
+        preHandler: requirePermission('chat:manage'),
       },
       async (req, reply) => {
-        const channel = app.db
-          .prepare('SELECT id, created_by FROM channels WHERE id = ? AND deleted_at IS NULL')
-          .get(req.params.id) as { id: string; created_by: string } | undefined;
-        if (!channel) return reply.code(404).send({ error: 'Channel not found' });
-        // chat:write é falar, não deitar abaixo: apagar um canal leva com ele a
-        // conversa de toda a gente. Fica para quem o criou e para quem modera.
-        if (channel.created_by !== req.user!.id && !hasPermission(req.user!, 'chat:manage')) {
-          return reply.code(403).send({ error: "You can't delete a channel you didn't create" });
-        }
-        app.db
-          .prepare('UPDATE channels SET deleted_at = ? WHERE id = ?')
-          .run(now(), channel.id);
+        const result = app.db
+          .prepare('UPDATE channels SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
+          .run(now(), req.params.id);
+        if (result.changes === 0) return reply.code(404).send({ error: 'Channel not found' });
         app.audit(req, 'chat.channel_delete', 'channel', req.params.id);
         app.events.publish({
           type: 'chat.channel.deleted',

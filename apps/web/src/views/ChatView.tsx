@@ -346,22 +346,26 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     void growWindow(-INFO_PANEL_DELTA);
   };
 
-  const manage = me ? can(me, 'chat:write') : false;
-  const moderate = me ? can(me, '*') : false;
+  // Uma só permissão para tudo o que é estrutura do chat (criar/editar
+  // tópico/apagar canais, moderar mensagens de outros) — chat:write é só
+  // para falar. O admin passa por aqui na mesma: can() aceita '*'.
+  const manage = me ? can(me, 'chat:manage') : false;
 
   return (
     <div className="chat">
       <div className="chat-channels">
         <div className="row" style={{ justifyContent: 'space-between', paddingBottom: 8 }}>
           <strong>Channels</strong>
-          <button
-            type="button"
-            className="btn ghost icon"
-            onClick={() => setCreating((v) => !v)}
-            aria-label="Create channel"
-          >
-            <Plus size={16} />
-          </button>
+          {manage && (
+            <button
+              type="button"
+              className="btn ghost icon"
+              onClick={() => setCreating((v) => !v)}
+              aria-label="Create channel"
+            >
+              <Plus size={16} />
+            </button>
+          )}
         </div>
         {creating && (
           <form onSubmit={(event) => void createChannel(event)}>
@@ -388,7 +392,9 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
           </button>
         ))}
         {channels.length === 0 && !creating && (
-          <p className="empty-state">No channels. Create the first one.</p>
+          <p className="empty-state">
+            {manage ? 'No channels. Create the first one.' : 'No channels yet.'}
+          </p>
         )}
       </div>
 
@@ -430,7 +436,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
                       key={message.id}
                       message={message}
                       mine={message.author_id === me?.id}
-                      canModerate={moderate && message.author_id !== me?.id}
+                      canModerate={manage && message.author_id !== me?.id}
                       editing={editingId === message.id}
                       onStartEdit={() => setEditingId(message.id)}
                       onCancelEdit={() => setEditingId(null)}
