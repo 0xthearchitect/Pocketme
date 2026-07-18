@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+apps/desktop/src-tauri/target
+apps/web/dist
+apps/server/data
+data
+*.db
+*.db-shm
+*.db-wal
+.git
+.github
+docs
+diagrams
+*.krz
+*.krz~
+*.png
+*.jpg

@@ -30,6 +30,18 @@ npx vitest run test/chat.test.ts   # from repo root, or `cd apps/server && npx v
 
 There is no linter configured. `apps/server/tsconfig.json` runs with `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes` — array/object index access needs a real narrow, not a cast.
 
+## Docker for dev/tests (host Node version workarounds)
+
+`better-sqlite3` (used by `apps/server` under Node — the compiled desktop sidecar uses `bun:sqlite` instead, see below) ships prebuilt native bindings per Node ABI version. A host on a very recent Node (24.x at time of writing) can have no prebuild available and fail to `npm install`/compile. `Dockerfile.dev` + `docker-compose.yml` at the repo root pin `node:20-bookworm-slim` (matches this repo's proven-working version and its `"engines": ">=20"`) so `npm run dev`/`npm test` work regardless of the host's installed Node version or OS:
+
+```bash
+docker compose up server                          # dev server, hot reload via tsx watch, http://127.0.0.1:8080
+docker compose run --rm server npm test            # full server test suite
+docker compose down                                 # stop + remove the container
+```
+
+This is a **dev/test convenience only** — it does not touch the desktop app (Tauri can't meaningfully run inside this container) and isn't a deployment target; production is still the compiled Tauri binary described below. `node_modules` live in named volumes per workspace, not bind-mounted from the host, so native bindings built for the container's Linux/glibc are never overwritten by whatever the host produced. `POCKETME_HOST=0.0.0.0` is set in `docker-compose.yml` because the server defaults to binding `127.0.0.1` (`apps/server/src/core/config.ts`), which inside a container is unreachable from the host even with the port published.
+
 ## Rebuilding the desktop app after a change — do this every time
 
 A running `apps/desktop/src-tauri/target/release/pocketme-desktop` is a **frozen snapshot**: `tauri build` bakes both the compiled server sidecar (`bun --compile`) and the built `apps/web/dist` into the binary at build time. Editing source files, even running `npm run build -w @pocketme/web` on its own, does **nothing** to an already-running instance.

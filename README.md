@@ -30,6 +30,18 @@ npm run dev                    # só o servidor, http://127.0.0.1:8080
 npm run build:desktop          # app desktop completa (web → sidecar → Tauri)
 ```
 
+### Docker (dev/testes)
+`better-sqlite3` tem binários nativos por versão de Node; num host com uma
+versão muito recente (ex. Node 24.x) pode não haver prebuild disponível.
+`docker-compose.yml` fixa Node 20 para correr o servidor/testes sem
+depender da versão instalada no host:
+```bash
+docker compose up server                 # dev server com hot reload
+docker compose run --rm server npm test  # suite de testes
+```
+Só serve para dev/testes do `apps/server` — não substitui o build da app
+desktop (Tauri). Ver `CLAUDE.md` para mais detalhe.
+
 ## Princípios
 - Offline First
 - Local First

@@ -1,0 +1,33 @@
+# Imagem de desenvolvimento/testes — fixa o Node numa versão com prebuilds
+# conhecidos para better-sqlite3 (^11.8.1), independente da versão instalada
+# no host (ex.: Node 24.x, onde ainda não há binários pré-compilados).
+# Não serve para produção nem para a app desktop (Tauri) — só para
+# `npm run dev` / `npm test` / build do sidecar do apps/server.
+FROM node:20-bookworm-slim
+
+WORKDIR /app
+
+# Toolchain de build para o caso de o node-gyp precisar de compilar
+# better-sqlite3 a partir do código-fonte (fallback quando não há prebuild
+# para a combinação exata de plataforma/arquitetura da imagem).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copiar só os manifestos primeiro para tirar partido da cache de layers do
+# Docker — só se reinstala quando um package.json muda, não a cada edição
+# de código.
+COPY package.json package-lock.json ./
+COPY apps/server/package.json apps/server/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY apps/desktop/package.json apps/desktop/package.json
+
+RUN npm ci
+
+COPY . .
+
+EXPOSE 8080
+
+CMD ["npm", "run", "dev"]
