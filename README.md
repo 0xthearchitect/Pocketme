@@ -40,7 +40,25 @@ docker compose up server                 # dev server com hot reload
 docker compose run --rm server npm test  # suite de testes
 ```
 Só serve para dev/testes do `apps/server` — não substitui o build da app
-desktop (Tauri). Ver `CLAUDE.md` para mais detalhe.
+desktop (Tauri), que precisa de uma janela real do SO e por isso nunca
+corre dentro do container.
+
+### App desktop no Windows/macOS
+`npm run dev:desktop` / `npm run build:desktop` correm nativamente no SO
+(nunca em Docker). É preciso ter instalados:
+- **Rust** via `rustup` (no Windows, com o workload "Desktop development
+  with C++" — pré-requisito do Tauri).
+- **Bun** no `PATH` (usado para compilar o sidecar).
+- **Node** (só para `apps/web`/Vite — não toca em `better-sqlite3`, por
+  isso a versão de Node instalada aqui não é limitada pelo problema acima).
+
+O nome do binário do sidecar e o formato do instalador (`nsis`/`msi` no
+Windows, `deb`/`rpm` no Linux, `dmg`/`app` no macOS) são resolvidos
+automaticamente a partir do SO onde o build corre — não há passos extra
+por plataforma. Como o `tauri.conf.json` não tem `beforeDevCommand`,
+`npm run dev -w @pocketme/web` (Vite, porta 5173) tem de correr num
+terminal à parte antes/durante o `npm run dev:desktop`. Ver `CLAUDE.md`
+para mais detalhe.
 
 ## Princípios
 - Offline First
