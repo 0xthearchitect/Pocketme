@@ -42,6 +42,24 @@ docker compose down                                 # stop + remove the containe
 
 This is a **dev/test convenience only** — it does not touch the desktop app (Tauri can't meaningfully run inside this container) and isn't a deployment target; production is still the compiled Tauri binary described below. `node_modules` live in named volumes per workspace, not bind-mounted from the host, so native bindings built for the container's Linux/glibc are never overwritten by whatever the host produced. `POCKETME_HOST=0.0.0.0` is set in `docker-compose.yml` because the server defaults to binding `127.0.0.1` (`apps/server/src/core/config.ts`), which inside a container is unreachable from the host even with the port published.
 
+**Docker Compose's "bake" build path can spuriously fail `COPY <file> <file> ...` on Windows** ("not found" for a file that exists in the build context). `Dockerfile.dev` copies the whole repo (`COPY . .`) before `npm ci` rather than copying manifests individually first for layer-cache — a deliberate trade against a real bug hit on Windows, not an oversight; don't "optimize" it back to selective `COPY`s without checking that still works cross-platform.
+
+### The Tauri desktop app never runs inside this Docker container
+
+It's a headless Linux server image — Tauri needs a real OS window, which doesn't exist in a container (and Docker Desktop on Windows runs Linux containers via WSL2 regardless, so a Windows GUI binary couldn't run in it even if it wanted to). `npm run dev:desktop` / `npm run build:desktop` must run **natively on the host**, outside Docker, with a real Rust toolchain installed.
+
+### Building the desktop app on Windows (or any non-Linux host)
+
+`apps/server/scripts/build-sidecar.mjs` (invoked by `build:sidecar`) determines the sidecar's output filename from `rustc -vV`'s `host:` line, not a hardcoded OS — Tauri's `externalBin` sidecar resolution requires the binary to be named `pocketme-server-<exact-rust-target-triple>[.exe]`, and using the same triple Rust itself reports keeps it correct on whatever host builds it (Linux/Windows/macOS) without OS branching in `package.json`. The Rust-triple → Bun cross-compile-target mapping lives in `BUN_TARGET_BY_RUST_TRIPLE` in that script; a target triple missing from the map throws with a clear message telling you to add it, rather than silently producing a wrongly-named binary Tauri won't find.
+
+To get the desktop app running on Windows, on top of the above you need, natively on Windows (none of this happens in Docker):
+- Rust via `rustup` + the MSVC "Desktop development with C++" workload (Tauri's hard Windows prerequisite).
+- Bun on `PATH` (for `build:sidecar`).
+- Node (for `npm run dev -w @pocketme/web` / `npm run build -w @pocketme/web`) — this path only touches Vite/tsc, not `better-sqlite3`, so the Node-version problem that motivated the Docker setup above doesn't apply here.
+- Since `tauri.conf.json` has no `beforeDevCommand`, `tauri dev` does **not** start the Vite dev server for you — run `npm run dev -w @pocketme/web` (port 5173) in a separate terminal first, or `tauri dev` will show a blank/failed-to-load window.
+
+`tauri.conf.json`'s `bundle.targets` is `"all"` (not a hardcoded `["deb", "rpm"]`) so `tauri build` picks the installer format(s) appropriate to whatever OS actually runs the build (nsis/msi on Windows, deb/rpm on Linux, dmg/app on macOS) instead of only ever producing Linux packages.
+
 ## Rebuilding the desktop app after a change — do this every time
 
 A running `apps/desktop/src-tauri/target/release/pocketme-desktop` is a **frozen snapshot**: `tauri build` bakes both the compiled server sidecar (`bun --compile`) and the built `apps/web/dist` into the binary at build time. Editing source files, even running `npm run build -w @pocketme/web` on its own, does **nothing** to an already-running instance.
