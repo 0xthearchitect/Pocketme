@@ -527,9 +527,9 @@ export function FilesView(): JSX.Element {
                   </button>
                   {menuFor === item.id && (
                     <div className="files-menu" onClick={(event) => event.stopPropagation()}>
-                      {item.kind === 'file' && !item.deleted_at && (
+                      {!item.deleted_at && (item.kind === 'file' || item.size > 0) && (
                         <a className="files-menu-item" href={fileUrl(`/files/${item.id}/download`)} download>
-                          <Download size={14} /> Download
+                          <Download size={14} /> Download{item.kind === 'folder' ? ' (.zip)' : ''}
                         </a>
                       )}
                       {!item.deleted_at && canTouch(item) && (
@@ -603,9 +603,9 @@ export function FilesView(): JSX.Element {
 
           {canTouch(selected) && (
             <div className="files-props-actions">
-              {selected.kind === 'file' && !selected.deleted_at && (
+              {!selected.deleted_at && (selected.kind === 'file' || selected.size > 0) && (
                 <a className="btn ghost" href={fileUrl(`/files/${selected.id}/download`)} download>
-                  <Download size={14} /> Download
+                  <Download size={14} /> Download{selected.kind === 'folder' ? ' (.zip)' : ''}
                 </a>
               )}
               <button type="button" className="btn ghost" onClick={() => void toggleFavorite(selected)}>

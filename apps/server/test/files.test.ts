@@ -2,8 +2,31 @@ import type { FastifyInstance } from 'fastify';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
+
+/** Lê de volta as entradas de um .zip gerado por core/zip.ts, para os testes
+ * não precisarem de nenhuma ferramenta externa (unzip) nem dependência nova —
+ * só percorre os local file headers, que é tudo o que buildZip escreve antes
+ * da central directory. */
+function readZipEntries(buf: Buffer): { path: string; data: string }[] {
+  const entries: { path: string; data: string }[] = [];
+  let offset = 0;
+  while (buf.readUInt32LE(offset) === 0x04034b50) {
+    const method = buf.readUInt16LE(offset + 8);
+    const compressedSize = buf.readUInt32LE(offset + 18);
+    const nameLength = buf.readUInt16LE(offset + 26);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLength;
+    const name = buf.toString('utf8', nameStart, dataStart);
+    const raw = buf.subarray(dataStart, dataStart + compressedSize);
+    const data = method === 8 ? zlib.inflateRawSync(raw) : raw;
+    entries.push({ path: name, data: data.toString('utf8') });
+    offset = dataStart + compressedSize;
+  }
+  return entries;
+}
 
 /**
  * Files (src/modules/files.ts). Corre sobre uma BD em ficheiro — os blobs vão
@@ -87,6 +110,29 @@ describe('files: o centro de armazenamento', () => {
     const download = await app.inject({ method: 'GET', url: `/files/${id}/download?token=${token}` });
     expect(download.statusCode).toBe(200);
     expect(download.body).toBe('olá');
+  });
+
+  it('descarregar uma pasta vazia dá 400', async () => {
+    const folder = await mkdir('vazia');
+    const { id } = folder.json();
+    const download = await app.inject({ method: 'GET', url: `/files/${id}/download`, headers: auth(token) });
+    expect(download.statusCode).toBe(400);
+  });
+
+  it('descarregar uma pasta compacta o conteúdo em .zip, com subpastas preservadas', async () => {
+    const root = (await mkdir('projeto')).json();
+    const sub = (await mkdir('docs', root.id)).json();
+    await upload('leiame.txt', 'raiz', { parent_id: root.id });
+    await upload('notas.txt', 'dentro da subpasta', { parent_id: sub.id });
+
+    const download = await app.inject({ method: 'GET', url: `/files/${root.id}/download`, headers: auth(token) });
+    expect(download.statusCode).toBe(200);
+    expect(download.headers['content-type']).toBe('application/zip');
+    expect(download.headers['content-disposition']).toMatch(/projeto\.zip/);
+
+    const entries = readZipEntries(download.rawPayload);
+    expect(entries).toContainEqual({ path: 'projeto/leiame.txt', data: 'raiz' });
+    expect(entries).toContainEqual({ path: 'projeto/docs/notas.txt', data: 'dentro da subpasta' });
   });
 
   it('quota cheia: o upload dá 507', async () => {

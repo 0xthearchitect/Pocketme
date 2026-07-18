@@ -6,6 +6,7 @@ import { hasPermission, requirePermission, resolveToken } from '../core/auth.js'
 import { newId, now, type DB } from '../core/db.js';
 import type { AtlasModule } from '../core/modules.js';
 import type { AuthUser } from '../core/types.js';
+import { buildZip } from '../core/zip.js';
 
 /**
  * Files: o centro de armazenamento (docs/xx). Uma tabela só, ficheiros e
@@ -185,6 +186,29 @@ function purgeSubtree(db: DB, dir: string, id: string): void {
     fs.rmSync(path.join(dir, row.disk_name), { force: true });
   }
   db.prepare('DELETE FROM files WHERE id = ?').run(id);
+}
+
+/** Enumera os ficheiros (não pastas) de toda a subárvore de uma pasta, com o
+ * caminho relativo que cada um deve ocupar dentro do .zip — a pasta raiz
+ * entra como primeiro segmento, para o zip abrir sempre numa única pasta de
+ * topo em vez de espalhar tudo solto. */
+function collectFolderFiles(db: DB, rootId: string, rootName: string): { relPath: string; diskName: string }[] {
+  const result: { relPath: string; diskName: string }[] = [];
+  const walk = (id: string, prefix: string): void => {
+    const children = db
+      .prepare(`SELECT id, kind, name, disk_name FROM files WHERE parent_id = ? AND deleted_at IS NULL ORDER BY kind DESC, name`)
+      .all(id) as { id: string; kind: 'file' | 'folder'; name: string; disk_name: string | null }[];
+    for (const child of children) {
+      const relPath = `${prefix}${child.name}`;
+      if (child.kind === 'folder') {
+        walk(child.id, `${relPath}/`);
+      } else if (child.disk_name) {
+        result.push({ relPath, diskName: child.disk_name });
+      }
+    }
+  };
+  walk(rootId, `${rootName}/`);
+  return result;
 }
 
 function contentDisposition(disposition: 'inline' | 'attachment', name: string): string {
@@ -454,14 +478,42 @@ export const filesModule: AtlasModule = {
     r.get(
       '/files/:id/download',
       {
-        schema: { tags: ['files'], summary: 'Descarregar (?token= para <a>/<iframe>)', params: z.object({ id: z.string() }) },
+        schema: {
+          tags: ['files'],
+          summary: 'Descarregar (?token= para <a>/<iframe>). Uma pasta desce compactada em .zip',
+          params: z.object({ id: z.string() }),
+        },
         preHandler: readAuth,
       },
       async (req, reply) => {
         const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as
           | FileRow
           | undefined;
-        if (!row || row.kind !== 'file' || !row.disk_name) return reply.code(404).send({ error: 'File not found' });
+        if (!row) return reply.code(404).send({ error: 'File not found' });
+
+        if (row.kind === 'folder') {
+          const entries = collectFolderFiles(app.db, row.id, row.name);
+          if (entries.length === 0) return reply.code(400).send({ error: 'Folder is empty' });
+          const dir = filesRoot(app.config.dbPath);
+          const zip = buildZip(entries.map((e) => ({ path: e.relPath, data: fs.readFileSync(path.join(dir, e.diskName)) })));
+          app.events.publish({
+            type: 'files.file.downloaded',
+            permission: 'files:read',
+            data: {
+              id: row.id,
+              name: row.name,
+              owner_id: row.owner_id,
+              downloaded_by: req.user!.id,
+              downloaded_by_name: req.user!.displayName,
+            },
+          });
+          reply.header('content-type', 'application/zip');
+          reply.header('content-disposition', contentDisposition('attachment', `${row.name}.zip`));
+          reply.header('content-length', String(zip.length));
+          return reply.send(zip);
+        }
+
+        if (!row.disk_name) return reply.code(404).send({ error: 'File not found' });
         app.events.publish({
           type: 'files.file.downloaded',
           permission: 'files:read',

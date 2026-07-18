@@ -133,6 +133,12 @@ export function useAtlasSession(): AtlasSession {
           if (file.owner_id === me?.id && file.downloaded_by !== me?.id) {
             void notify('Ficheiro descarregado', `${file.downloaded_by_name} descarregou ${file.name}`);
           }
+          // Para quem descarrega: um "concluído", sobretudo útil numa pasta
+          // grande em .zip que demora a preparar no servidor — sem isto não
+          // havia nenhum sinal de que o download tinha mesmo terminado.
+          if (file.downloaded_by === me?.id) {
+            void notify('Download concluído', file.name);
+          }
         }
       }),
     [focus.view, me?.id],
