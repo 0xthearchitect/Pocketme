@@ -43,36 +43,104 @@ Só serve para dev/testes do `apps/server` — não substitui o build da app
 desktop (Tauri), que precisa de uma janela real do SO e por isso nunca
 corre dentro do container.
 
-### App desktop no Windows/macOS
+### App desktop fora de Linux
 `npm run dev:desktop` / `npm run build:desktop` correm nativamente no SO
-(nunca em Docker). É preciso ter instalados:
-- **Rust** via `rustup` (no Windows, com o workload "Desktop development
-  with C++" — pré-requisito do Tauri, o Cargo precisa do `link.exe`/Windows
-  SDK para gerar o `.exe`).
-- **Bun** no `PATH` (usado para compilar o sidecar).
-- **Node 20.x** — e não uma versão recente qualquer. `npm install` na raiz
-  instala as dependências de todos os workspaces numa só vez, incluindo o
-  `better-sqlite3` do `apps/server`; em Node 24 isso falha a instalar (sem
-  prebuild para essa versão) e cai para compilar via `node-gyp`, que por
-  sua vez precisa do mesmo toolset C++ do Rust — e num teste real em
-  Windows o `node-gyp` não detetou o workload mesmo já instalado. A saída
-  mais simples é instalar Node 20 à parte com o
-  [nvm-windows](https://github.com/coreybutler/nvm-windows)
-  (`nvm install 20 && nvm use 20`) — o `better-sqlite3` tem prebuild para
-  Node 20 em `win32-x64`, por isso o `node-gyp` nem chega a ser invocado.
-  Se já tiveste um `npm install` falhado em Node 24, apaga o `node_modules`
-  antes de repetir em Node 20 — uma instalação falhada a meio deixa para
-  trás um `node_modules` incompleto (é por isso que `tauri` pode aparecer
-  como "not recognized": o `node_modules\.bin\tauri.cmd` nunca chegou a
-  ser criado, não é um problema do Tauri em si).
+(nunca em Docker — precisam de uma janela real). O nome do binário do
+sidecar e o formato do instalador (`nsis`/`msi` no Windows, `deb`/`rpm` no
+Linux, `dmg`/`app` no macOS) são resolvidos automaticamente a partir do SO
+onde o build corre, sem passos extra por plataforma. Windows tem um guia
+dedicado abaixo por ser o caso testado e mais cheio de pré-requisitos; em
+macOS o equivalente é `xcode-select --install` (Xcode Command Line Tools)
+em vez do Visual Studio Build Tools — o resto (Node 20, Bun, `rustup`) é
+igual.
 
-O nome do binário do sidecar e o formato do instalador (`nsis`/`msi` no
-Windows, `deb`/`rpm` no Linux, `dmg`/`app` no macOS) são resolvidos
-automaticamente a partir do SO onde o build corre — não há passos extra
-por plataforma. Como o `tauri.conf.json` não tem `beforeDevCommand`,
-`npm run dev -w @pocketme/web` (Vite, porta 5173) tem de correr num
-terminal à parte antes/durante o `npm run dev:desktop`. Ver `CLAUDE.md`
-para mais detalhe.
+## Windows — passo a passo
+
+Testado numa instalação real. Todos os comandos são PowerShell, correndo
+na raiz do repo (`C:\Users\<utilizador>\Pocketme` ou equivalente).
+
+**1. Node 20.x — não uma versão recente qualquer.** `npm install` na raiz
+instala as dependências de todos os workspaces numa só vez, incluindo o
+`better-sqlite3` do `apps/server`; em Node 24+ isso falha a instalar (sem
+prebuild disponível) e cai para compilar via `node-gyp`, que por sua vez
+precisa do mesmo toolset C++ do Rust — e num teste real em Windows o
+`node-gyp` não detetou esse toolset mesmo depois de instalado. Evita o
+problema todo instalando Node 20 à parte:
+```powershell
+# instala o gestor de versões (uma vez só)
+winget install CoreyButler.NVMforWindows
+# fecha e reabre o terminal, depois:
+nvm install 20
+nvm use 20
+node -v          # tem de mostrar 20.x
+```
+
+**2. Bun** (compila o sidecar do servidor):
+```powershell
+powershell -c "irm bun.sh/install.ps1 | iex"
+# fecha e reabre o terminal, depois:
+bun --version
+```
+
+**3. Rust + o toolset C++ do Visual Studio** (o Cargo precisa do
+`link.exe`/Windows SDK para gerar o `.exe` — sem isto o `tauri build`/`tauri
+dev` falha com `error: linker link.exe not found`, mesmo com o Rust já
+instalado):
+```powershell
+winget install Rustlang.Rustup
+```
+Depois, à mão (não há flag de `winget` que garanta o workload certo):
+1. Abre o **"Visual Studio Installer"** (menu Iniciar — não é o "Visual
+   Studio Code", são produtos diferentes).
+2. No cartão **"Visual Studio Build Tools 2022"**, clica **"Modificar"**
+   (não "Iniciar"). Se o cartão não existir, instala primeiro os
+   [Build Tools for Visual Studio](https://visualstudio.microsoft.com/pt/downloads/#build-tools-for-visual-studio-2022).
+3. Separador **"Cargas de trabalho"** → marca **"Desenvolvimento para
+   ambiente de trabalho com C++"**.
+4. No painel da direita, confirma que ficam marcados: **"MSVC v143 - VS
+   2022 C++ x64/x86 build tools (Latest)"** e um **Windows SDK** (10 ou 11).
+5. Clica no botão azul **"Modificar"** (canto inferior direito) — é este
+   clique que efetivamente descarrega/instala (uns 4-7 GB); só marcar as
+   caixas não basta. Deixa a barra de progresso chegar ao fim sem fechar.
+6. Fecha e reabre o terminal. Confirma que o componente ficou instalado:
+   ```powershell
+   Get-ChildItem "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC"
+   ```
+   Tem de listar pelo menos uma pasta com número de versão lá dentro — se
+   vier vazio, o passo 5 não chegou a correr até ao fim.
+
+**4. Instalar as dependências do repo** (com Node 20 já ativo — `nvm use
+20` se abriste um terminal novo):
+```powershell
+git pull
+Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue   # só se já tentaste instalar noutra versão de Node antes
+npm install
+```
+Se `npm install` falhar a meio (nomeadamente no `better-sqlite3`), o resto
+da árvore de dependências fica incompleto — é por isso que depois pode
+aparecer `'tauri' is not recognized as an internal or external command`:
+o `node_modules\.bin\tauri.cmd` nunca chegou a ser criado, não é um
+problema do Tauri em si. Corrigir a causa (Node 20) e repetir o `npm
+install` resolve.
+
+**5. Correr / compilar:**
+```powershell
+npm run dev                    # só o servidor, http://127.0.0.1:8080
+
+# app desktop em dev — dois terminais separados, o tauri.conf.json não
+# arranca o Vite sozinho (sem beforeDevCommand):
+npm run dev -w @pocketme/web   # terminal 1 — Vite em http://localhost:5173
+npm run dev:desktop            # terminal 2 — janela Tauri
+
+npm run build:desktop          # build de release completo (web → sidecar → instalador)
+```
+`build:desktop` produz o sidecar em
+`apps\desktop\src-tauri\binaries\pocketme-server-x86_64-pc-windows-msvc.exe`
+e o instalador em `apps\desktop\src-tauri\target\release\bundle\`
+(`nsis\` e/ou `msi\`, conforme o que o Tauri detetar disponível). Sem
+certificado de assinatura de código, o instalador vai disparar o aviso do
+SmartScreen ("Windows protegeu o seu PC") — normal para builds sem
+assinatura, não é um erro de build.
 
 ## Princípios
 - Offline First
