@@ -16,17 +16,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# Copiar só os manifestos primeiro para tirar partido da cache de layers do
-# Docker — só se reinstala quando um package.json muda, não a cada edição
-# de código.
-COPY package.json package-lock.json ./
-COPY apps/server/package.json apps/server/package.json
-COPY apps/web/package.json apps/web/package.json
-COPY apps/desktop/package.json apps/desktop/package.json
+# Copiar o repositório todo antes do `npm ci` (em vez de copiar só os
+# manifestos primeiro para aproveitar cache de layers): o builder "bake"
+# do Docker Compose recente falha a resolver `COPY <ficheiro> <ficheiro> ./`
+# com múltiplos ficheiros nomeados individualmente no Windows ("not found"
+# para um ficheiro que existe no contexto) — copiar tudo de uma vez evita
+# esse padrão. Custa reinstalar dependências a cada rebuild de imagem, mas
+# isto é uma imagem de dev com o código montado por volume, não é o caminho
+# quente.
+COPY . .
 
 RUN npm ci
-
-COPY . .
 
 EXPOSE 8080
 
