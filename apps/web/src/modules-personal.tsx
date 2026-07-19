@@ -1,8 +1,9 @@
-import { FolderOpen, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
+import { FolderOpen, LayoutDashboard, MessageSquare, ShieldCheck, Users } from 'lucide-react';
 import { registerModule } from './registry';
 import { ChatView } from './views/ChatView';
 import { DashboardView } from './views/DashboardView';
 import { FilesView } from './views/FilesView';
+import { SecurityView } from './views/SecurityView';
 import { UsersView } from './views/UsersView';
 
 /**
@@ -35,6 +36,16 @@ export function registerPersonalModules(): void {
     permission: 'files:read', order: 40, rendersOwnCards: true,
     paneSize: { width: 760, height: 620 },
     render: () => <FilesView />,
+  });
+  // Plataforma: segurança (acesso, limites, sessões, auditoria). Só quem tem
+  // security:read (admin pelo '*', moderator em leitura — ver migração 0010).
+  // Vista larga com abas: desenha os próprios cartões e não redimensiona a
+  // janela por sub-painéis.
+  registerModule({
+    key: 'security', label: 'Security', icon: ShieldCheck, module: 'core', core: true,
+    permission: 'security:read', order: 85, rendersOwnCards: true,
+    paneSize: { width: 860, height: 640 },
+    render: () => <SecurityView />,
   });
   // Plataforma: gestão de utilizadores (present em todas as edições).
   registerModule({

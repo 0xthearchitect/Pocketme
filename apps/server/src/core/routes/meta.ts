@@ -78,25 +78,36 @@ export function registerMetaRoutes(app: FastifyInstance): void {
           limit: z.coerce.number().int().min(1).max(500).default(100),
           action: z.string().optional(),
           user_id: z.string().optional(),
+          // Cursor de paginação: entradas com id < before (as mais antigas).
+          before: z.coerce.number().int().positive().optional(),
         }),
       },
       preHandler: requirePermission('audit:read'),
     },
     async (req) => {
-      const { limit, action, user_id } = req.query;
+      const { limit, action, user_id, before } = req.query;
       const where: string[] = [];
       const params: unknown[] = [];
       if (action) {
-        where.push('action = ?');
+        where.push('a.action = ?');
         params.push(action);
       }
       if (user_id) {
-        where.push('user_id = ?');
+        where.push('a.user_id = ?');
         params.push(user_id);
       }
-      const sql = `SELECT id, ts, user_id, action, entity, entity_id, details, ip FROM audit_log
+      if (before !== undefined) {
+        where.push('a.id < ?');
+        params.push(before);
+      }
+      // JOIN ao autor: um id de utilizador não diz nada a quem lê o registo na
+      // secção de Segurança. LEFT porque a entrada pode não ter autor (ações do
+      // sistema) ou o utilizador ter sido apagado.
+      const sql = `SELECT a.id, a.ts, a.user_id, u.display_name AS user_name, a.action,
+                          a.entity, a.entity_id, a.details, a.ip
+                   FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
                    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-                   ORDER BY id DESC LIMIT ?`;
+                   ORDER BY a.id DESC LIMIT ?`;
       return app.db.prepare(sql).all(...params, limit);
     },
   );

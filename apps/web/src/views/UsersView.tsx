@@ -140,7 +140,7 @@ export function UsersView(): JSX.Element {
                 </td>
                 <td>
                   {manage && user.id !== me?.id ? (
-                    <select className="input" style={{ width: 130, minHeight: 32, padding: '4px 8px' }} value={user.role} onChange={(e) => void changeRole(user, e.target.value)}>
+                    <select className="input sm" style={{ width: 130 }} value={user.role} onChange={(e) => void changeRole(user, e.target.value)}>
                       {roles.map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
                   ) : (

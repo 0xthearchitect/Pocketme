@@ -10,6 +10,8 @@ export interface AuthUser {
   username: string;
   displayName: string;
   role: string;
+  /** O id do papel — os limites por papel (core/limits.ts) indexam por ele. */
+  roleId: string;
   permissions: Set<string>;
   sessionId: string;
 }

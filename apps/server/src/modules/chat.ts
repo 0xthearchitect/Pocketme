@@ -2,7 +2,9 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hasPermission, requirePermission } from '../core/auth.js';
 import { newId, now } from '../core/db.js';
+import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
+import { allow } from '../core/ratelimit.js';
 
 /** Junta sempre o autor: uma mensagem sem nome nem avatar é só um id. */
 const MESSAGE_COLUMNS = `
@@ -190,6 +192,19 @@ export const chatModule: AtlasModule = {
           .prepare('SELECT id FROM channels WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id);
         if (!channel) return reply.code(404).send({ error: 'Channel not found' });
+
+        // Limites do chat (secção de Segurança): tamanho da mensagem (413) e
+        // anti-flood por janela deslizante (429). O max(10_000) do zod continua
+        // como teto absoluto; este é o configurável, sempre ≤ esse.
+        const maxMsg = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'chat.max_message_bytes');
+        if (maxMsg !== null && Buffer.byteLength(req.body.content) > maxMsg) {
+          return reply.code(413).send({ error: 'Message exceeds the maximum allowed size.' });
+        }
+        const rate = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'chat.rate_per_min');
+        if (rate !== null && !allow(`chat:${req.user!.id}`, rate, 60_000)) {
+          return reply.code(429).send({ error: 'Too many messages. Slow down a moment.' });
+        }
+
         const id = newId();
         app.db
           .prepare('INSERT INTO messages (id, channel_id, author_id, content) VALUES (?, ?, ?, ?)')

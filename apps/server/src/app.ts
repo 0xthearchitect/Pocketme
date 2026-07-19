@@ -20,6 +20,7 @@ import { registerStorage } from './core/storage.js';
 import { registerAuthRoutes } from './core/routes/auth.js';
 import { registerWsRoute } from './core/routes/ws.js';
 import { registerMetaRoutes } from './core/routes/meta.js';
+import { registerSecurityRoutes } from './core/routes/security.js';
 import { registerStorageRoutes } from './core/routes/storage.js';
 import { registerUserRoutes } from './core/routes/users.js';
 import { chatModule } from './modules/chat.js';
@@ -99,6 +100,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   registerAuthRoutes(app);
   registerStorageRoutes(app);
   registerUserRoutes(app);
+  registerSecurityRoutes(app);
   registerWsRoute(app);
   for (const mod of active) {
     await mod.register(app);

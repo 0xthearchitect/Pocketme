@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hasPermission, requirePermission, resolveToken } from '../core/auth.js';
 import { newId, now, type DB } from '../core/db.js';
+import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
 import type { AuthUser } from '../core/types.js';
 import { buildZip } from '../core/zip.js';
@@ -453,11 +454,34 @@ export const filesModule: AtlasModule = {
           return reply.code(404).send({ error: 'Destination folder not found' });
         }
 
+        const bytes = Buffer.from(await file.arrayBuffer());
+
+        // Limites por utilizador (secção de Segurança), verificados antes de
+        // gravar no disco: teto por ficheiro (413) e quota pessoal acumulada
+        // (507, como a quota global da máquina). A quota é um instantâneo do já
+        // ocupado por este dono — não bloqueia uploads concorrentes ao byte.
+        const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
+        if (maxFile !== null && bytes.length > maxFile) {
+          return reply.code(413).send({ error: 'File exceeds the maximum allowed size.' });
+        }
+        const quota = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.quota_bytes');
+        if (quota !== null) {
+          const used = (
+            app.db
+              .prepare(
+                "SELECT COALESCE(SUM(size), 0) AS n FROM files WHERE owner_id = ? AND kind = 'file' AND deleted_at IS NULL",
+              )
+              .get(req.user!.id) as { n: number }
+          ).n;
+          if (used + bytes.length > quota) {
+            return reply.code(507).send({ error: 'Your personal storage quota is full.' });
+          }
+        }
+
         const dir = filesRoot(app.config.dbPath);
         fs.mkdirSync(dir, { recursive: true });
         const diskName = newId();
         const dest = path.join(dir, diskName);
-        const bytes = Buffer.from(await file.arrayBuffer());
         fs.writeFileSync(dest, bytes);
 
         const name = uniqueName(app.db, parentId, file.name);

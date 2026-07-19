@@ -329,3 +329,108 @@
 @media (max-width: 900px) {
   .pos { grid-template-columns: 1fr; }
 }
+
+/* ---------- Segurança ----------
+   Centro por utilizador: abas (Pessoas/Papéis/Auditoria/Resumo), sendo Pessoas
+   um master-detail (lista à esquerda, painel de controlo à direita). Como o
+   dashboard, responde à largura do painel, não à do ecrã. */
+.security { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+/* Barra de abas opaca (o desk é transparente por trás — sem fundo próprio a
+   barra ficava invisível sobre o ambiente de trabalho, só a mancha do texto). */
+.sec-tabs {
+  display: flex; gap: 2px; margin-bottom: var(--space-3); flex-wrap: wrap; flex-shrink: 0;
+  width: fit-content;
+  background: var(--surface-0);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+}
+.sec-tabs .btn { padding: 6px 16px; border-radius: var(--radius-pill); }
+.sec-tabs .btn.ghost { background: transparent; }
+.sec-tabs .btn[aria-selected="true"] { background: var(--surface-active); color: var(--text); font-weight: 600; }
+.security .desk-card { margin-bottom: var(--space-3); }
+.security .desk-card:last-child { margin-bottom: 0; }
+
+/* Abas não-Pessoas rolam dentro da altura fixa da secção (Papéis pode ser alto). */
+.sec-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+
+/* Pessoas: lista + detalhe. Preenche a altura que sobra e cada lado rola por si. */
+.sec-people {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: var(--space-3);
+  flex: 1;
+  min-height: 0;
+}
+.sec-people-list {
+  display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto;
+  /* Cartão opaco: o desk é transparente (mostra o ambiente por trás), o
+     conteúdo tem de pintar o próprio fundo, como os DeskCard. */
+  background: var(--surface-0);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: 8px;
+}
+.sec-person {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 8px; border: 0; background: transparent; cursor: pointer;
+  border-radius: var(--radius); text-align: left; color: var(--text);
+  font: inherit;
+}
+.sec-person:hover { background: rgba(127, 127, 127, 0.08); }
+.sec-person.active { background: var(--accent-soft, rgba(139, 139, 255, 0.14)); }
+.sec-person-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sec-person-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-person-name .badge { align-self: flex-start; }
+
+.sec-people-detail {
+  overflow-y: auto; min-width: 0;
+  background: var(--surface-0);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+
+.sec-user-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.sec-user-id h2 { margin: 0; font-size: var(--fs-lg, 18px); }
+.sec-user-sub { color: var(--text-dim); font-size: var(--fs-md); }
+.user-chip-avatar.lg { width: 48px; height: 48px; font-size: 18px; }
+
+.sec-section {
+  background: var(--surface-1);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.sec-section:last-child { margin-bottom: 0; }
+.sec-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.sec-section-head h3 { margin: 0; font-size: var(--fs-md); }
+
+.sec-flash {
+  color: var(--ok);
+  background: rgba(60, 200, 120, 0.10);
+  border-radius: var(--radius);
+  padding: 6px 12px; margin: 0 0 var(--space-2);
+  font-weight: 600; font-size: var(--fs-sm);
+}
+
+.sec-cards { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
+.sec-cards .desk-card { margin-bottom: 0; }
+@container pane (min-width: 600px) {
+  .sec-cards { grid-template-columns: 1fr 1fr; }
+  .sec-cards .desk-card-full { grid-column: 1 / -1; }
+}
+
+/* Linha-cabeçalho de módulo dentro da matriz de permissões/overrides. */
+.sec-matrix-group td {
+  background: rgba(127, 127, 127, 0.06);
+  font-size: var(--fs-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  font-weight: 600;
+  padding-top: var(--space-3);
+}
+.sec-matrix td.num, .sec-matrix th.num { text-align: center; }

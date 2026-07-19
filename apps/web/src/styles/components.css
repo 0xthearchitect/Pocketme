@@ -45,6 +45,68 @@
   transition: border-color 150ms ease;
 }
 .input:focus { border-color: var(--accent); outline: none; }
+
+/* Selects ganham seta própria: a do browser varia de forma e cor entre
+   sistemas operativos e destoa do resto da interface. */
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%239c9cc4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  cursor: pointer;
+}
+select.input:hover:not(:disabled) { border-color: var(--stroke); background-color: var(--surface-hover); }
+select.input:disabled { cursor: not-allowed; background-image: none; }
+
+/* Variante compacta para selects dentro de tabelas/linhas — a largura e a
+   altura vêm de onde é usado, aqui só se aperta o preenchimento vertical
+   (o horizontal fica com o input base, que já reserva espaço para a seta). */
+.input.sm { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+
+/* Sem as setas nativas de incremento: num campo estreito (ex.: limites de
+   uso, 90px) ficavam coladas ao placeholder/valor, ilegíveis. Digitar o
+   número é o caminho normal aqui, a seta não acrescenta nada. */
+input.input[type='number'] { -moz-appearance: textfield; }
+input.input[type='number']::-webkit-outer-spin-button,
+input.input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ---------- checkboxes ----------
+   A caixa nativa do browser é minúscula e destoa da paleta — quadradinho
+   branco sobre navy escuro (ver matriz de permissões). Uma só regra global:
+   qualquer checkbox da app fica consistente, sem precisar de classe. */
+input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-content: center;
+  border-radius: 5px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-sunken);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+input[type='checkbox']:hover:not(:disabled) { border-color: var(--accent); }
+input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid var(--navy-950);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+input[type='checkbox']:disabled { opacity: 0.4; cursor: not-allowed; }
+input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Nem todo o campo envolve um input direto (ex.: um grupo de botões), por
    isso o espaçamento é da classe, não do elemento label. */
 .field { display: block; margin-bottom: var(--space-3); }

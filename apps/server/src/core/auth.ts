@@ -37,11 +37,33 @@ export function countUsers(db: DB): number {
   return row.n;
 }
 
-export function loadPermissions(db: DB, roleId: string): Set<string> {
+/**
+ * As permissões efetivas de um utilizador: a base do seu papel, ajustada pelos
+ * overrides pessoais (secção de Segurança). O efetivo é
+ *
+ *     permissões(papel) ∪ grants(user) \ denies(user)
+ *
+ * com uma exceção que protege o super-admin: quem tem '*' fica com '*' aconteça
+ * o que acontecer — um deny nunca tranca o admin fora, e como '*' satisfaz
+ * qualquer verificação (hasPermission), tirar-lhe uma permissão concreta seria
+ * inócuo na mesma. `userId` é opcional para os chamadores que só querem a base
+ * do papel (nenhum hoje, mas mantém a função reutilizável).
+ */
+export function loadPermissions(db: DB, roleId: string, userId?: string): Set<string> {
   const rows = db
     .prepare('SELECT permission FROM role_permissions WHERE role_id = ?')
     .all(roleId) as { permission: string }[];
-  return new Set(rows.map((r) => r.permission));
+  const perms = new Set(rows.map((r) => r.permission));
+  if (!userId || perms.has('*')) return perms;
+
+  const overrides = db
+    .prepare('SELECT permission, effect FROM user_permissions WHERE user_id = ?')
+    .all(userId) as { permission: string; effect: 'grant' | 'deny' }[];
+  for (const o of overrides) {
+    if (o.effect === 'grant') perms.add(o.permission);
+    else perms.delete(o.permission);
+  }
+  return perms;
 }
 
 export async function createUser(
@@ -141,7 +163,8 @@ export function resolveToken(db: DB, token: string): AuthUser | null {
     username: row.username,
     displayName: row.display_name,
     role: row.role_name,
-    permissions: loadPermissions(db, row.role_id),
+    roleId: row.role_id,
+    permissions: loadPermissions(db, row.role_id, row.id),
     sessionId: row.session_id,
   };
 }
