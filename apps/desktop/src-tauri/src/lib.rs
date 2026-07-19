@@ -101,7 +101,14 @@ pub fn run() {
                 .shell()
                 .sidecar("pocketme-server")?
                 .env("POCKETME_PORT", SIDECAR_PORT)
-                .env("POCKETME_HOST", "127.0.0.1")
+                // 0.0.0.0 (todas as interfaces), não 127.0.0.1: a porta fixa
+                // acima só serve de LAN se o servidor de facto escutar na
+                // interface de rede. Com loopback, outros dispositivos da LAN
+                // (que o Dashboard convida a ligar, mostrando o IP do wlan0)
+                // apanham "Server unreachable". O acesso é protegido por
+                // login (password argon2 + token Bearer), por isso expor na
+                // LAN é o comportamento pretendido, não um risco acrescido.
+                .env("POCKETME_HOST", "0.0.0.0")
                 .env("POCKETME_EDITION", "personal")
                 .env("POCKETME_DB", db_path.to_string_lossy().to_string())
                 .env("POCKETME_PARENT_PID", std::process::id().to_string())
