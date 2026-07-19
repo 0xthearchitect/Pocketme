@@ -54,6 +54,38 @@ macOS o equivalente é `xcode-select --install` (Xcode Command Line Tools)
 em vez do Visual Studio Build Tools — o resto (Node 20, Bun, `rustup`) é
 igual.
 
+### Ligar a partir de outro dispositivo na rede (LAN)
+
+A app desktop arranca o servidor como sidecar numa **porta fixa, 8722**, à
+escuta em **todas as interfaces** (`0.0.0.0`) — de propósito, para que
+outros PCs/dispositivos da mesma rede local possam ligar ao mesmo servidor.
+
+No dispositivo que corre o servidor (o "host"):
+1. Descobre o IP do host na LAN — está no cartão **Network** do Dashboard
+   (ex. `wlan0 192.168.1.79`), ou via `ip addr` (Linux) / `ipconfig`
+   (Windows).
+
+No dispositivo que se quer ligar (outro PC com a app Pocketme):
+2. No ecrã de login, no campo **Server**, põe `http://<ip-do-host>:8722`
+   (ex. `http://192.168.1.79:8722`).
+3. Faz login com uma conta que **já exista** nesse servidor — o botão diz
+   "Create and sign in" apenas quando o username indicado ainda não existe;
+   com um username existente, autentica em vez de criar.
+
+Notas:
+- O IP costuma ser atribuído por DHCP e **pode mudar** ao reiniciar o
+  router ou o host. Se um dia deixar de ligar, confirma o IP atual no
+  cartão Network. (Para um endereço estável, reserva o IP no router ou usa
+  o hostname do host.)
+- "Server unreachable" / "Failed to fetch" a partir de outro dispositivo
+  significa quase sempre que o servidor não está alcançável na rede: IP
+  errado/mudou, host desligado, ou uma **firewall no host** a bloquear a
+  porta 8722 (o Pocketme em si já escuta em `0.0.0.0`, mas a firewall do SO
+  é uma camada à parte — no Windows, autoriza a app na Firewall do Windows
+  Defender; no Linux, `firewalld`/`ufw` se estiverem ativos).
+- O acesso é protegido por login (password + token). Ainda assim, isto
+  expõe o servidor a toda a rede local — usa-o em redes de confiança.
+
 ## Windows — passo a passo
 
 Testado numa instalação real. Todos os comandos são PowerShell, correndo
