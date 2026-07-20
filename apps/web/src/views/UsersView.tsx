@@ -2,6 +2,7 @@ import { KeyRound, Plus, UserCheck, UserX } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, can, type Me } from '../api';
 import { avatarFace } from '../avatar';
+import { Select } from '../Select';
 import { usePresence } from '../usePresence';
 
 interface User {
@@ -100,9 +101,7 @@ export function UsersView(): JSX.Element {
               </label>
               <label className="field" style={{ margin: 0 }}>
                 <span className="label-text">Role</span>
-                <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                  {roles.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
+                <Select value={form.role} options={roles} ariaLabel="Role" onChange={(role) => setForm({ ...form, role })} />
               </label>
               <button type="submit" className="btn primary" style={{ alignSelf: 'flex-end' }}>Create</button>
               <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => setShowForm(false)}>Cancel</button>
@@ -140,9 +139,12 @@ export function UsersView(): JSX.Element {
                 </td>
                 <td>
                   {manage && user.id !== me?.id ? (
-                    <select className="input sm" style={{ width: 130 }} value={user.role} onChange={(e) => void changeRole(user, e.target.value)}>
-                      {roles.map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
+                    <Select
+                      value={user.role}
+                      options={roles}
+                      ariaLabel={`Role for ${user.display_name}`}
+                      onChange={(role) => void changeRole(user, role)}
+                    />
                   ) : (
                     <span className="badge">{user.role}</span>
                   )}

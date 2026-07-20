@@ -287,4 +287,132 @@ describe('files: o centro de armazenamento', () => {
     const emptyRow = rootAgain.json().find((f: { id: string }) => f.id === empty.id);
     expect(emptyRow.size).toBe(0); // pasta sem conteúdo fica a 0 (a UI mostra "—")
   });
+
+  const ids = (res: { json(): { id: string }[] }): string[] => res.json().map((f) => f.id);
+
+  const setPrivate = (id: string, value: boolean, as = token) =>
+    app.inject({ method: 'PATCH', url: `/files/${id}`, headers: auth(as), payload: { private: value } });
+
+  const setShares = (id: string, body: { user_ids?: string[]; role_ids?: string[] }, as = token) =>
+    app.inject({ method: 'PUT', url: `/files/${id}/shares`, headers: auth(as), payload: body });
+
+  /** ids dos candidatos a partilha, pela vista do dono (não precisa users:read). */
+  const candidates = async (as = token) =>
+    (
+      await app.inject({ method: 'GET', url: '/files/share-candidates', headers: auth(as) })
+    ).json() as { users: { id: string; display_name: string }[]; roles: { id: string; name: string }[] };
+
+  it('pasta privada: escondida de quem não é dono, nem partilhado, nem tem files:manage', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+
+    const folder = (await mkdir('segredos', null, ana)).json();
+    const inside = (await upload('plano.txt', 'x', { parent_id: folder.id }, ana)).json();
+    expect((await setPrivate(folder.id, true, ana)).statusCode).toBe(200);
+
+    // bob (member, sem partilha) não vê a pasta na raiz…
+    expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(bob) }))).not.toContain(folder.id);
+    // …nem o ficheiro lá dentro na pesquisa…
+    expect(ids(await app.inject({ method: 'GET', url: '/files/search?q=plano', headers: auth(bob) }))).not.toContain(
+      inside.id,
+    );
+    // …nem consegue descarregá-lo (404, não 403 — não confirma a existência)…
+    expect((await app.inject({ method: 'GET', url: `/files/${inside.id}/download`, headers: auth(bob) })).statusCode).toBe(
+      404,
+    );
+    // …nem listar a pasta diretamente.
+    expect((await app.inject({ method: 'GET', url: `/files?parent_id=${folder.id}`, headers: auth(bob) })).statusCode).toBe(
+      404,
+    );
+
+    // o dono vê; o admin (files:manage via '*') vê sempre.
+    expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(ana) }))).toContain(folder.id);
+    expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(token) }))).toContain(folder.id);
+  });
+
+  it('partilhar por utilizador dá acesso de leitura; despartilhar tira-o', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+    const folder = (await mkdir('cofre', null, ana)).json();
+    const doc = (await upload('doc.txt', 'conteúdo', { parent_id: folder.id }, ana)).json();
+    await setPrivate(folder.id, true, ana);
+
+    const bobId = (await candidates(ana)).users.find((u) => u.display_name === 'bob')!.id;
+
+    expect((await setShares(folder.id, { user_ids: [bobId] }, ana)).statusCode).toBe(200);
+    expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(bob) }))).toContain(folder.id);
+    expect((await app.inject({ method: 'GET', url: `/files/${doc.id}/download`, headers: auth(bob) })).statusCode).toBe(200);
+
+    // GET /shares reflete o conjunto.
+    const shares = (
+      await app.inject({ method: 'GET', url: `/files/${folder.id}/shares`, headers: auth(ana) })
+    ).json();
+    expect(shares.users.map((u: { id: string }) => u.id)).toEqual([bobId]);
+
+    // esvaziar a partilha volta a esconder.
+    await setShares(folder.id, { user_ids: [] }, ana);
+    expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(bob) }))).not.toContain(folder.id);
+  });
+
+  it('partilhar por papel dá acesso a todos os desse papel', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const carla = await createUserAs(app, token, 'carla', 'member');
+    const folder = (await mkdir('equipa', null, ana)).json();
+    await upload('nota.txt', 'x', { parent_id: folder.id }, ana);
+    await setPrivate(folder.id, true, ana);
+
+    const memberRoleId = (await candidates(ana)).roles.find((r) => r.name === 'member')!.id;
+    await setShares(folder.id, { role_ids: [memberRoleId] }, ana);
+
+    // carla é member → passa a ver, sem ter sido nomeada individualmente.
+    expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(carla) }))).toContain(folder.id);
+  });
+
+  it('quem não é dono nem tem files:manage não pode gerir a partilha', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+    const folder = (await mkdir('meu', null, ana)).json();
+    await setPrivate(folder.id, true, ana);
+
+    const bobId = (await candidates(ana)).users.find((u) => u.display_name === 'bob')!.id;
+    // bob não vê a pasta e, mesmo com o id, não pode alterar a partilha dela.
+    expect((await setShares(folder.id, { user_ids: [bobId] }, bob)).statusCode).toBe(403);
+  });
+
+  it('a privacidade herda: subpasta e ficheiros fundos ficam escondidos', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+    const outer = (await mkdir('projeto', null, ana)).json();
+    const inner = (await mkdir('interno', outer.id, ana)).json();
+    const deep = (await upload('fundo.txt', 'x', { parent_id: inner.id }, ana)).json();
+    await setPrivate(outer.id, true, ana);
+
+    const bobSearch = ids(await app.inject({ method: 'GET', url: '/files/search?q=fundo', headers: auth(bob) }));
+    expect(bobSearch).not.toContain(deep.id);
+    expect(bobSearch).not.toContain(inner.id);
+    // bob não descarrega o ficheiro fundo numa pasta privada, mesmo dois níveis abaixo.
+    expect((await app.inject({ method: 'GET', url: `/files/${deep.id}/download`, headers: auth(bob) })).statusCode).toBe(404);
+  });
+
+  it('o resumo de armazenamento não conta itens escondidos', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+    const folder = (await mkdir('privada', null, ana)).json();
+    await upload('a.txt', 'x', { parent_id: folder.id }, ana);
+    await setPrivate(folder.id, true, ana);
+
+    const bobStorage = (await app.inject({ method: 'GET', url: '/files/storage', headers: auth(bob) })).json();
+    // Downloads (semeada) conta; a pasta privada e o ficheiro lá dentro não.
+    expect(bobStorage.fileCount).toBe(0);
+    expect(bobStorage.folderCount).toBe(1);
+
+    const anaStorage = (await app.inject({ method: 'GET', url: '/files/storage', headers: auth(ana) })).json();
+    expect(anaStorage.fileCount).toBe(1);
+    expect(anaStorage.folderCount).toBe(2); // Downloads + a sua pasta privada
+  });
+
+  it('só pastas podem ser privadas — um ficheiro dá 400', async () => {
+    const file = (await upload('solto.txt', 'x')).json();
+    expect((await setPrivate(file.id, true)).statusCode).toBe(400);
+  });
 });

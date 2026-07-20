@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, can, type Me } from '../api';
 import { avatarFace } from '../avatar';
 import { formatBytes } from '../format';
+import { Select } from '../Select';
 import { usePresence } from '../usePresence';
 import { DeskCard } from '../shell/desk/DeskCard';
 
@@ -392,14 +393,14 @@ function UserControl({
           </p>
         ) : (
           <label className="field" style={{ maxWidth: 220, margin: 0 }}>
-            <select
-              className="input"
+            <Select
+              className="block"
               value={user.role}
+              options={roles.map((r) => r.name)}
               disabled={!manageUsers}
-              onChange={(e) => void changeRole(e.target.value)}
-            >
-              {roles.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
-            </select>
+              ariaLabel="Papel"
+              onChange={(role) => void changeRole(role)}
+            />
           </label>
         )}
       </section>
@@ -438,19 +439,19 @@ function UserControl({
                             <td className="num">
                               <span className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
                                 <span className={`badge ${effective ? 'ok' : ''}`}>{effective ? 'acede' : 'não'}</span>
-                                <select
-                                  className="input sm"
-                                  style={{ width: 128 }}
+                                <Select
                                   value={state}
                                   disabled={!manageSec}
-                                  onChange={(e) =>
-                                    setPermEdits((prev) => ({ ...prev, [p.key]: e.target.value as 'inherit' | 'grant' | 'deny' }))
+                                  ariaLabel={`Override de ${p.label}`}
+                                  options={[
+                                    { value: 'inherit', label: 'herda' },
+                                    { value: 'grant', label: 'conceder' },
+                                    { value: 'deny', label: 'negar' },
+                                  ]}
+                                  onChange={(v) =>
+                                    setPermEdits((prev) => ({ ...prev, [p.key]: v as 'inherit' | 'grant' | 'deny' }))
                                   }
-                                >
-                                  <option value="inherit">herda</option>
-                                  <option value="grant">conceder</option>
-                                  <option value="deny">negar</option>
-                                </select>
+                                />
                               </span>
                             </td>
                           </tr>

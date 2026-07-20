@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { hasPermission, resolveToken } from '../auth.js';
+import { canSeeFile } from '../file-visibility.js';
 
 /**
  * Canal de tempo real (docs/08_API.md). Autenticação por token no query
@@ -26,6 +27,9 @@ export function registerWsRoute(app: FastifyInstance): void {
 
     const unsubscribe = app.events.subscribe((event) => {
       if (!hasPermission(user, event.permission)) return;
+      // Um evento sobre um item privado só chega a quem o pode ver — senão o
+      // nome/existência de uma pasta privada vazava pelo tempo real.
+      if (event.visibilityItemId && !canSeeFile(app.db, user, event.visibilityItemId)) return;
       if (socket.readyState !== socket.OPEN) return;
       socket.send(JSON.stringify({ type: event.type, data: event.data }));
     });

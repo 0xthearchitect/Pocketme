@@ -9,9 +9,11 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  Lock,
   MoreVertical,
   RotateCcw,
   Search,
+  Share2,
   Star,
   Trash2,
   Upload,
@@ -48,6 +50,7 @@ interface FileItem {
   size: number;
   owner_id: string | null;
   owner_name: string | null;
+  private: number;
   favorite: number;
   created_at: string;
   updated_at: string;
@@ -123,6 +126,113 @@ function Preview({ item }: { item: FileItem }): JSX.Element | null {
   return null;
 }
 
+/** Diálogo de partilha de uma pasta privada: escolhe utilizadores e/ou papéis
+ * que passam a poder vê-la. Substitui o conjunto de uma vez (PUT). Os candidatos
+ * vêm de /files/share-candidates (gated files:read) porque o dono não tem
+ * users:read para chamar GET /users/roles. */
+function ShareDialog({ item, onClose }: { item: FileItem; onClose: () => void }): JSX.Element {
+  const [users, setUsers] = useState<{ id: string; display_name: string }[]>([]);
+  const [roles, setRoles] = useState<{ id: string; name: string }[]>([]);
+  const [userIds, setUserIds] = useState<Set<string>>(new Set());
+  const [roleIds, setRoleIds] = useState<Set<string>>(new Set());
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const cand = await api<{ users: { id: string; display_name: string }[]; roles: { id: string; name: string }[] }>(
+          'GET',
+          '/files/share-candidates',
+        );
+        const cur = await api<{ users: { id: string }[]; roles: { id: string }[] }>('GET', `/files/${item.id}/shares`);
+        if (!alive) return;
+        setUsers(cand.users);
+        setRoles(cand.roles);
+        setUserIds(new Set(cur.users.map((u) => u.id)));
+        setRoleIds(new Set(cur.roles.map((r) => r.id)));
+      } catch (err) {
+        if (alive) setError((err as Error).message);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [item.id]);
+
+  const flip = (set: Set<string>, setter: (next: Set<string>) => void, id: string): void => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setter(next);
+  };
+
+  const save = async (): Promise<void> => {
+    setSaving(true);
+    setError('');
+    try {
+      await api('PUT', `/files/${item.id}/shares`, { user_ids: [...userIds], role_ids: [...roleIds] });
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="files-share-overlay" onClick={onClose}>
+      <div className="files-share-dialog" onClick={(event) => event.stopPropagation()}>
+        <div className="files-share-head">
+          <h3>
+            <Lock size={15} aria-hidden /> Share &ldquo;{item.name}&rdquo;
+          </h3>
+          <button type="button" className="btn ghost icon" aria-label="Close" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <p className="files-share-hint">Only the owner, whoever you pick here, and admins can see this folder.</p>
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="files-share-section">
+          <h4>People</h4>
+          <div className="files-share-list">
+            {users.length === 0 && <p className="empty-state">No other users.</p>}
+            {users.map((u) => (
+              <label key={u.id} className="files-share-item">
+                <input type="checkbox" checked={userIds.has(u.id)} onChange={() => flip(userIds, setUserIds, u.id)} />
+                <span>{u.display_name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="files-share-section">
+          <h4>Roles</h4>
+          <div className="files-share-list">
+            {roles.map((role) => (
+              <label key={role.id} className="files-share-item">
+                <input type="checkbox" checked={roleIds.has(role.id)} onChange={() => flip(roleIds, setRoleIds, role.id)} />
+                <span>{role.name}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="files-share-foot">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn primary" onClick={() => void save()} disabled={saving}>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function FilesView(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   const [view, setView] = useState<ViewMode>('browse');
@@ -132,6 +242,8 @@ export function FilesView(): JSX.Element {
   const [selected, setSelected] = useState<FileItem | null>(null);
   const [propsOpen, setPropsOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
+  const [shareFor, setShareFor] = useState<FileItem | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [query, setQuery] = useState('');
@@ -154,6 +266,16 @@ export function FilesView(): JSX.Element {
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [menuFor]);
+
+  // O mesmo para o menu de contexto do fundo do explorador (espaço vazio).
+  useEffect(() => {
+    if (!bgMenu) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!(event.target as HTMLElement).closest('.files-context-menu')) setBgMenu(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [bgMenu]);
 
   useEffect(() => {
     void api<Me>('GET', '/auth/me').then(setMe);
@@ -306,6 +428,19 @@ export function FilesView(): JSX.Element {
     }
   };
 
+  const togglePrivate = async (item: FileItem): Promise<void> => {
+    setError('');
+    try {
+      const next = item.private !== 1;
+      await api('PATCH', `/files/${item.id}`, { private: next });
+      // Espelha logo no painel de propriedades (o refetch atualiza a lista).
+      setSelected((cur) => (cur?.id === item.id ? { ...cur, private: next ? 1 : 0 } : cur));
+      await loadItems();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const renameItem = async (item: FileItem): Promise<void> => {
     const name = prompt('New name', item.name);
     if (!name || name === item.name) return;
@@ -416,7 +551,22 @@ export function FilesView(): JSX.Element {
         )}
       </div>
 
-      <div className="files-explorer">
+      <div
+        className="files-explorer"
+        onContextMenu={(event) => {
+          // Clique direito no espaço vazio do explorador: menu com New folder /
+          // Upload, em vez do menu nativo do WebView. Inputs (procura, nome de
+          // pasta) mantêm o menu nativo — para copiar/colar continuar a haver.
+          if ((event.target as HTMLElement).closest('input, textarea')) return;
+          event.preventDefault();
+          if (!write || view !== 'browse') {
+            setBgMenu(null);
+            return;
+          }
+          setMenuFor(null);
+          setBgMenu({ x: event.clientX, y: event.clientY });
+        }}
+      >
         <div className="files-toolbar">
           <div className="files-breadcrumb">
             {searchResults !== null ? (
@@ -501,12 +651,24 @@ export function FilesView(): JSX.Element {
                 key={item.id}
                 onClick={() => openProps(item)}
                 onDoubleClick={() => item.kind === 'folder' && openFolder(item)}
+                onContextMenu={(event) => {
+                  // Clique direito abre o menu de ações da app em vez do menu
+                  // nativo do WebView (Back/Forward/Reload) — preventDefault
+                  // suprime esse. stopPropagation evita que o menu de fundo do
+                  // explorador (espaço vazio) também dispare.
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setSelected(item);
+                  setBgMenu(null);
+                  setMenuFor(item.id);
+                }}
                 className={selected?.id === item.id ? 'active' : ''}
               >
                 <td>
                   <span className="files-name-cell">
                     <RowIcon item={item} />
                     <span>{item.name}</span>
+                    {item.private === 1 && <Lock size={12} className="files-private-mark" aria-label="Private" />}
                     {item.favorite === 1 && <Star size={12} className="files-favorite-mark" aria-label="Favorite" />}
                   </span>
                 </td>
@@ -540,6 +702,16 @@ export function FilesView(): JSX.Element {
                           <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void toggleFavorite(item); }}>
                             <Star size={14} /> {item.favorite === 1 ? 'Unfavorite' : 'Favorite'}
                           </button>
+                          {item.kind === 'folder' && (
+                            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void togglePrivate(item); }}>
+                              <Lock size={14} /> {item.private === 1 ? 'Make public' : 'Make private'}
+                            </button>
+                          )}
+                          {item.kind === 'folder' && item.private === 1 && (
+                            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); setShareFor(item); }}>
+                              <Share2 size={14} /> Share…
+                            </button>
+                          )}
                           <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void trashItem(item); }}>
                             <Trash2 size={14} /> Move to Trash
                           </button>
@@ -595,6 +767,12 @@ export function FilesView(): JSX.Element {
               <span>Owner</span>
               <strong>{selected.owner_name ?? 'System'}</strong>
             </div>
+            {selected.kind === 'folder' && (
+              <div className="files-props-row">
+                <span>Visibility</span>
+                <strong>{selected.private === 1 ? 'Private' : 'Everyone'}</strong>
+              </div>
+            )}
             <div className="files-props-row">
               <span>Modified</span>
               <strong>{dateLabel(selected.updated_at)}</strong>
@@ -611,6 +789,16 @@ export function FilesView(): JSX.Element {
               <button type="button" className="btn ghost" onClick={() => void toggleFavorite(selected)}>
                 <Star size={14} /> {selected.favorite === 1 ? 'Unfavorite' : 'Favorite'}
               </button>
+              {selected.kind === 'folder' && !selected.deleted_at && (
+                <button type="button" className="btn ghost" onClick={() => void togglePrivate(selected)}>
+                  <Lock size={14} /> {selected.private === 1 ? 'Make public' : 'Make private'}
+                </button>
+              )}
+              {selected.kind === 'folder' && selected.private === 1 && !selected.deleted_at && (
+                <button type="button" className="btn ghost" onClick={() => setShareFor(selected)}>
+                  <Share2 size={14} /> Share…
+                </button>
+              )}
               {!selected.deleted_at ? (
                 <button type="button" className="btn danger" onClick={() => void trashItem(selected)}>
                   <Trash2 size={14} /> Move to Trash
@@ -627,6 +815,45 @@ export function FilesView(): JSX.Element {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {shareFor && (
+        <ShareDialog
+          item={shareFor}
+          onClose={() => {
+            setShareFor(null);
+            void loadItems();
+          }}
+        />
+      )}
+
+      {bgMenu && (
+        <div
+          className="files-menu files-context-menu"
+          style={{ top: bgMenu.y, left: bgMenu.x }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="files-menu-item"
+            onClick={() => {
+              setBgMenu(null);
+              setCreatingFolder(true);
+            }}
+          >
+            <FolderPlus size={14} /> New folder
+          </button>
+          <button
+            type="button"
+            className="files-menu-item"
+            onClick={() => {
+              setBgMenu(null);
+              fileInputRef.current?.click();
+            }}
+          >
+            <Upload size={14} /> Upload file
+          </button>
         </div>
       )}
     </div>

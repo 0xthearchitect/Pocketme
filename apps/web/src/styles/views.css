@@ -187,6 +187,7 @@
 .files-name-cell { display: flex; align-items: center; gap: 8px; }
 .files-name-cell svg { flex-shrink: 0; color: var(--text-dim); }
 .files-favorite-mark { color: var(--warn); fill: var(--warn); }
+.files-private-mark { color: var(--text-dim); }
 .files-row-actions { position: relative; text-align: right; }
 
 .files-menu {
@@ -213,6 +214,10 @@
 .files-menu-item:hover { background: var(--surface-hover); }
 .files-menu-item.danger { color: var(--danger); }
 
+/* Menu de contexto do fundo do explorador: posicionado no cursor (fixed),
+   ao contrário do .files-menu de linha que ancora ao botão dos 3 pontos. */
+.files-context-menu { position: fixed; right: auto; top: auto; z-index: 45; }
+
 .files-props {
   width: 240px; flex-shrink: 0;
   display: flex; flex-direction: column; gap: var(--space-3);
@@ -229,6 +234,39 @@
 .files-props-row span { color: var(--text-dim); }
 .files-props-row strong { text-align: right; word-break: break-word; }
 .files-props-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* Diálogo de partilha de uma pasta privada (overlay modal). */
+.files-share-overlay {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+  padding: var(--space-3);
+}
+.files-share-dialog {
+  width: 100%; max-width: 320px; max-height: 90vh;
+  display: flex; flex-direction: column; gap: var(--space-3);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  padding: 16px;
+  overflow-y: auto;
+}
+.files-share-head { display: flex; align-items: center; justify-content: space-between; }
+.files-share-head h3 { margin: 0; display: flex; align-items: center; gap: 6px; }
+.files-share-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.files-share-section { display: flex; flex-direction: column; gap: var(--space-1); }
+.files-share-section h4 { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.files-share-list { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; }
+.files-share-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 4px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.files-share-item:hover { background: var(--surface-hover); }
+.files-share-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 .files-preview-image { width: 100%; border-radius: var(--radius); object-fit: contain; max-height: 160px; }
 .files-preview-pdf { width: 100%; height: 160px; border: 1px solid var(--stroke-soft); border-radius: var(--radius); }

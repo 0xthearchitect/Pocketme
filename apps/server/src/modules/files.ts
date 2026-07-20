@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hasPermission, requirePermission, resolveToken } from '../core/auth.js';
 import { newId, now, type DB } from '../core/db.js';
+import { canSeeFile, fileVisibility } from '../core/file-visibility.js';
 import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
 import type { AuthUser } from '../core/types.js';
@@ -25,14 +26,14 @@ const RECENT_LIMIT = 50;
 const LARGE_FILE_BYTES = 100 * 1024 * 1024;
 
 const COLUMNS =
-  'id, parent_id, kind, name, mime, size, disk_name, owner_id, favorite, created_at, updated_at, deleted_at';
+  'id, parent_id, kind, name, mime, size, disk_name, owner_id, private, favorite, created_at, updated_at, deleted_at';
 
 /** Só para listar/procurar: junta o nome de quem é dono, para a sidebar de
  * propriedades não mostrar um uuid. As leituras internas (dono, ciclos,
  * colisão de nome) usam COLUMNS — não precisam do join. */
 const LIST_COLUMNS = `
   f.id, f.parent_id, f.kind, f.name, f.mime, f.size, f.owner_id, u.display_name AS owner_name,
-  f.favorite, f.created_at, f.updated_at, f.deleted_at
+  f.private, f.favorite, f.created_at, f.updated_at, f.deleted_at
 `;
 const LIST_FROM = 'FROM files f LEFT JOIN users u ON u.id = f.owner_id';
 
@@ -45,6 +46,7 @@ interface FileRow {
   size: number;
   disk_name: string | null;
   owner_id: string | null;
+  private: number;
   favorite: number;
   created_at: string;
   updated_at: string;
@@ -311,47 +313,59 @@ export const filesModule: AtlasModule = {
       },
       async (req, reply) => {
         const { parent_id, view } = req.query;
+        // Filtro de pastas privadas: quem só tem files:read não vê (nem sabe que
+        // existem) os itens privados que não são seus nem lhe foram partilhados.
+        const vis = fileVisibility(req.user!);
         if (view === 'recent') {
           return app.db
             .prepare(
-              `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.kind = 'file' AND f.deleted_at IS NULL ORDER BY f.updated_at DESC LIMIT ${RECENT_LIMIT}`,
+              `${vis.cte}SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.kind = 'file' AND f.deleted_at IS NULL${vis.clause} ORDER BY f.updated_at DESC LIMIT ${RECENT_LIMIT}`,
             )
-            .all();
+            .all(...vis.params);
         }
         if (view === 'favorites') {
           return withFolderSizes(
             app.db,
             app.db
-              .prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.favorite = 1 AND f.deleted_at IS NULL ORDER BY f.name`)
-              .all() as Sized[],
+              .prepare(
+                `${vis.cte}SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.favorite = 1 AND f.deleted_at IS NULL${vis.clause} ORDER BY f.name`,
+              )
+              .all(...vis.params) as Sized[],
           );
         }
         if (view === 'large') {
           return app.db
             .prepare(
-              `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.kind = 'file' AND f.deleted_at IS NULL AND f.size >= ? ORDER BY f.size DESC LIMIT ${RECENT_LIMIT}`,
+              `${vis.cte}SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.kind = 'file' AND f.deleted_at IS NULL AND f.size >= ?${vis.clause} ORDER BY f.size DESC LIMIT ${RECENT_LIMIT}`,
             )
-            .all(LARGE_FILE_BYTES);
+            .all(...vis.params, LARGE_FILE_BYTES);
         }
         if (view === 'trash') {
           return withFolderSizes(
             app.db,
             app.db
-              .prepare(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NOT NULL ORDER BY f.updated_at DESC`)
-              .all() as Sized[],
+              .prepare(
+                `${vis.cte}SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NOT NULL${vis.clause} ORDER BY f.updated_at DESC`,
+              )
+              .all(...vis.params) as Sized[],
           );
         }
         const parentId = parent_id ?? null;
         if (parentId !== null && !parentExists(app.db, parentId)) {
           return reply.code(404).send({ error: 'Folder not found' });
         }
+        // 404 (não lista vazia) quando o pai é uma pasta privada sem acesso — não
+        // confirma sequer que existe.
+        if (parentId !== null && !canSeeFile(app.db, req.user!, parentId)) {
+          return reply.code(404).send({ error: 'Folder not found' });
+        }
         return withFolderSizes(
           app.db,
           app.db
             .prepare(
-              `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.parent_id IS ? AND f.deleted_at IS NULL ORDER BY f.kind DESC, f.name`,
+              `${vis.cte}SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.parent_id IS ? AND f.deleted_at IS NULL${vis.clause} ORDER BY f.kind DESC, f.name`,
             )
-            .all(parentId) as Sized[],
+            .all(...vis.params, parentId) as Sized[],
         );
       },
     );
@@ -368,13 +382,14 @@ export const filesModule: AtlasModule = {
       },
       async (req) => {
         const escaped = req.query.q.replace(/[%_\\]/g, (c) => `\\${c}`);
+        const vis = fileVisibility(req.user!);
         return withFolderSizes(
           app.db,
           app.db
             .prepare(
-              `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NULL AND f.name LIKE ? ESCAPE '\\' ORDER BY f.name LIMIT 100`,
+              `${vis.cte}SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE f.deleted_at IS NULL AND f.name LIKE ? ESCAPE '\\'${vis.clause} ORDER BY f.name LIMIT 100`,
             )
-            .all(`%${escaped}%`) as Sized[],
+            .all(...vis.params, `%${escaped}%`) as Sized[],
         );
       },
     );
@@ -385,17 +400,20 @@ export const filesModule: AtlasModule = {
         schema: { tags: ['files'], summary: 'Espaço usado, e quantos ficheiros/pastas existem' },
         preHandler: requirePermission('files:read'),
       },
-      async () => {
+      async (req) => {
         const status = app.storage.status();
+        // Contagens só do que o utilizador vê — senão o número denunciava que
+        // existem itens escondidos. (A quota em bytes é global; fica igual.)
+        const vis = fileVisibility(req.user!);
         const fileCount = (
-          app.db.prepare(`SELECT COUNT(*) AS n FROM files WHERE kind = 'file' AND deleted_at IS NULL`).get() as {
-            n: number;
-          }
+          app.db
+            .prepare(`${vis.cte}SELECT COUNT(*) AS n FROM files f WHERE f.kind = 'file' AND f.deleted_at IS NULL${vis.clause}`)
+            .get(...vis.params) as { n: number }
         ).n;
         const folderCount = (
-          app.db.prepare(`SELECT COUNT(*) AS n FROM files WHERE kind = 'folder' AND deleted_at IS NULL`).get() as {
-            n: number;
-          }
+          app.db
+            .prepare(`${vis.cte}SELECT COUNT(*) AS n FROM files f WHERE f.kind = 'folder' AND f.deleted_at IS NULL${vis.clause}`)
+            .get(...vis.params) as { n: number }
         ).n;
         return { ...status, fileCount, folderCount };
       },
@@ -413,7 +431,7 @@ export const filesModule: AtlasModule = {
       },
       async (req, reply) => {
         const parentId = req.body.parent_id ?? null;
-        if (parentId !== null && !parentExists(app.db, parentId)) {
+        if (parentId !== null && (!parentExists(app.db, parentId) || !canSeeFile(app.db, req.user!, parentId))) {
           return reply.code(404).send({ error: 'Destination folder not found' });
         }
         if (nameTaken(app.db, parentId, req.body.name)) {
@@ -424,7 +442,7 @@ export const filesModule: AtlasModule = {
           .prepare(`INSERT INTO files (id, parent_id, kind, name, owner_id) VALUES (?, ?, 'folder', ?, ?)`)
           .run(id, parentId, req.body.name, req.user!.id);
         const data = { id, parent_id: parentId, name: req.body.name };
-        app.events.publish({ type: 'files.folder.created', permission: 'files:read', data });
+        app.events.publish({ type: 'files.folder.created', permission: 'files:read', data, visibilityItemId: id });
         return reply.code(201).send(data);
       },
     );
@@ -450,7 +468,7 @@ export const filesModule: AtlasModule = {
         if (!(file instanceof File)) return reply.code(400).send({ error: 'No file provided' });
 
         const parentId = stringField(form, 'parent_id') ?? null;
-        if (parentId !== null && !parentExists(app.db, parentId)) {
+        if (parentId !== null && (!parentExists(app.db, parentId) || !canSeeFile(app.db, req.user!, parentId))) {
           return reply.code(404).send({ error: 'Destination folder not found' });
         }
 
@@ -494,7 +512,7 @@ export const filesModule: AtlasModule = {
           .run(id, parentId, name, file.type || null, bytes.length, diskName, req.user!.id);
 
         const created = { id, parent_id: parentId, name, mime: file.type || null, size: bytes.length, owner_id: req.user!.id };
-        app.events.publish({ type: 'files.file.created', permission: 'files:read', data: created });
+        app.events.publish({ type: 'files.file.created', permission: 'files:read', data: created, visibilityItemId: id });
         return reply.code(201).send(created);
       },
     );
@@ -514,6 +532,7 @@ export const filesModule: AtlasModule = {
           | FileRow
           | undefined;
         if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
 
         if (row.kind === 'folder') {
           const entries = collectFolderFiles(app.db, row.id, row.name);
@@ -530,6 +549,7 @@ export const filesModule: AtlasModule = {
               downloaded_by: req.user!.id,
               downloaded_by_name: req.user!.displayName,
             },
+            visibilityItemId: row.id,
           });
           reply.header('content-type', 'application/zip');
           reply.header('content-disposition', contentDisposition('attachment', `${row.name}.zip`));
@@ -548,6 +568,7 @@ export const filesModule: AtlasModule = {
             downloaded_by: req.user!.id,
             downloaded_by_name: req.user!.displayName,
           },
+          visibilityItemId: row.id,
         });
         const dest = path.join(filesRoot(app.config.dbPath), row.disk_name);
         return sendFile(reply, dest, row.mime, 'attachment', row.name, req.headers.range);
@@ -565,6 +586,7 @@ export const filesModule: AtlasModule = {
           | FileRow
           | undefined;
         if (!row || row.kind !== 'file' || !row.disk_name) return reply.code(404).send({ error: 'File not found' });
+        if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
         const dest = path.join(filesRoot(app.config.dbPath), row.disk_name);
         return sendFile(reply, dest, row.mime, 'inline', row.name, req.headers.range);
       },
@@ -581,6 +603,7 @@ export const filesModule: AtlasModule = {
             name: z.string().min(1).max(255).optional(),
             parent_id: z.string().nullable().optional(),
             favorite: z.boolean().optional(),
+            private: z.boolean().optional(),
           }),
         },
         preHandler: requirePermission('files:write'),
@@ -590,7 +613,14 @@ export const filesModule: AtlasModule = {
           | FileRow
           | undefined;
         if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't modify someone else's file" });
+
+        // Só pastas podem ser privadas — a privacidade herda para dentro, e um
+        // ficheiro solto não tem subárvore para governar.
+        if (req.body.private !== undefined && row.kind !== 'folder') {
+          return reply.code(400).send({ error: 'Only folders can be made private' });
+        }
 
         const renaming = req.body.name !== undefined;
         const moving = req.body.parent_id !== undefined;
@@ -599,7 +629,7 @@ export const filesModule: AtlasModule = {
 
         if (renaming || moving) {
           if (nextParentId !== null) {
-            if (!parentExists(app.db, nextParentId)) {
+            if (!parentExists(app.db, nextParentId) || !canSeeFile(app.db, req.user!, nextParentId)) {
               return reply.code(404).send({ error: 'Destination folder not found' });
             }
             if (row.kind === 'folder' && wouldCreateCycle(app.db, row.id, nextParentId)) {
@@ -612,12 +642,13 @@ export const filesModule: AtlasModule = {
         }
 
         const favorite = req.body.favorite !== undefined ? (req.body.favorite ? 1 : 0) : row.favorite;
+        const priv = req.body.private !== undefined ? (req.body.private ? 1 : 0) : row.private;
         app.db
-          .prepare('UPDATE files SET name = ?, parent_id = ?, favorite = ?, updated_at = ? WHERE id = ?')
-          .run(nextName, nextParentId, favorite, now(), row.id);
+          .prepare('UPDATE files SET name = ?, parent_id = ?, favorite = ?, private = ?, updated_at = ? WHERE id = ?')
+          .run(nextName, nextParentId, favorite, priv, now(), row.id);
 
-        const updated = { id: row.id, parent_id: nextParentId, name: nextName, favorite: favorite === 1 };
-        app.events.publish({ type: 'files.item.updated', permission: 'files:read', data: updated });
+        const updated = { id: row.id, parent_id: nextParentId, name: nextName, favorite: favorite === 1, private: priv === 1 };
+        app.events.publish({ type: 'files.item.updated', permission: 'files:read', data: updated, visibilityItemId: row.id });
         return updated;
       },
     );
@@ -633,6 +664,7 @@ export const filesModule: AtlasModule = {
           | FileRow
           | undefined;
         if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't delete someone else's file" });
 
         const ts = now();
@@ -642,6 +674,7 @@ export const filesModule: AtlasModule = {
           type: 'files.item.deleted',
           permission: 'files:read',
           data: { id: row.id, parent_id: row.parent_id },
+          visibilityItemId: row.id,
         });
         return { ok: true };
       },
@@ -658,6 +691,7 @@ export const filesModule: AtlasModule = {
           | FileRow
           | undefined;
         if (!row) return reply.code(404).send({ error: 'File not found in Trash' });
+        if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found in Trash' });
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't restore someone else's file" });
         if (nameTaken(app.db, row.parent_id, row.name, row.id)) {
           return reply.code(409).send({ error: 'An item with that name already exists there' });
@@ -669,6 +703,7 @@ export const filesModule: AtlasModule = {
           type: 'files.item.restored',
           permission: 'files:read',
           data: { id: row.id, parent_id: row.parent_id, name: row.name },
+          visibilityItemId: row.id,
         });
         return { ok: true };
       },
@@ -684,6 +719,7 @@ export const filesModule: AtlasModule = {
         const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ?`).get(req.params.id) as FileRow | undefined;
         if (!row) return reply.code(404).send({ error: 'File not found' });
         if (!row.deleted_at) return reply.code(409).send({ error: 'Move to Trash before deleting permanently' });
+        if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't delete someone else's file" });
 
         purgeSubtree(app.db, filesRoot(app.config.dbPath), row.id);
@@ -693,6 +729,106 @@ export const filesModule: AtlasModule = {
           data: { id: row.id, parent_id: row.parent_id },
         });
         return { ok: true };
+      },
+    );
+
+    /** Candidatos para o seletor de partilha: todos os utilizadores ativos e
+     * papéis. Vive aqui (gated files:read) porque GET /users e GET /roles
+     * exigem users:read — que o dono de uma pasta (files:write) não tem. Devolve
+     * só o mínimo para desenhar as fichas, sem username/estado/papel do user. */
+    r.get(
+      '/files/share-candidates',
+      {
+        schema: { tags: ['files'], summary: 'Utilizadores e papéis para partilhar uma pasta privada' },
+        preHandler: requirePermission('files:read'),
+      },
+      async () => {
+        const users = app.db
+          .prepare(
+            `SELECT id, display_name, avatar_color, avatar_image FROM users WHERE deleted_at IS NULL ORDER BY display_name`,
+          )
+          .all();
+        const roles = app.db.prepare(`SELECT id, name FROM roles ORDER BY name`).all();
+        return { users, roles };
+      },
+    );
+
+    r.get(
+      '/files/:id/shares',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Com quem uma pasta privada está partilhada',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('files:read'),
+      },
+      async (req, reply) => {
+        const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ?`).get(req.params.id) as FileRow | undefined;
+        if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't manage this item's sharing" });
+
+        const users = app.db
+          .prepare(
+            `SELECT u.id, u.display_name FROM file_shares s JOIN users u ON u.id = s.user_id
+             WHERE s.file_id = ? AND s.user_id IS NOT NULL ORDER BY u.display_name`,
+          )
+          .all(row.id);
+        const roles = app.db
+          .prepare(
+            `SELECT r.id, r.name FROM file_shares s JOIN roles r ON r.id = s.role_id
+             WHERE s.file_id = ? AND s.role_id IS NOT NULL ORDER BY r.name`,
+          )
+          .all(row.id);
+        return { private: row.private === 1, users, roles };
+      },
+    );
+
+    r.put(
+      '/files/:id/shares',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Definir a lista de partilha (substitui o conjunto)',
+          params: z.object({ id: z.string() }),
+          body: z.object({ user_ids: z.array(z.string()).default([]), role_ids: z.array(z.string()).default([]) }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ?`).get(req.params.id) as FileRow | undefined;
+        if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't manage this item's sharing" });
+
+        const userIds = [...new Set(req.body.user_ids)];
+        const roleIds = [...new Set(req.body.role_ids)];
+        for (const uid of userIds) {
+          const ok = app.db.prepare('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL').get(uid) != null;
+          if (!ok) return reply.code(400).send({ error: `Unknown user: ${uid}` });
+        }
+        for (const rid of roleIds) {
+          const ok = app.db.prepare('SELECT 1 FROM roles WHERE id = ?').get(rid) != null;
+          if (!ok) return reply.code(400).send({ error: `Unknown role: ${rid}` });
+        }
+
+        const replace = app.db.transaction(() => {
+          app.db.prepare('DELETE FROM file_shares WHERE file_id = ?').run(row.id);
+          const insUser = app.db.prepare('INSERT INTO file_shares (file_id, user_id) VALUES (?, ?)');
+          const insRole = app.db.prepare('INSERT INTO file_shares (file_id, role_id) VALUES (?, ?)');
+          for (const uid of userIds) insUser.run(row.id, uid);
+          for (const rid of roleIds) insRole.run(row.id, rid);
+        });
+        replace();
+
+        // Aviso aos envolvidos que a partilha mudou — filtrado por visibilidade
+        // como os restantes eventos, para não vazar a existência da pasta.
+        app.events.publish({
+          type: 'files.item.updated',
+          permission: 'files:read',
+          data: { id: row.id, parent_id: row.parent_id, name: row.name },
+          visibilityItemId: row.id,
+        });
+        return { ok: true, users: userIds.length, roles: roleIds.length };
       },
     );
   },

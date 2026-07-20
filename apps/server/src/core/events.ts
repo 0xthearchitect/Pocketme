@@ -8,6 +8,13 @@ export interface AtlasEvent {
   type: string;
   permission: string;
   data: unknown;
+  /**
+   * Id de um item do módulo Files cuja visibilidade também limita a entrega:
+   * mesmo que o utilizador tenha a `permission`, o evento só lhe chega se puder
+   * ver esse item (core/file-visibility.ts). Serve para não vazar a existência
+   * de uma pasta/ficheiro privado por via do canal em tempo real (ws.ts).
+   */
+  visibilityItemId?: string;
 }
 
 export class EventBus {

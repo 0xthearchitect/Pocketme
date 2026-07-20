@@ -325,3 +325,48 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 }
 .palette-item .sub { color: var(--text-dim); font-size: 12px; margin-left: auto; }
 .palette-item:hover, .palette-item.selected { background: var(--surface-hover); }
+
+/* Select temático (src/Select.tsx) — substitui o <select> nativo, cuja lista o
+   SO desenha sem tema. A lista abre num portal com posição fixed (ver o .tsx),
+   por isso .ui-select-menu não precisa de position aqui. */
+.ui-select { position: relative; display: inline-block; }
+.ui-select.block { display: block; }
+.ui-select-trigger {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-width: 120px; width: 100%;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.ui-select-trigger:hover:not(:disabled) { background: var(--surface-hover); }
+.ui-select-trigger[aria-expanded='true'] { border-color: var(--accent); }
+.ui-select-trigger:disabled { opacity: 0.55; cursor: default; }
+.ui-select-trigger svg { color: var(--text-dim); flex-shrink: 0; }
+.ui-select-menu {
+  z-index: 60;
+  display: flex; flex-direction: column;
+  max-height: 260px; overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  padding: 4px;
+}
+.ui-select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 10px;
+  border: 0; background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-align: left;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.ui-select-option:hover { background: var(--surface-hover); }
+.ui-select-option.active { color: var(--accent); }
+.ui-select-option.active svg { color: var(--accent); }
