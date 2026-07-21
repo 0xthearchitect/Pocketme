@@ -143,6 +143,53 @@ describe('Services — centro de aplicações', () => {
     expect(bogus.statusCode).toBe(401);
   });
 
+  it('integrações de rede: reverse-proxy vem ligada do catálogo, e alternam-se', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const inst = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'forgejo', name: 'Fj' } })
+    ).json();
+    expect(inst.reverseProxy).toBe(true); // o catálogo liga-a por omissão
+    expect(inst.publicAccess).toBe(false);
+
+    // Ligar public-access.
+    const pub = await app.inject({
+      method: 'PATCH',
+      url: `/services/${inst.id}/integrations`,
+      headers: auth(token),
+      payload: { integrations: [...inst.integrations, 'public-access'] },
+    });
+    expect(pub.statusCode).toBe(200);
+    expect(pub.json().publicAccess).toBe(true);
+    expect(pub.json().reverseProxy).toBe(true); // continua ligada
+
+    // Desligar reverse-proxy (mantendo public-access).
+    const noproxy = await app.inject({
+      method: 'PATCH',
+      url: `/services/${inst.id}/integrations`,
+      headers: auth(token),
+      payload: { integrations: ['public-access'] },
+    });
+    expect(noproxy.json().reverseProxy).toBe(false);
+    expect(noproxy.json().publicAccess).toBe(true);
+  });
+
+  it('alterar integrações exige services:write — o member leva 403', async () => {
+    app = await makeApp();
+    const adminToken = await bootstrapAdmin(app);
+    const memberToken = await createUserAs(app, adminToken, 'member1', 'member');
+    const inst = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(adminToken), payload: { slug: 'forgejo', name: 'Fj' } })
+    ).json();
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/services/${inst.id}/integrations`,
+      headers: auth(memberToken),
+      payload: { integrations: ['public-access'] },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
   it('o reverse-proxy autentica antes de olhar o alvo: com sessão mas sem container, 404 (não revela existência a quem não entra)', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);

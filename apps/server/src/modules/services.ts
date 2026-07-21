@@ -128,7 +128,7 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     description:
       'Git repositories, issues and CI on your own server — light, fast and independent. Your self-hosted alternative to GitHub.',
     tags: ['git', 'code', 'ci', 'forge'],
-    integrations: ['files', 'dashboard', 'notifications', 'backups'],
+    integrations: ['files', 'dashboard', 'notifications', 'backups', 'reverse-proxy'],
     addsPage: { label: 'Git', icon: '💻' },
     changelog: 'Security fixes, improvements to the code editor and CI actions.',
   },
@@ -164,6 +164,9 @@ interface InstanceConfig {
   integrations?: string[];
   /** Porta do host alocada na instalação (para o URL e o mapeamento -p). */
   hostPort?: number;
+  /** Marca que a instância já passou pela migração das integrações de rede
+   *  (reverse-proxy/public-access). Ver a migração no register(). */
+  netMigrated?: boolean;
 }
 
 function parseConfig(raw: string): InstanceConfig {
@@ -173,6 +176,23 @@ function parseConfig(raw: string): InstanceConfig {
     return {};
   }
 }
+
+/**
+ * As duas integrações de rede, que decidem COMO se chega à app:
+ *
+ * - `reverse-proxy` (por omissão ligada): a app é servida pelo proxy
+ *   autenticado do Pocketme (service-proxy.ts) em /services/:id/app/*, atrás do
+ *   login. É o que faz o botão Open funcionar.
+ * - `public-access` (por omissão desligada): o container liga-se a 0.0.0.0 em
+ *   vez de 127.0.0.1 — fica alcançável diretamente na LAN por IP:porta, SEM
+ *   passar pelo login do Pocketme. Sem ela, o container fica preso ao loopback.
+ *
+ * As outras integrações da lista são, por agora, decorativas (ver a resposta
+ * ao utilizador): só estas duas e a `dashboard` têm efeito no código.
+ */
+const isProxied = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('reverse-proxy');
+const isPublic = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('public-access');
+const bindAddressFor = (cfg: InstanceConfig): string => (isPublic(cfg) ? '0.0.0.0' : '127.0.0.1');
 
 const isTransitional = (status: string): boolean =>
   status === 'installing' || status === 'updating' || status === 'error';
@@ -218,6 +238,11 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     website: app?.website ?? null,
     port,
     openPath,
+    // Estado das duas integrações de rede, para a UI as mostrar e alternar.
+    // publicAccess=true → o container está exposto na LAN (0.0.0.0), sem login;
+    // reverseProxy=true → alcançável pelo proxy autenticado do Pocketme.
+    reverseProxy: isProxied(cfg),
+    publicAccess: isPublic(cfg),
     status: row.status,
     version: row.version,
     latestVersion: latest,
@@ -277,7 +302,9 @@ export const servicesModule: AtlasModule = {
      */
     const view = async (row: ServiceRow, live = false): Promise<Record<string, unknown>> => {
       const appMeta = BY_SLUG.get(row.slug);
-      const proxied = useDocker && !!appMeta?.docker;
+      // "Proxied" (há um Open pelo Pocketme) exige runtime real E a integração
+      // reverse-proxy ligada. Sem ela, a app não é servida pelo proxy.
+      const proxied = useDocker && !!appMeta?.docker && isProxied(parseConfig(row.config));
       const base = presentModeled(row, proxied);
       if (!useDocker || !appMeta?.docker || isTransitional(row.status)) return base;
 
@@ -315,9 +342,11 @@ export const servicesModule: AtlasModule = {
         image,
         ports: [[hostPort, d.port]],
         volumes: [[volumeName(row), d.volumePath]],
-        // O container liga-se só ao loopback: a app não é alcançável da LAN, só
-        // pelo reverse-proxy autenticado do Pocketme (service-proxy.ts).
-        bindAddress: '127.0.0.1',
+        // Bind do container: 127.0.0.1 (privado, só pelo proxy) por omissão, ou
+        // 0.0.0.0 quando a integração public-access está ligada — aí a app fica
+        // exposta na LAN por IP:porta, sem login. Baked no container, por isso
+        // mudar o public-access obriga a recriá-lo (ver PATCH .../integrations).
+        bindAddress: bindAddressFor(parseConfig(row.config)),
         env: {
           ...(d.env ?? {}),
           // A app corre ATRÁS do reverse-proxy, num sub-path por instância. O
@@ -340,16 +369,42 @@ export const servicesModule: AtlasModule = {
       });
     };
 
-    // Reverse-proxy autenticado: o único caminho de fora até um container (que
-    // está preso ao loopback). Mapeia a instância → porta de loopback; sem
-    // Docker ou sem container, a instância não é reencaminhável.
+    // Migração das integrações de rede (uma vez por instância): antes destas
+    // integrações, um container era SEMPRE loopback + proxy. Marca-se essas
+    // instâncias legadas com 'reverse-proxy' para o toggle refletir o que já
+    // tinham, e com netMigrated para não voltar a mexer (senão desligar o
+    // reverse-proxy seria desfeito no arranque seguinte).
+    if (useDocker) {
+      const rows = db.prepare('SELECT id, slug, config FROM services').all() as {
+        id: string;
+        slug: string;
+        config: string;
+      }[];
+      for (const r of rows) {
+        const cfg = parseConfig(r.config);
+        if (cfg.netMigrated) continue;
+        if (BY_SLUG.get(r.slug)?.docker) {
+          const ints = new Set(cfg.integrations ?? []);
+          ints.add('reverse-proxy');
+          cfg.integrations = [...ints];
+        }
+        cfg.netMigrated = true;
+        db.prepare('UPDATE services SET config = ? WHERE id = ?').run(JSON.stringify(cfg), r.id);
+      }
+    }
+
+    // Reverse-proxy autenticado: o caminho de fora até um container privado.
+    // Mapeia a instância → porta de loopback; devolve null (→ 404 no proxy) sem
+    // Docker, sem container, ou com a integração reverse-proxy desligada.
     registerServiceProxy(app, {
       targetPort: (id) => {
         const row = getRow(id);
         if (!row) return null;
         const appMeta = BY_SLUG.get(row.slug);
         if (!useDocker || !appMeta?.docker) return null;
-        return parseConfig(row.config).hostPort ?? null;
+        const cfg = parseConfig(row.config);
+        if (!isProxied(cfg)) return null;
+        return cfg.hostPort ?? null;
       },
     });
 
@@ -568,6 +623,59 @@ export const servicesModule: AtlasModule = {
           row.id,
         );
         return view(getRow(row.id)!);
+      },
+    );
+
+    // Alternar as integrações de uma instância. Só as de rede (reverse-proxy,
+    // public-access) têm efeito hoje; guardam-se todas, e mudar o public-access
+    // recria o container (o bind 127.0.0.1↔0.0.0.0 é baked), preservando o
+    // volume e repondo o estado running/stopped anterior. Mudar o reverse-proxy
+    // é imediato (o proxy lê a config a cada pedido, ver targetPort).
+    r.patch(
+      '/services/:id/integrations',
+      {
+        schema: {
+          tags: ['services'],
+          summary: 'Toggle an instance\'s integrations (network exposure)',
+          params: z.object({ id: z.string() }),
+          body: z.object({ integrations: z.array(z.string()) }),
+        },
+        preHandler: requirePermission('services:write'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        const appMeta = BY_SLUG.get(row.slug);
+        const real = useDocker && !!appMeta?.docker;
+
+        const cfg = parseConfig(row.config);
+        const wasPublic = isPublic(cfg);
+        cfg.integrations = req.body.integrations.filter((i) => INTEGRATIONS_ALL.includes(i));
+        db.prepare('UPDATE services SET config = ?, updated_at = ? WHERE id = ?').run(
+          JSON.stringify(cfg),
+          now(),
+          row.id,
+        );
+
+        // public-access mudou → o container tem de ser recriado para reatar-se
+        // ao novo endereço (0.0.0.0 ↔ 127.0.0.1). Só se existir container real.
+        if (real && wasPublic !== isPublic(cfg) && !isTransitional(row.status)) {
+          const cn = containerName(row);
+          const ins = await inspectContainer(cn);
+          if (ins.exists) {
+            const fresh = getRow(row.id)!; // config já atualizada → novo bind
+            const hostPort = cfg.hostPort ?? appMeta!.docker!.port;
+            await provision(fresh, row.version, hostPort).catch((err) =>
+              app.log.error({ err, id: row.id }, 'services: rebind falhou'),
+            );
+            // provision recria E arranca; se estava parado, volta a parar.
+            if (row.status === 'stopped') await stopContainer(cn).catch(() => {});
+          }
+        }
+
+        const data = await view(getRow(row.id)!);
+        publish('services.changed', data);
+        return data;
       },
     );
 

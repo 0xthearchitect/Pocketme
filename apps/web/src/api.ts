@@ -34,6 +34,27 @@ export const serviceProxyUrl = (openPath: string | null | undefined): string | n
   return `${getServerUrl()}${openPath}?token=${getToken() ?? ''}`;
 };
 
+/**
+ * URL de acesso DIRETO a um serviço com public-access ligado: o container está
+ * exposto na LAN em IP:porta, sem passar pelo Pocketme nem pelo login. Usa o
+ * mesmo host por onde este cliente chegou ao servidor (localhost para o dono, o
+ * IP do servidor pela LAN), nunca hardcode localhost — senão o link de um
+ * cliente remoto abria o localhost dele. null sem porta (sem container).
+ */
+export const serviceDirectUrl = (port: number | null | undefined): string | null => {
+  if (!port) return null;
+  const base = getServerUrl();
+  let host = location.hostname || 'localhost';
+  if (base) {
+    try {
+      host = new URL(base).hostname;
+    } catch {
+      /* base malformado — fica o location.hostname */
+    }
+  }
+  return `http://${host}:${port}`;
+};
+
 /** true quando a app não é servida pelo servidor Pocketme (ex.: Tauri). */
 export const needsServerUrl = (): boolean =>
   '__TAURI_INTERNALS__' in window ||

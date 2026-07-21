@@ -303,6 +303,37 @@
 .svc-integ.pick:hover { background: var(--surface-hover); }
 .svc-integ.pick.on { border-color: var(--accent); color: var(--text); }
 
+/* Acesso à rede: a frase de estado + os dois toggles reais (RP / public). */
+.svc-net-note {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 0 0 var(--space-3); font-size: var(--fs-sm); color: var(--text-dim);
+  padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-1);
+}
+.svc-net-note svg { flex-shrink: 0; margin-top: 2px; }
+.svc-net-note.ok { color: var(--text); }
+.svc-net-note.warn {
+  color: var(--text);
+  background: color-mix(in srgb, var(--warn, #d98a3d) 14%, transparent);
+}
+.svc-net-note code { font-family: var(--font-mono, monospace); font-size: 0.92em; }
+
+.svc-net-toggles { display: flex; flex-direction: column; gap: 8px; }
+.svc-net-toggle {
+  display: flex; align-items: flex-start; gap: 10px; text-align: left;
+  padding: 10px 12px; border-radius: var(--radius-md);
+  border: 1px solid var(--stroke-soft); background: transparent; cursor: pointer;
+  color: var(--text-dim);
+}
+.svc-net-toggle:hover:not(:disabled) { background: var(--surface-hover); }
+.svc-net-toggle:disabled { cursor: default; opacity: 0.6; }
+.svc-net-toggle.on { border-color: var(--accent); color: var(--text); }
+.svc-net-toggle.on .svc-integ-box { background: var(--accent); border-color: var(--accent); }
+.svc-net-toggle.danger.on { border-color: color-mix(in srgb, var(--warn, #d98a3d) 70%, var(--stroke)); }
+.svc-net-toggle.danger.on .svc-integ-box { background: var(--warn, #d98a3d); border-color: var(--warn, #d98a3d); }
+.svc-net-toggle-text { display: flex; flex-direction: column; gap: 2px; }
+.svc-net-toggle-label { font-size: var(--fs-sm); font-weight: 600; }
+.svc-net-toggle-desc { font-size: var(--fs-xs, 12px); color: var(--text-dim); }
+
 .svc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .svc-inst-link {
   display: flex; align-items: center; gap: 8px; width: 100%;

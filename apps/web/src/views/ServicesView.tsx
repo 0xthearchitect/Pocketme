@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { api, can, serviceProxyUrl, type Me } from '../api';
+import { api, can, serviceDirectUrl, serviceProxyUrl, type Me } from '../api';
 import { AppLogo } from '../appLogos';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
@@ -66,6 +66,11 @@ interface Installed {
   website: string | null;
   /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
   openPath: string | null;
+  /** Alcançável pelo proxy autenticado do Pocketme (integração reverse-proxy). */
+  reverseProxy: boolean;
+  /** Exposto diretamente na LAN (0.0.0.0), sem login (integração public-access). */
+  publicAccess: boolean;
+  port: number | null;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
   latestVersion: string;
@@ -816,6 +821,41 @@ function ServiceDetail({
     await api('PATCH', `/services/${id}/favorite`, { favorite: !svc.favorite });
     await Promise.all([load(), onChanged()]);
   };
+  // Alternar uma integração de rede. Ligar o public-access expõe a app sem
+  // login, por isso pede confirmação; desligar o reverse-proxy corta o Open,
+  // por isso avisa também. Recriar o container (public-access) pode demorar um
+  // instante — daí o busy.
+  const toggleIntegration = async (key: 'reverse-proxy' | 'public-access'): Promise<void> => {
+    if (!svc) return;
+    const turningOn = !svc.integrations.includes(key);
+    if (key === 'public-access' && turningOn) {
+      if (!confirm(
+        `Expose "${svc.name}" directly on the network?\n\n` +
+          'Anyone who can reach this computer\'s IP and port will open the app WITHOUT signing in to Pocketme. ' +
+          'Only do this if the app has its own login or is meant to be public.',
+      )) return;
+    }
+    if (key === 'reverse-proxy' && !turningOn) {
+      if (!confirm(
+        `Stop serving "${svc.name}" through Pocketme?\n\n` +
+          'The "Open" button will stop working. The app will only be reachable if Public Access is on, ' +
+          'or directly from this computer.',
+      )) return;
+    }
+    const next = turningOn
+      ? [...svc.integrations, key]
+      : svc.integrations.filter((k) => k !== key);
+    setBusy(true);
+    setError('');
+    try {
+      await api('PATCH', `/services/${id}/integrations`, { integrations: next });
+      await Promise.all([load(), onChanged()]);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const uninstall = async (): Promise<void> => {
     if (!svc) return;
     if (!confirm(`Uninstall "${svc.name}"? This instance's data will be removed.`)) return;
@@ -831,6 +871,7 @@ function ServiceDetail({
 
   const running = svc ? svc.status === 'running' || svc.status === 'updating' : false;
   const url = serviceProxyUrl(svc?.openPath ?? null);
+  const directUrl = svc?.publicAccess ? serviceDirectUrl(svc.port) : null;
 
   return (
     <Overlay onClose={onClose}>
@@ -901,6 +942,17 @@ function ServiceDetail({
                 <ExternalLink size={14} aria-hidden /> Open
               </button>
             )}
+            {directUrl && !url && (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!running}
+                title={running ? 'Open the app directly (public — no sign-in)' : 'Start the app to open it'}
+                onClick={() => void openExternal(directUrl)}
+              >
+                <ExternalLink size={14} aria-hidden /> Open
+              </button>
+            )}
             {canWrite &&
               (svc.status === 'running' ? (
                 <button type="button" className="btn" disabled={busy || transitional} onClick={() => void act('stop')}><Square size={14} aria-hidden /> Stop</button>
@@ -917,24 +969,41 @@ function ServiceDetail({
             )}
           </div>
 
-          {url && (
-            <p className="svc-detail-url">
-              <ShieldCheck size={13} aria-hidden /> Protected — reachable only through Pocketme, after signing in. Not exposed on the network.
-              {!running && <span className="svc-url-note"> · the app is stopped</span>}
-            </p>
-          )}
+          <section className="svc-detail-section">
+            <h3>Network access</h3>
+            <NetworkNote reverseProxy={svc.reverseProxy} publicAccess={svc.publicAccess} directUrl={directUrl} />
+            <div className="svc-net-toggles">
+              <NetToggle
+                label="Reverse Proxy"
+                desc="Reachable through Pocketme at the Open button, behind sign-in."
+                on={svc.reverseProxy}
+                disabled={!canWrite || busy || transitional}
+                onToggle={() => void toggleIntegration('reverse-proxy')}
+              />
+              <NetToggle
+                label="Public Access"
+                desc="Exposed directly on the network (IP:port), without signing in."
+                on={svc.publicAccess}
+                disabled={!canWrite || busy || transitional}
+                onToggle={() => void toggleIntegration('public-access')}
+                danger
+              />
+            </div>
+          </section>
 
           <section className="svc-detail-section">
             <h3>Integrations</h3>
             <div className="svc-integrations">
-              {Object.entries(INTEGRATION_LABELS).map(([key, label]) => {
-                const on = svc.integrations.includes(key);
-                return (
-                  <span key={key} className={`svc-integ ${on ? 'on' : ''}`}>
-                    <span className="svc-integ-box" aria-hidden>{on && <Check size={12} strokeWidth={3} />}</span> {label}
-                  </span>
-                );
-              })}
+              {Object.entries(INTEGRATION_LABELS)
+                .filter(([key]) => key !== 'reverse-proxy' && key !== 'public-access')
+                .map(([key, label]) => {
+                  const on = svc.integrations.includes(key);
+                  return (
+                    <span key={key} className={`svc-integ ${on ? 'on' : ''}`}>
+                      <span className="svc-integ-box" aria-hidden>{on && <Check size={12} strokeWidth={3} />}</span> {label}
+                    </span>
+                  );
+                })}
             </div>
           </section>
 
@@ -1151,6 +1220,74 @@ function InstallWizard({
         </footer>
       </div>
     </Overlay>
+  );
+}
+
+// ── Acesso à rede (reverse-proxy / public-access) ────────────────────────────
+
+/** Uma frase que descreve, sem rodeios, quem chega à app com o modo atual. */
+function NetworkNote({
+  reverseProxy,
+  publicAccess,
+  directUrl,
+}: {
+  reverseProxy: boolean;
+  publicAccess: boolean;
+  directUrl: string | null;
+}): JSX.Element {
+  if (publicAccess) {
+    return (
+      <p className="svc-net-note warn" role="note">
+        <Globe size={14} aria-hidden /> Exposed on the network — anyone who reaches{' '}
+        {directUrl ? <code>{directUrl.replace(/^https?:\/\//, '')}</code> : "this computer's IP and port"} opens it{' '}
+        <strong>without signing in</strong>.
+        {reverseProxy && ' It is also reachable through Pocketme, with sign-in.'}
+      </p>
+    );
+  }
+  if (reverseProxy) {
+    return (
+      <p className="svc-net-note ok" role="note">
+        <ShieldCheck size={14} aria-hidden /> Protected — reachable only through Pocketme, after signing in. Not exposed on the network.
+      </p>
+    );
+  }
+  return (
+    <p className="svc-net-note" role="note">
+      <ShieldCheck size={14} aria-hidden /> Private — reachable only from this computer. Not through Pocketme, not on the network.
+    </p>
+  );
+}
+
+function NetToggle({
+  label,
+  desc,
+  on,
+  disabled,
+  onToggle,
+  danger,
+}: {
+  label: string;
+  desc: string;
+  on: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  danger?: boolean;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      className={`svc-net-toggle ${on ? 'on' : ''} ${danger && on ? 'danger' : ''}`}
+      disabled={disabled}
+      onClick={onToggle}
+      aria-pressed={on}
+    >
+      <span className="svc-integ-box" aria-hidden>{on && <Check size={12} strokeWidth={3} />}</span>
+      <span className="svc-net-toggle-text">
+        <span className="svc-net-toggle-label">{label}</span>
+        <span className="svc-net-toggle-desc">{desc}</span>
+      </span>
+    </button>
   );
 }
 
