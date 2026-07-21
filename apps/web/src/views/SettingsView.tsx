@@ -124,10 +124,10 @@ function StorageSection({ me }: { me: Me }): JSX.Element {
   const level = status.full ? 'full' : fraction >= WARN_AT ? 'warn' : 'ok';
 
   return (
-    <Section title="Storage" hint="How much of this computer Pocketme may use.">
+    <Section title="Storage" hint="Disk budget for Pocketme's own data — its database and the Files you upload. Installed services keep their own data on disk, managed separately from this limit.">
       <div className="storage-meter">
         <div className="meter-head">
-          <span>Used by Pocketme</span>
+          <span>Used by Pocketme (app data)</span>
           <strong>
             {formatBytes(status.used)}
             {status.limit !== null && (

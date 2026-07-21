@@ -1040,7 +1040,7 @@ function StoreDetail({
 
 // ── Assistente de instalação ─────────────────────────────────────────────────
 
-const WIZARD_STEPS = ['Name', 'Storage', 'Integrations', 'Confirm'];
+const WIZARD_STEPS = ['Name', 'Integrations', 'Confirm'];
 
 function InstallWizard({
   app,
@@ -1053,7 +1053,6 @@ function InstallWizard({
 }): JSX.Element {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(app.name);
-  const [storageGb, setStorageGb] = useState(50);
   const [integrations, setIntegrations] = useState<string[]>(app.integrations);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -1105,15 +1104,6 @@ function InstallWizard({
           )}
           {step === 1 && (
             <div>
-              <label className="field">
-                <span className="label-text">Reserved storage: {storageGb} GB</span>
-                <input type="range" min={5} max={500} step={5} value={storageGb} onChange={(e) => setStorageGb(Number(e.target.value))} style={{ width: '100%' }} />
-              </label>
-              <p className="svc-hint">Pocketme reserves this space for the app's data. You can change it later.</p>
-            </div>
-          )}
-          {step === 2 && (
-            <div>
               <p className="svc-hint" style={{ marginBottom: 12 }}>Connect this app to the rest of Pocketme:</p>
               <div className="svc-integrations pick">
                 {app.integrations.map((key) => {
@@ -1127,17 +1117,17 @@ function InstallWizard({
               </div>
             </div>
           )}
-          {step === 3 && (
+          {step === 2 && (
             <div className="svc-confirm">
               <div className="svc-confirm-row"><span>App</span><strong>{app.name} v{app.version}</strong></div>
               <div className="svc-confirm-row"><span>Name</span><strong>{name}</strong></div>
-              <div className="svc-confirm-row"><span>Storage</span><strong>{storageGb} GB</strong></div>
               <div className="svc-confirm-row">
                 <span>Integrations</span>
                 <strong>{integrations.length ? integrations.map((k) => INTEGRATION_LABELS[k] ?? k).join(', ') : 'none'}</strong>
               </div>
               <p className="svc-hint" style={{ marginTop: 12 }}>
-                Pocketme handles installation automatically — no Docker, no commands.
+                Pocketme handles installation automatically — no Docker, no commands. The app stores its
+                own data on disk, managed separately from the Pocketme app-data limit in Settings.
               </p>
             </div>
           )}
