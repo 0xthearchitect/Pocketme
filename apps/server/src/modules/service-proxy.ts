@@ -67,9 +67,13 @@ export interface ServiceProxyDeps {
  */
 export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDeps): void {
   void app.register(async (scope) => {
-    // Sem isto, um POST de login (application/x-www-form-urlencoded) batia num
-    // 415: o Fastify só traz parsers de json/text. Deixamos o corpo intacto
-    // (não o lemos aqui) para o reencaminhar como stream.
+    // O corpo de QUALQUER pedido tem de chegar intacto ao upstream. Um parser
+    // que o leia (o JSON embutido do Fastify, o multipart do módulo Files, …)
+    // consome o stream e o reencaminhamento falha — reproduzido: um POST de
+    // JSON pelo proxy dava 502 no sidecar Bun (o wizard do Jellyfin), enquanto
+    // o urlencoded passava por cair no catch-all. removeAll limpa os herdados;
+    // o catch-all `*` fica com tudo, sem ler nada, deixando o corpo para stream.
+    scope.removeAllContentTypeParsers();
     scope.addContentTypeParser('*', (_req, payload, done) => done(null, payload));
 
     const handler = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
