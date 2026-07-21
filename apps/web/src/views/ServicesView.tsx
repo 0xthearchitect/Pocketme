@@ -70,6 +70,10 @@ interface Installed {
   reverseProxy: boolean;
   /** Exposto diretamente na LAN (0.0.0.0), sem login (integração public-access). */
   publicAccess: boolean;
+  /** A app suporta uma pasta partilhada com o Files (declara filesMount). */
+  supportsFilesShare: boolean;
+  /** A pasta partilhada com o Files está ligada nesta instância. */
+  filesShare: boolean;
   port: number | null;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
@@ -825,7 +829,7 @@ function ServiceDetail({
   // login, por isso pede confirmação; desligar o reverse-proxy corta o Open,
   // por isso avisa também. Recriar o container (public-access) pode demorar um
   // instante — daí o busy.
-  const toggleIntegration = async (key: 'reverse-proxy' | 'public-access'): Promise<void> => {
+  const toggleIntegration = async (key: 'reverse-proxy' | 'public-access' | 'files'): Promise<void> => {
     if (!svc) return;
     const turningOn = !svc.integrations.includes(key);
     if (key === 'public-access' && turningOn) {
@@ -991,11 +995,26 @@ function ServiceDetail({
             </div>
           </section>
 
+          {svc.supportsFilesShare && (
+            <section className="svc-detail-section">
+              <h3>Files</h3>
+              <div className="svc-net-toggles">
+                <NetToggle
+                  label="Files library"
+                  desc="Share a folder with the Files app — it shows up under Services in Files, both sides see the same files."
+                  on={svc.filesShare}
+                  disabled={!canWrite || busy || transitional}
+                  onToggle={() => void toggleIntegration('files')}
+                />
+              </div>
+            </section>
+          )}
+
           <section className="svc-detail-section">
             <h3>Integrations</h3>
             <div className="svc-integrations">
               {Object.entries(INTEGRATION_LABELS)
-                .filter(([key]) => key !== 'reverse-proxy' && key !== 'public-access')
+                .filter(([key]) => key !== 'reverse-proxy' && key !== 'public-access' && !(key === 'files' && svc.supportsFilesShare))
                 .map(([key, label]) => {
                   const on = svc.integrations.includes(key);
                   return (

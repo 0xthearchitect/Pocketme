@@ -1,4 +1,5 @@
 import {
+  Boxes,
   ChevronRight,
   Download,
   File,
@@ -236,6 +237,9 @@ function ShareDialog({ item, onClose }: { item: FileItem; onClose: () => void })
 export function FilesView(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   const [view, setView] = useState<ViewMode>('browse');
+  // A view "Services" é um browser à parte (pastas reais montadas nos serviços),
+  // não a árvore da tabela `files`; quando ligada, substitui o explorador.
+  const [servicesMode, setServicesMode] = useState(false);
   const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: 'Home' }]);
   const [items, setItems] = useState<FileItem[]>([]);
   const [storage, setStorage] = useState<StorageInfo | null>(null);
@@ -344,12 +348,14 @@ export function FilesView(): JSX.Element {
   };
 
   const openQuickAccess = (key: ViewMode): void => {
+    setServicesMode(false);
     setSearchResults(null);
     setQuery('');
     setView(key);
   };
 
   const openDownloads = (): void => {
+    setServicesMode(false);
     setSearchResults(null);
     setQuery('');
     setView('browse');
@@ -495,8 +501,9 @@ export function FilesView(): JSX.Element {
       <div className="files-rail">
         <button
           type="button"
-          className={`nav-item ${view === 'browse' && parentId === null ? 'active' : ''}`}
+          className={`nav-item ${!servicesMode && view === 'browse' && parentId === null ? 'active' : ''}`}
           onClick={() => {
+            setServicesMode(false);
             setSearchResults(null);
             setQuery('');
             setView('browse');
@@ -510,7 +517,7 @@ export function FilesView(): JSX.Element {
           <button
             key={entry.key}
             type="button"
-            className={`nav-item ${view === entry.key ? 'active' : ''}`}
+            className={`nav-item ${!servicesMode && view === entry.key ? 'active' : ''}`}
             onClick={() => openQuickAccess(entry.key)}
           >
             {entry.key === 'trash' ? <Trash2 size={15} aria-hidden /> : <Star size={15} aria-hidden />}
@@ -519,11 +526,23 @@ export function FilesView(): JSX.Element {
         ))}
         <button
           type="button"
-          className={`nav-item ${view === 'browse' && parentId === DOWNLOADS_ID ? 'active' : ''}`}
+          className={`nav-item ${!servicesMode && view === 'browse' && parentId === DOWNLOADS_ID ? 'active' : ''}`}
           onClick={openDownloads}
         >
           <Download size={15} aria-hidden />
           <span>Downloads</span>
+        </button>
+        <button
+          type="button"
+          className={`nav-item ${servicesMode ? 'active' : ''}`}
+          onClick={() => {
+            setSearchResults(null);
+            setQuery('');
+            setServicesMode(true);
+          }}
+        >
+          <Boxes size={15} aria-hidden />
+          <span>Services</span>
         </button>
 
         {storage && (
@@ -551,6 +570,10 @@ export function FilesView(): JSX.Element {
         )}
       </div>
 
+      {servicesMode ? (
+        <ServicesFiles write={write} />
+      ) : (
+      <>
       <div
         className="files-explorer"
         onContextMenu={(event) => {
@@ -855,6 +878,249 @@ export function FilesView(): JSX.Element {
             <Upload size={14} /> Upload file
           </button>
         </div>
+      )}
+      </>
+      )}
+    </div>
+  );
+}
+
+// ── View "Services": browser das pastas partilhadas com cada serviço ─────────
+//
+// Fonte de dados à parte da tabela `files`: lê/escreve as pastas reais montadas
+// nos containers (rotas /files/services* no servidor). Sem Trash/partilha — é
+// uma pasta partilhada ao nível do serviço. Reutiliza o CSS do explorador.
+
+interface ServiceShareEntry {
+  name: string;
+  kind: 'file' | 'folder';
+  size: number;
+  modified: string;
+}
+
+function ServicesFiles({ write }: { write: boolean }): JSX.Element {
+  const [shares, setShares] = useState<{ id: string; name: string; slug: string }[] | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [serviceName, setServiceName] = useState('');
+  const [pathStack, setPathStack] = useState<string[]>([]);
+  const [entries, setEntries] = useState<ServiceShareEntry[]>([]);
+  const [error, setError] = useState('');
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const currentPath = pathStack.join('/');
+
+  const loadShares = async (): Promise<void> => {
+    try {
+      setShares(await api<{ id: string; name: string; slug: string }[]>('GET', '/files/services'));
+      setError('');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  useEffect(() => {
+    void loadShares();
+  }, []);
+
+  const loadEntries = async (id: string, sub: string[]): Promise<void> => {
+    try {
+      const res = await api<{ service: { name: string }; entries: ServiceShareEntry[] }>(
+        'GET',
+        `/files/services/${id}?path=${encodeURIComponent(sub.join('/'))}`,
+      );
+      setServiceName(res.service.name);
+      setEntries(res.entries);
+      setError('');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const openService = (id: string): void => {
+    setActiveId(id);
+    setPathStack([]);
+    void loadEntries(id, []);
+  };
+  const openFolder = (name: string): void => {
+    const next = [...pathStack, name];
+    setPathStack(next);
+    void loadEntries(activeId!, next);
+  };
+  const goToDepth = (depth: number): void => {
+    const next = pathStack.slice(0, depth);
+    setPathStack(next);
+    void loadEntries(activeId!, next);
+  };
+  const backToServices = (): void => {
+    setActiveId(null);
+    setEntries([]);
+    setPathStack([]);
+    void loadShares();
+  };
+
+  const onPickFile = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !activeId) return;
+    const form = new FormData();
+    if (currentPath) form.append('path', currentPath);
+    form.append('file', file);
+    try {
+      await apiUpload(`/files/services/${activeId}/upload`, form);
+      await loadEntries(activeId, pathStack);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const createFolder = async (): Promise<void> => {
+    if (!newFolderName.trim() || !activeId) return;
+    try {
+      await api('POST', `/files/services/${activeId}/folder`, { path: currentPath, name: newFolderName.trim() });
+      setNewFolderName('');
+      setCreatingFolder(false);
+      await loadEntries(activeId, pathStack);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const remove = async (name: string): Promise<void> => {
+    if (!activeId) return;
+    if (!confirm(`Delete "${name}" from this service's folder?`)) return;
+    const p = currentPath ? `${currentPath}/${name}` : name;
+    try {
+      await api('DELETE', `/files/services/${activeId}?path=${encodeURIComponent(p)}`);
+      await loadEntries(activeId, pathStack);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  // Lista de serviços (nível de topo da view).
+  if (activeId === null) {
+    return (
+      <div className="files-explorer">
+        <div className="files-toolbar">
+          <div className="files-breadcrumb"><span>Services</span></div>
+        </div>
+        {error && <p className="error-text" role="alert">{error}</p>}
+        {shares === null ? (
+          <p className="empty-state">Loading…</p>
+        ) : shares.length === 0 ? (
+          <p className="empty-state" style={{ textAlign: 'left' }}>
+            No running service shares its files here yet. Install an app with the <strong>Files</strong> integration
+            (like Jellyfin) and its folder shows up.
+          </p>
+        ) : (
+          <div className="svc-share-grid">
+            {shares.map((s) => (
+              <button key={s.id} type="button" className="svc-share-card" onClick={() => openService(s.id)}>
+                <Boxes size={22} aria-hidden />
+                <span>{s.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Dentro de um serviço: browser da pasta real.
+  return (
+    <div className="files-explorer">
+      <div className="files-toolbar">
+        <div className="files-breadcrumb">
+          <span className="files-crumb">
+            <button type="button" className="files-crumb-btn" onClick={backToServices}>Services</button>
+          </span>
+          <span className="files-crumb">
+            <ChevronRight size={13} aria-hidden />
+            <button type="button" className="files-crumb-btn" onClick={() => goToDepth(0)}>{serviceName}</button>
+          </span>
+          {pathStack.map((seg, i) => (
+            <span key={`${seg}-${i}`} className="files-crumb">
+              <ChevronRight size={13} aria-hidden />
+              <button type="button" className="files-crumb-btn" onClick={() => goToDepth(i + 1)}>{seg}</button>
+            </span>
+          ))}
+        </div>
+        {write && (
+          <div className="row">
+            <button type="button" className="btn ghost icon" aria-label="New folder" onClick={() => setCreatingFolder((v) => !v)}>
+              <FolderPlus size={16} />
+            </button>
+            <button type="button" className="btn ghost icon" aria-label="Upload" onClick={() => fileInputRef.current?.click()}>
+              <Upload size={16} />
+            </button>
+            <input ref={fileInputRef} type="file" hidden onChange={(e) => void onPickFile(e)} />
+          </div>
+        )}
+      </div>
+
+      {creatingFolder && (
+        <form
+          className="files-newfolder"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createFolder();
+          }}
+        >
+          <input className="input" placeholder="Folder name" value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} autoFocus />
+          <button type="submit" className="btn primary">Create</button>
+        </form>
+      )}
+
+      {error && <p className="error-text" role="alert">{error}</p>}
+
+      <table className="table files-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th className="num">Size</th>
+            <th>Modified</th>
+            <th aria-label="Actions" />
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((entry) => (
+            <tr key={entry.name} onDoubleClick={() => entry.kind === 'folder' && openFolder(entry.name)}>
+              <td>
+                <span className="files-name-cell">
+                  {entry.kind === 'folder' ? <Folder size={16} className="files-icon folder" /> : <File size={16} className="files-icon" />}
+                  {entry.kind === 'folder' ? (
+                    <button type="button" className="files-crumb-btn" onClick={() => openFolder(entry.name)}>{entry.name}</button>
+                  ) : (
+                    <span>{entry.name}</span>
+                  )}
+                </span>
+              </td>
+              <td className="num">{entry.kind === 'file' ? formatBytes(entry.size) : '—'}</td>
+              <td>{dateLabel(entry.modified)}</td>
+              <td className="files-row-actions">
+                {entry.kind === 'file' && (
+                  <a
+                    className="btn ghost icon"
+                    aria-label="Download"
+                    href={fileUrl(`/files/services/${activeId}/download?path=${encodeURIComponent(currentPath ? `${currentPath}/${entry.name}` : entry.name)}`)}
+                    download
+                  >
+                    <Download size={15} />
+                  </a>
+                )}
+                {write && (
+                  <button type="button" className="btn ghost icon danger" aria-label="Delete" onClick={() => void remove(entry.name)}>
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {entries.length === 0 && (
+        <p className="empty-state" style={{ textAlign: 'left' }}>
+          This folder is empty. Upload files here and <strong>{serviceName}</strong> will see them.
+        </p>
       )}
     </div>
   );

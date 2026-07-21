@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hasPermission, requirePermission } from '../core/auth.js';
@@ -46,6 +48,7 @@ export interface Category {
  */
 export const CATEGORIES: Category[] = [
   { id: 'development', label: 'Development', icon: '💻' },
+  { id: 'media', label: 'Media', icon: '🎬' },
 ];
 
 export interface CatalogApp {
@@ -79,6 +82,16 @@ export interface CatalogApp {
     /** Variáveis de ambiente fixas (as dinâmicas são injetadas na instalação). */
     env?: Record<string, string>;
   };
+  /**
+   * Ponto de montagem dos ficheiros do utilizador dentro do container. Quando a
+   * app declara isto E a integração `files` está ligada, o Pocketme monta uma
+   * pasta partilhada (data/services/<id>) neste caminho — os ficheiros que lá
+   * pões no módulo Files aparecem dentro da app, e vice-versa (ver a view
+   * "Services" em files.ts). Só faz sentido para apps com um conceito de "pasta
+   * de ficheiros do utilizador" (media server, gestor de ficheiros), não para
+   * apps cujos dados são tripas internas (o Forgejo não o declara).
+   */
+  filesMount?: { containerPath: string };
   tags: string[];
   /** Integrações que o wizard oferece ligar, por omissão sugeridas. */
   integrations: string[];
@@ -128,9 +141,38 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     description:
       'Git repositories, issues and CI on your own server — light, fast and independent. Your self-hosted alternative to GitHub.',
     tags: ['git', 'code', 'ci', 'forge'],
-    integrations: ['files', 'dashboard', 'notifications', 'backups', 'reverse-proxy'],
+    // Sem 'files': o Forgejo não tem uma pasta de ficheiros do utilizador para
+    // partilhar — os dados dele são git/BD internos (não declara filesMount).
+    integrations: ['dashboard', 'notifications', 'backups', 'reverse-proxy'],
     addsPage: { label: 'Git', icon: '💻' },
     changelog: 'Security fixes, improvements to the code editor and CI actions.',
+  },
+  {
+    slug: 'jellyfin',
+    name: 'Jellyfin',
+    icon: '🎬',
+    category: 'media',
+    featured: true,
+    tagline: 'Your media, your server',
+    author: 'Jellyfin',
+    license: 'GPL-2.0',
+    version: '10.10.7',
+    website: 'https://jellyfin.org',
+    port: 8096,
+    singleton: true,
+    docker: {
+      image: 'jellyfin/jellyfin',
+      port: 8096,
+      volumePath: '/config',
+    },
+    // A biblioteca de media vive numa pasta partilhada com o módulo Files: pões
+    // um filme na pasta "Services / Jellyfin" do Files e o Jellyfin serve-o.
+    filesMount: { containerPath: '/media' },
+    description:
+      'Stream the movies, shows and music you own, from your own server — no subscriptions, no tracking. Point it at the media folder in Files and it just shows up.',
+    tags: ['media', 'video', 'music', 'streaming'],
+    integrations: ['files', 'dashboard', 'reverse-proxy'],
+    changelog: 'Playback fixes and library scanning improvements.',
   },
 ];
 
@@ -187,12 +229,59 @@ function parseConfig(raw: string): InstanceConfig {
  *   vez de 127.0.0.1 — fica alcançável diretamente na LAN por IP:porta, SEM
  *   passar pelo login do Pocketme. Sem ela, o container fica preso ao loopback.
  *
- * As outras integrações da lista são, por agora, decorativas (ver a resposta
- * ao utilizador): só estas duas e a `dashboard` têm efeito no código.
+ * As restantes integrações da lista são, por agora, decorativas: têm efeito no
+ * código só estas duas, a `files` (pasta partilhada, ver abaixo) e a `dashboard`.
  */
 const isProxied = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('reverse-proxy');
 const isPublic = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('public-access');
+const isFilesShared = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('files');
 const bindAddressFor = (cfg: InstanceConfig): string => (isPublic(cfg) ? '0.0.0.0' : '127.0.0.1');
+
+/**
+ * Pasta partilhada de uma instância com o módulo Files. Vive em
+ * data/services/<id> — fora de data/files/ de propósito (é um espaço à parte,
+ * montado no container, não a árvore do Files), mas ainda debaixo de data/, por
+ * isso conta para a quota (core/storage.ts percorre data/). O módulo Files
+ * mostra-a na view "Services"; o provision monta-a no filesMount da app.
+ */
+export const serviceSharesRoot = (dbPath: string): string => path.join(path.dirname(dbPath), 'services');
+export const serviceShareDir = (dbPath: string, id: string): string =>
+  path.join(serviceSharesRoot(dbPath), id);
+
+export interface ServiceShare {
+  id: string;
+  name: string;
+  slug: string;
+  dir: string;
+}
+
+/** As instâncias partilháveis: app com filesMount E integração files ligada. */
+export function listServiceShares(db: DB, dbPath: string): ServiceShare[] {
+  const rows = db.prepare('SELECT id, slug, name, config FROM services ORDER BY name').all() as {
+    id: string;
+    slug: string;
+    name: string;
+    config: string;
+  }[];
+  const out: ServiceShare[] = [];
+  for (const r of rows) {
+    if (!BY_SLUG.get(r.slug)?.filesMount) continue;
+    if (!isFilesShared(parseConfig(r.config))) continue;
+    out.push({ id: r.id, name: r.name, slug: r.slug, dir: serviceShareDir(dbPath, r.id) });
+  }
+  return out;
+}
+
+/** Uma instância partilhável por id, ou null se não existe / não é partilhável. */
+export function resolveServiceShare(db: DB, dbPath: string, id: string): ServiceShare | null {
+  const row = db.prepare('SELECT id, slug, name, config FROM services WHERE id = ?').get(id) as
+    | { id: string; slug: string; name: string; config: string }
+    | undefined
+    | null;
+  if (row == null) return null;
+  if (!BY_SLUG.get(row.slug)?.filesMount || !isFilesShared(parseConfig(row.config))) return null;
+  return { id: row.id, name: row.name, slug: row.slug, dir: serviceShareDir(dbPath, row.id) };
+}
 
 const isTransitional = (status: string): boolean =>
   status === 'installing' || status === 'updating' || status === 'error';
@@ -243,6 +332,10 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     // reverseProxy=true → alcançável pelo proxy autenticado do Pocketme.
     reverseProxy: isProxied(cfg),
     publicAccess: isPublic(cfg),
+    // Pasta partilhada com o Files: só as apps que a suportam (filesMount) a
+    // podem ligar; filesShare diz se está ligada nesta instância.
+    supportsFilesShare: !!app?.filesMount,
+    filesShare: !!app?.filesMount && isFilesShared(cfg),
     status: row.status,
     version: row.version,
     latestVersion: latest,
@@ -334,19 +427,32 @@ export const servicesModule: AtlasModule = {
     const provision = async (row: ServiceRow, version: string, hostPort: number): Promise<void> => {
       const appMeta = BY_SLUG.get(row.slug)!;
       const d = appMeta.docker!;
+      const cfg = parseConfig(row.config);
       const image = `${d.image}:${version}`;
       await removeContainer(containerName(row)); // idempotente
       await pullImage(image);
+
+      // Volume próprio da app (dados internos) + a pasta partilhada com o Files,
+      // se a app a suporta e a integração está ligada. A pasta tem de existir
+      // ANTES do `docker run`: se o Docker a criasse ele, ficava dona do root e
+      // o sidecar (não-root) não lhe escrevia. mkdir cá torna-a do utilizador.
+      const volumes: [string, string][] = [[volumeName(row), d.volumePath]];
+      if (appMeta.filesMount && isFilesShared(cfg)) {
+        const share = serviceShareDir(app.config.dbPath, row.id);
+        fs.mkdirSync(share, { recursive: true });
+        volumes.push([share, appMeta.filesMount.containerPath]);
+      }
+
       await runContainer({
         name: containerName(row),
         image,
         ports: [[hostPort, d.port]],
-        volumes: [[volumeName(row), d.volumePath]],
+        volumes,
         // Bind do container: 127.0.0.1 (privado, só pelo proxy) por omissão, ou
         // 0.0.0.0 quando a integração public-access está ligada — aí a app fica
         // exposta na LAN por IP:porta, sem login. Baked no container, por isso
         // mudar o public-access obriga a recriá-lo (ver PATCH .../integrations).
-        bindAddress: bindAddressFor(parseConfig(row.config)),
+        bindAddress: bindAddressFor(cfg),
         env: {
           ...(d.env ?? {}),
           // A app corre ATRÁS do reverse-proxy, num sub-path por instância. O
@@ -650,6 +756,7 @@ export const servicesModule: AtlasModule = {
 
         const cfg = parseConfig(row.config);
         const wasPublic = isPublic(cfg);
+        const wasShared = isFilesShared(cfg);
         cfg.integrations = req.body.integrations.filter((i) => INTEGRATIONS_ALL.includes(i));
         db.prepare('UPDATE services SET config = ?, updated_at = ? WHERE id = ?').run(
           JSON.stringify(cfg),
@@ -657,9 +764,12 @@ export const servicesModule: AtlasModule = {
           row.id,
         );
 
-        // public-access mudou → o container tem de ser recriado para reatar-se
-        // ao novo endereço (0.0.0.0 ↔ 127.0.0.1). Só se existir container real.
-        if (real && wasPublic !== isPublic(cfg) && !isTransitional(row.status)) {
+        // Recriar o container quando muda algo que está baked nele: o bind
+        // (public-access, 0.0.0.0 ↔ 127.0.0.1) ou a montagem da pasta partilhada
+        // (files, só se a app tem filesMount). Só se já existir container real.
+        const bindChanged = wasPublic !== isPublic(cfg);
+        const mountChanged = !!appMeta?.filesMount && wasShared !== isFilesShared(cfg);
+        if (real && (bindChanged || mountChanged) && !isTransitional(row.status)) {
           const cn = containerName(row);
           const ins = await inspectContainer(cn);
           if (ins.exists) {
@@ -695,6 +805,9 @@ export const servicesModule: AtlasModule = {
           await removeContainer(containerName(row));
           await removeVolume(volumeName(row));
         }
+        // A pasta partilhada com o Files vive em data/services/<id> (conta para
+        // a quota); desinstalar leva-a também, como o volume.
+        fs.rmSync(serviceShareDir(app.config.dbPath, row.id), { recursive: true, force: true });
         db.prepare('DELETE FROM services WHERE id = ?').run(row.id);
         publish('services.uninstalled', { id: row.id, name: row.name });
         return reply.code(204).send();

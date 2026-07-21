@@ -9,6 +9,7 @@ import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
 import type { AuthUser } from '../core/types.js';
 import { buildZip } from '../core/zip.js';
+import { listServiceShares, resolveServiceShare } from './services.js';
 
 /**
  * Files: o centro de armazenamento (docs/xx). Uma tabela só, ficheiros e
@@ -246,6 +247,45 @@ function sendFile(
   }
   reply.header('content-length', String(stat.size));
   return reply.send(fs.createReadStream(filePath));
+}
+
+/**
+ * Junta um caminho relativo a uma raiz e garante que NÃO escapa dela — a defesa
+ * contra path traversal (`../../etc/passwd`, caminhos absolutos). path.resolve
+ * colapsa os `..`; depois exige-se que o resultado seja a raiz ou fique dentro
+ * dela. Devolve null se escapa. Usado em todas as rotas da view "Services".
+ */
+function safeJoin(root: string, rel: string): string | null {
+  const target = path.resolve(root, rel);
+  const base = path.resolve(root);
+  if (target === base || target.startsWith(base + path.sep)) return target;
+  return null;
+}
+
+/** Lista uma pasta real (a view "Services"): pastas primeiro, depois por nome. */
+function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; size: number; modified: string }[] {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return []; // pasta ainda não existe (container nunca arrancou) → vazia
+  }
+  const out: { name: string; kind: 'file' | 'folder'; size: number; modified: string }[] = [];
+  for (const d of entries) {
+    try {
+      const st = fs.statSync(path.join(dir, d.name));
+      out.push({
+        name: d.name,
+        kind: d.isDirectory() ? 'folder' : 'file',
+        size: d.isDirectory() ? 0 : st.size,
+        modified: st.mtime.toISOString(),
+      });
+    } catch {
+      /* corrida: o ficheiro sumiu entre o readdir e o stat — ignora */
+    }
+  }
+  out.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'folder' ? -1 : 1));
+  return out;
 }
 
 const MULTIPART_TYPE = /^multipart\/form-data/;
@@ -829,6 +869,154 @@ export const filesModule: AtlasModule = {
           visibilityItemId: row.id,
         });
         return { ok: true, users: userIds.length, roles: roleIds.length };
+      },
+    );
+
+    // ── View "Services": a pasta partilhada de cada serviço ──────────────────
+    //
+    // Backed pelo sistema de ficheiros real (data/services/<id>, a mesma pasta
+    // montada no container do serviço), NÃO pela tabela `files`. É um browser
+    // dessa pasta: pôr um ficheiro aqui é pô-lo dentro da app, e vice-versa.
+    // Não tem Trash nem partilha por utilizador (isso é da árvore do Files) —
+    // é uma pasta partilhada ao nível do serviço, visível a quem tem files:read.
+    // Todos os caminhos passam por safeJoin (defesa contra path traversal).
+
+    r.get(
+      '/files/services',
+      { schema: { tags: ['files'], summary: 'Services with a shared Files folder' }, preHandler: requirePermission('files:read') },
+      async () => listServiceShares(app.db, app.config.dbPath).map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
+    );
+
+    r.get(
+      '/files/services/:id',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'List a service\'s shared folder',
+          params: z.object({ id: z.string() }),
+          querystring: z.object({ path: z.string().default('') }),
+        },
+        preHandler: requirePermission('files:read'),
+      },
+      async (req, reply) => {
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+        const target = safeJoin(share.dir, req.query.path);
+        if (!target) return reply.code(400).send({ error: 'Invalid path' });
+        return {
+          service: { id: share.id, name: share.name, slug: share.slug },
+          path: req.query.path,
+          entries: serviceEntries(target),
+        };
+      },
+    );
+
+    r.get(
+      '/files/services/:id/download',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Download a file from a service\'s shared folder (?token= for <a>)',
+          params: z.object({ id: z.string() }),
+          querystring: z.object({ path: z.string(), token: z.string().optional() }),
+        },
+        preHandler: readAuth,
+      },
+      async (req, reply) => {
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+        const target = safeJoin(share.dir, req.query.path);
+        if (!target || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
+          return reply.code(404).send({ error: 'File not found' });
+        }
+        return sendFile(reply, target, null, 'attachment', path.basename(target), req.headers.range);
+      },
+    );
+
+    r.post(
+      '/files/services/:id/folder',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Create a folder in a service\'s shared folder',
+          params: z.object({ id: z.string() }),
+          body: z.object({ path: z.string().default(''), name: z.string().min(1).max(255) }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+        const name = req.body.name.trim();
+        if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+          return reply.code(400).send({ error: 'Invalid folder name' });
+        }
+        const parent = safeJoin(share.dir, req.body.path);
+        const target = parent && safeJoin(parent, name);
+        if (!target) return reply.code(400).send({ error: 'Invalid path' });
+        fs.mkdirSync(target, { recursive: true });
+        return reply.code(201).send({ ok: true, name });
+      },
+    );
+
+    r.post(
+      '/files/services/:id/upload',
+      {
+        schema: { tags: ['files'], summary: 'Upload a file into a service\'s shared folder (multipart: file, path optional)', params: z.object({ id: z.string() }) },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const contentType = req.headers['content-type'];
+        if (!contentType || !MULTIPART_TYPE.test(contentType) || !Buffer.isBuffer(req.body)) {
+          return reply.code(400).send({ error: 'Expected multipart/form-data' });
+        }
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+
+        const form = await new Request('http://upload', {
+          method: 'POST',
+          headers: { 'content-type': contentType },
+          body: req.body,
+        }).formData();
+        const file = form.get('file');
+        if (!(file instanceof File)) return reply.code(400).send({ error: 'No file provided' });
+
+        const parent = safeJoin(share.dir, stringField(form, 'path') ?? '');
+        const target = parent && safeJoin(parent, path.basename(file.name));
+        if (!parent || !target) return reply.code(400).send({ error: 'Invalid path' });
+
+        const bytes = Buffer.from(await file.arrayBuffer());
+        const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
+        if (maxFile !== null && bytes.length > maxFile) {
+          return reply.code(413).send({ error: 'File exceeds the maximum allowed size.' });
+        }
+        fs.mkdirSync(parent, { recursive: true });
+        fs.writeFileSync(target, bytes);
+        return reply.code(201).send({ name: path.basename(target), size: bytes.length });
+      },
+    );
+
+    r.delete(
+      '/files/services/:id',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Delete a file/folder from a service\'s shared folder',
+          params: z.object({ id: z.string() }),
+          querystring: z.object({ path: z.string().min(1) }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+        const target = safeJoin(share.dir, req.query.path);
+        if (!target || target === path.resolve(share.dir)) {
+          return reply.code(400).send({ error: 'Invalid path' });
+        }
+        if (!fs.existsSync(target)) return reply.code(404).send({ error: 'Not found' });
+        fs.rmSync(target, { recursive: true, force: true });
+        return reply.code(204).send();
       },
     );
   },

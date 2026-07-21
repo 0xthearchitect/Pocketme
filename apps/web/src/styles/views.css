@@ -161,6 +161,20 @@
   padding: 14px;
   overflow: hidden;
 }
+/* View "Services": grelha de cartões, um por serviço com pasta partilhada. */
+.svc-share-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3); padding-top: var(--space-2);
+}
+.svc-share-card {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 20px 12px; border-radius: var(--radius-lg);
+  border: 1px solid var(--stroke-soft); background: var(--surface-2, var(--surface-1));
+  color: var(--text); cursor: pointer; font-size: var(--fs-sm); font-weight: 600;
+}
+.svc-share-card:hover { background: var(--surface-hover); border-color: var(--accent); }
+.svc-share-card svg { color: var(--accent); }
+
 .files-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .files-breadcrumb { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: var(--fs-sm); min-width: 0; }
 .files-crumb { display: flex; align-items: center; gap: 4px; }

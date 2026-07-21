@@ -9,16 +9,21 @@ describe('Services — centro de aplicações', () => {
     await app.close();
   });
 
-  it('serve o catálogo (só Forgejo, por agora) com destaques e categorias', async () => {
+  it('serve o catálogo (Forgejo + Jellyfin) com destaques e categorias', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const res = await app.inject({ method: 'GET', url: '/services/catalog', headers: auth(token) });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.apps).toHaveLength(1);
-    expect(body.apps[0].slug).toBe('forgejo');
+    const slugs = body.apps.map((a: { slug: string }) => a.slug);
+    expect(slugs).toContain('forgejo');
+    expect(slugs).toContain('jellyfin');
     expect(body.featured.every((a: { featured?: boolean }) => a.featured)).toBe(true);
     expect(body.categories.some((c: { id: string }) => c.id === 'development')).toBe(true);
+    expect(body.categories.some((c: { id: string }) => c.id === 'media')).toBe(true);
+    // O Jellyfin declara uma pasta de ficheiros do utilizador; o Forgejo não.
+    const jelly = body.apps.find((a: { slug: string }) => a.slug === 'jellyfin');
+    expect(jelly.filesMount.containerPath).toBe('/media');
   });
 
   it('arranca sem instâncias — a loja abre limpa', async () => {
@@ -172,6 +177,45 @@ describe('Services — centro de aplicações', () => {
     });
     expect(noproxy.json().reverseProxy).toBe(false);
     expect(noproxy.json().publicAccess).toBe(true);
+  });
+
+  it('a view Services do Files lista só apps com filesMount + integração files, e barra path traversal', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    // Forgejo não tem filesMount → não aparece; Jellyfin tem e traz files ligada.
+    await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'forgejo', name: 'Fj' } });
+    const jelly = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'jellyfin', name: 'Media' } })
+    ).json();
+
+    const list = await app.inject({ method: 'GET', url: '/files/services', headers: auth(token) });
+    expect(list.statusCode).toBe(200);
+    const shares = list.json() as { id: string; slug: string }[];
+    expect(shares.map((s) => s.slug)).toEqual(['jellyfin']);
+    expect(shares[0]!.id).toBe(jelly.id);
+
+    // Listar a pasta (vazia — sem container em modo de teste) responde 200 [].
+    const ls = await app.inject({ method: 'GET', url: `/files/services/${jelly.id}`, headers: auth(token) });
+    expect(ls.statusCode).toBe(200);
+    expect(ls.json().entries).toEqual([]);
+
+    // Path traversal barrado (400), nunca serve fora da pasta do serviço.
+    const bad = await app.inject({
+      method: 'GET',
+      url: `/files/services/${jelly.id}?path=${encodeURIComponent('../../etc')}`,
+      headers: auth(token),
+    });
+    expect(bad.statusCode).toBe(400);
+
+    // Desligar a integração files → o serviço deixa de aparecer na view.
+    await app.inject({
+      method: 'PATCH',
+      url: `/services/${jelly.id}/integrations`,
+      headers: auth(token),
+      payload: { integrations: ['dashboard'] },
+    });
+    const list2 = await app.inject({ method: 'GET', url: '/files/services', headers: auth(token) });
+    expect(list2.json()).toHaveLength(0);
   });
 
   it('alterar integrações exige services:write — o member leva 403', async () => {
