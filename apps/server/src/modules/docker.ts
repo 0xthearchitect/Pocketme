@@ -30,6 +30,14 @@ export interface ContainerSpec {
   image: string;
   /** [porta no host, porta no container] */
   ports: [number, number][];
+  /**
+   * Endereço do host a que as portas se ligam. 127.0.0.1 por omissão: o
+   * container fica alcançável só da própria máquina, nunca da LAN — o acesso de
+   * fora passa obrigatoriamente pelo reverse-proxy autenticado (service-proxy.ts).
+   * Ligar a 0.0.0.0 expõe a app a quem souber IP:porta, sem login: só o fazer
+   * de propósito (integração "public-access"), nunca por omissão.
+   */
+  bindAddress?: string;
   /** [nome do volume, caminho de montagem] */
   volumes: [string, string][];
   env: Record<string, string>;
@@ -41,7 +49,8 @@ export async function pullImage(image: string): Promise<void> {
 
 export async function runContainer(spec: ContainerSpec): Promise<void> {
   const args = ['run', '-d', '--name', spec.name, '--restart', 'unless-stopped'];
-  for (const [host, container] of spec.ports) args.push('-p', `${host}:${container}`);
+  const bind = spec.bindAddress ?? '127.0.0.1';
+  for (const [host, container] of spec.ports) args.push('-p', `${bind}:${host}:${container}`);
   for (const [volume, mount] of spec.volumes) args.push('-v', `${volume}:${mount}`);
   for (const [key, value] of Object.entries(spec.env)) args.push('-e', `${key}=${value}`);
   args.push(spec.image);
@@ -168,7 +177,7 @@ export async function findFreePort(base: number, tries = 50): Promise<number> {
   for (let port = base; port < base + tries; port++) {
     if (await isPortFree(port)) return port;
   }
-  throw new Error(`Sem porta livre a partir de ${base}`);
+  throw new Error(`No free port starting from ${base}`);
 }
 
 function isPortFree(port: number): Promise<boolean> {

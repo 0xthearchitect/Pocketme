@@ -20,24 +20,18 @@ export const setServerUrl = (url: string): void => {
 };
 
 /**
- * URL de uma app do módulo Services, no MESMO host por onde este cliente chegou
- * ao servidor: `localhost` para o dono (na própria máquina), o IP do servidor
- * para quem liga pela LAN. Nunca hardcode localhost — senão o "Open" de um
- * cliente remoto abria o localhost DELE, não o servidor. `port` é a porta do
- * host onde a app está publicada (vem de GET /services).
+ * URL para abrir uma app do módulo Services através do reverse-proxy
+ * autenticado do Pocketme. O container está preso ao loopback do servidor
+ * (inalcançável da LAN); este é o único caminho até ele, e passa pelo mesmo
+ * login/RBAC do resto da app. `openPath` (`/services/<id>/app/`) vem de
+ * GET /services. O `?token=` autentica o primeiro pedido — o browser do sistema
+ * que o "Open" abre não tem a sessão; o servidor troca-o logo por um cookie de
+ * âmbito e limpa o URL (ver service-proxy.ts). null quando a app não corre num
+ * container (modelo de controlo, sem nada a abrir).
  */
-export const serviceUrl = (port: number | null | undefined): string | null => {
-  if (!port) return null;
-  const base = getServerUrl();
-  let host = location.hostname || 'localhost';
-  if (base) {
-    try {
-      host = new URL(base).hostname;
-    } catch {
-      /* base malformado — fica o location.hostname */
-    }
-  }
-  return `http://${host}:${port}`;
+export const serviceProxyUrl = (openPath: string | null | undefined): string | null => {
+  if (!openPath) return null;
+  return `${getServerUrl()}${openPath}?token=${getToken() ?? ''}`;
 };
 
 /** true quando a app não é servida pelo servidor Pocketme (ex.: Tauri). */

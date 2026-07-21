@@ -25,7 +25,7 @@ export function registerStorageRoutes(app: FastifyInstance): void {
   r.get(
     '/storage',
     {
-      schema: { tags: ['meta'], summary: 'Espaço usado e teto definido' },
+      schema: { tags: ['meta'], summary: 'Used space and configured limit' },
       preHandler: requirePermission('storage:read'),
     },
     async (): Promise<StorageStatus> => app.storage.status(),
@@ -36,7 +36,7 @@ export function registerStorageRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['meta'],
-        summary: 'Definir o teto de disco (null = sem limite)',
+        summary: 'Set the disk limit (null = unlimited)',
         body: z.object({ limit: z.number().int().min(MIN_LIMIT).nullable() }),
       },
       preHandler: requirePermission('storage:manage'),

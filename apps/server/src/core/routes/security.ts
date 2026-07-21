@@ -36,7 +36,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
   r.get(
     '/permissions',
     {
-      schema: { tags: ['security'], summary: 'Catálogo de permissões conhecidas' },
+      schema: { tags: ['security'], summary: 'Catalog of known permissions' },
       preHandler: requirePermission('security:read'),
     },
     async () => CORE_PERMISSIONS,
@@ -46,7 +46,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
   r.get(
     '/roles/detail',
     {
-      schema: { tags: ['security'], summary: 'Papéis e as permissões concedidas' },
+      schema: { tags: ['security'], summary: 'Roles and their granted permissions' },
       preHandler: requirePermission('security:read'),
     },
     async () => {
@@ -76,7 +76,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Definir as permissões de um papel',
+        summary: 'Set a role\'s permissions',
         params: z.object({ name: z.string() }),
         body: z.object({ permissions: z.array(z.string()) }),
       },
@@ -121,7 +121,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Permissões efetivas e overrides de um utilizador',
+        summary: 'A user\'s effective permissions and overrides',
         params: z.object({ id: z.string() }),
       },
       preHandler: requirePermission('security:read'),
@@ -147,7 +147,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Definir os overrides de acesso de um utilizador',
+        summary: 'Set a user\'s access overrides',
         params: z.object({ id: z.string() }),
         body: z.object({
           overrides: z.array(
@@ -200,7 +200,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
   r.get(
     '/limits',
     {
-      schema: { tags: ['security'], summary: 'Catálogo de limites e valores por papel' },
+      schema: { tags: ['security'], summary: 'Catalog of limits and per-role values' },
       preHandler: requirePermission('security:read'),
     },
     async () => {
@@ -223,7 +223,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Definir os limites de um papel',
+        summary: 'Set a role\'s limits',
         params: z.object({ name: z.string() }),
         body: z.object({ values: limitValues }),
       },
@@ -247,7 +247,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Limites efetivos e overrides de um utilizador',
+        summary: 'A user\'s effective limits and overrides',
         params: z.object({ id: z.string() }),
       },
       preHandler: requirePermission('security:read'),
@@ -268,7 +268,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Definir os overrides de limite de um utilizador',
+        summary: 'Set a user\'s limit overrides',
         params: z.object({ id: z.string() }),
         body: z.object({ values: limitValues }),
       },
@@ -293,7 +293,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Sessões (dispositivos) de um utilizador',
+        summary: 'A user\'s sessions (devices)',
         params: z.object({ id: z.string() }),
       },
       preHandler: requirePermission('security:read'),
@@ -315,7 +315,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['security'],
-        summary: 'Revogar uma sessão (logout remoto)',
+        summary: 'Revoke a session (remote logout)',
         params: z.object({ id: z.string() }),
       },
       preHandler: requirePermission('security:manage'),
@@ -339,7 +339,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
   r.get(
     '/security/overview',
     {
-      schema: { tags: ['security'], summary: 'Resumo do estado de segurança' },
+      schema: { tags: ['security'], summary: 'Security status summary' },
       preHandler: requirePermission('security:read'),
     },
     async () => {

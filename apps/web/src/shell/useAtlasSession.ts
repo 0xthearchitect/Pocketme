@@ -122,7 +122,7 @@ export function useAtlasSession(): AtlasSession {
           const file = event.data as unknown as UploadedFile;
           const looking = focus.view === 'files' && document.hasFocus();
           if (!looking && file.owner_id !== me?.id) {
-            void notify('Novo ficheiro', file.name);
+            void notify('New file', file.name);
           }
         }
         if (event.type === 'files.file.downloaded') {
@@ -131,13 +131,13 @@ export function useAtlasSession(): AtlasSession {
           // listagem — por isso notifica mesmo que a vista Files esteja
           // aberta, é a única forma do dono saber.
           if (file.owner_id === me?.id && file.downloaded_by !== me?.id) {
-            void notify('Ficheiro descarregado', `${file.downloaded_by_name} descarregou ${file.name}`);
+            void notify('File downloaded', `${file.downloaded_by_name} downloaded ${file.name}`);
           }
           // Para quem descarrega: um "concluído", sobretudo útil numa pasta
           // grande em .zip que demora a preparar no servidor — sem isto não
           // havia nenhum sinal de que o download tinha mesmo terminado.
           if (file.downloaded_by === me?.id) {
-            void notify('Download concluído', file.name);
+            void notify('Download complete', file.name);
           }
         }
       }),

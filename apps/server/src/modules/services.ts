@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { hasPermission, requirePermission } from '../core/auth.js';
 import { newId, now, type DB } from '../core/db.js';
 import type { AtlasModule } from '../core/modules.js';
-import { localInterfaces } from '../core/system.js';
 import {
   containerStats,
   dockerAvailable,
@@ -18,6 +17,7 @@ import {
   stopContainer,
   volumeSize,
 } from './docker.js';
+import { registerServiceProxy } from './service-proxy.js';
 
 /**
  * Services: o centro de aplicações do Pocketme — uma App Store para o servidor.
@@ -126,11 +126,11 @@ export const SERVICE_CATALOG: CatalogApp[] = [
       env: { USER_UID: '1000', USER_GID: '1000' },
     },
     description:
-      'Repositórios Git, issues e CI no teu próprio servidor — leve, rápido e independente. A tua alternativa ao GitHub, em casa.',
+      'Git repositories, issues and CI on your own server — light, fast and independent. Your self-hosted alternative to GitHub.',
     tags: ['git', 'code', 'ci', 'forge'],
     integrations: ['files', 'dashboard', 'notifications', 'backups'],
     addsPage: { label: 'Git', icon: '💻' },
-    changelog: 'Correções de segurança, melhorias no editor de código e nas ações de CI.',
+    changelog: 'Security fixes, improvements to the code editor and CI actions.',
   },
 ];
 
@@ -193,7 +193,7 @@ function modeledUptime(row: ServiceRow): number {
  * Uma instância cujo slug já não existe no catálogo ainda aparece (com o
  * mínimo), para não desaparecer da lista de instalados.
  */
-function presentModeled(row: ServiceRow): Record<string, unknown> {
+function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unknown> {
   const app = BY_SLUG.get(row.slug);
   const cfg = parseConfig(row.config);
   const latest = app?.version ?? row.version;
@@ -201,6 +201,11 @@ function presentModeled(row: ServiceRow): Record<string, unknown> {
   // chegou ao servidor (localhost para o dono, IP do servidor pela LAN). Assim
   // o botão Open de um cliente remoto não abre o localhost dele.
   const port = cfg.hostPort ?? app?.port ?? null;
+  // Caminho do reverse-proxy autenticado (service-proxy.ts). Quando a instância
+  // corre num container real, o container está preso ao loopback e este é o
+  // único caminho até ele — o cliente compõe o URL absoluto (base + este
+  // caminho + ?token=). Sem container (modelo de controlo), não há app a abrir.
+  const openPath = proxied ? `/services/${row.id}/app/` : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -212,6 +217,7 @@ function presentModeled(row: ServiceRow): Record<string, unknown> {
     license: app?.license ?? 'unknown',
     website: app?.website ?? null,
     port,
+    openPath,
     status: row.status,
     version: row.version,
     latestVersion: latest,
@@ -237,7 +243,7 @@ export const servicesModule: AtlasModule = {
   manifest: {
     name: 'services',
     edition: 'personal',
-    description: 'Centro de aplicações — instala apps no servidor',
+    description: 'App center — install apps on the server',
     permissions: ['services:read', 'services:write', 'services:manage'],
   },
   async register(app) {
@@ -270,8 +276,9 @@ export const servicesModule: AtlasModule = {
      * enquanto o container ainda não existe.
      */
     const view = async (row: ServiceRow, live = false): Promise<Record<string, unknown>> => {
-      const base = presentModeled(row);
       const appMeta = BY_SLUG.get(row.slug);
+      const proxied = useDocker && !!appMeta?.docker;
+      const base = presentModeled(row, proxied);
       if (!useDocker || !appMeta?.docker || isTransitional(row.status)) return base;
 
       const ins = await inspectContainer(containerName(row));
@@ -308,22 +315,49 @@ export const servicesModule: AtlasModule = {
         image,
         ports: [[hostPort, d.port]],
         volumes: [[volumeName(row), d.volumePath]],
+        // O container liga-se só ao loopback: a app não é alcançável da LAN, só
+        // pelo reverse-proxy autenticado do Pocketme (service-proxy.ts).
+        bindAddress: '127.0.0.1',
         env: {
           ...(d.env ?? {}),
-          // Forgejo gera links absolutos (clone, redirects) a partir do ROOT_URL.
-          // Usa o IP do servidor na LAN (não localhost) para esses links também
-          // servirem quem liga de fora; o dono chega na mesma pelo IP. Sem IP
-          // (offline), cai em localhost.
-          GITEA__server__ROOT_URL: `http://${localInterfaces()[0]?.address ?? 'localhost'}:${hostPort}/`,
+          // A app corre ATRÁS do reverse-proxy, num sub-path por instância. O
+          // ROOT_URL leva esse sub-path para o Forgejo gerar todos os links já
+          // prefixados (assets, redirects, clone) — o proxy remove o prefixo
+          // antes de reencaminhar. A porta é a do servidor Pocketme, não a do
+          // container.
+          //
+          // O host é 127.0.0.1 — o mesmo por onde o dono chega ao sidecar
+          // (SIDECAR_URL no cliente). Um ROOT_URL só tem um host, mas o servidor
+          // é alcançável por vários (127.0.0.1 para o dono, IP da LAN para quem
+          // liga de fora); escolhe-se o do dono, que é o utilizador primário,
+          // para ele não ver o aviso de "ROOT_URL mismatch" do Forgejo. Os
+          // assets funcionam para todos na mesma, porque o proxy os serve por
+          // sub-path relativo ao host — o host do ROOT_URL só afeta links
+          // absolutos (clone/OAuth/webhook) e o dito aviso, ambos cosméticos
+          // para quem liga por outro host.
+          GITEA__server__ROOT_URL: `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`,
         },
       });
     };
+
+    // Reverse-proxy autenticado: o único caminho de fora até um container (que
+    // está preso ao loopback). Mapeia a instância → porta de loopback; sem
+    // Docker ou sem container, a instância não é reencaminhável.
+    registerServiceProxy(app, {
+      targetPort: (id) => {
+        const row = getRow(id);
+        if (!row) return null;
+        const appMeta = BY_SLUG.get(row.slug);
+        if (!useDocker || !appMeta?.docker) return null;
+        return parseConfig(row.config).hostPort ?? null;
+      },
+    });
 
     // Catálogo da loja: apps oficiais, categorias e destaques. Estático — não
     // toca na BD, mas exige services:read como tudo o resto do módulo.
     r.get(
       '/services/catalog',
-      { schema: { tags: ['services'], summary: 'Catálogo da loja' }, preHandler: requirePermission('services:read') },
+      { schema: { tags: ['services'], summary: 'Store catalog' }, preHandler: requirePermission('services:read') },
       async () => ({
         featured: SERVICE_CATALOG.filter((a) => a.featured),
         categories: CATEGORIES,
@@ -336,7 +370,7 @@ export const servicesModule: AtlasModule = {
     // (essas só no detalhe — `docker stats` é lento de mais para uma lista).
     r.get(
       '/services',
-      { schema: { tags: ['services'], summary: 'Apps instaladas' }, preHandler: requirePermission('services:read') },
+      { schema: { tags: ['services'], summary: 'Installed apps' }, preHandler: requirePermission('services:read') },
       async () => {
         const rows = db
           .prepare('SELECT * FROM services ORDER BY favorite DESC, name')
@@ -348,7 +382,7 @@ export const servicesModule: AtlasModule = {
     r.get(
       '/services/:id',
       {
-        schema: { tags: ['services'], summary: 'Detalhe de uma instância', params: z.object({ id: z.string() }) },
+        schema: { tags: ['services'], summary: 'Instance detail', params: z.object({ id: z.string() }) },
         preHandler: requirePermission('services:read'),
       },
       async (req, reply) => {
@@ -366,7 +400,7 @@ export const servicesModule: AtlasModule = {
       {
         schema: {
           tags: ['services'],
-          summary: 'Instalar uma app',
+          summary: 'Install an app',
           body: z.object({
             slug: z.string(),
             name: z.string().min(1).max(64).optional(),
@@ -441,7 +475,7 @@ export const servicesModule: AtlasModule = {
       {
         schema: {
           tags: ['services'],
-          summary: 'Ação sobre uma instância',
+          summary: 'Action on an instance',
           params: z.object({ id: z.string() }),
           body: z.object({ action: z.enum(ACTIONS) }),
         },
@@ -484,8 +518,23 @@ export const servicesModule: AtlasModule = {
         } else {
           // start e restart.
           if (real) {
-            const fn = action === 'restart' ? restartContainer : startContainer;
-            await fn(containerName(row)).catch((err) => app.log.error({ err }, 'services: start/restart falhou'));
+            // Auto-recuperação: se o container já não existe (removido por fora,
+            // `docker prune`, disco recriado…), `docker start` falharia sobre o
+            // nada e o Start ficava sem efeito — a app presa em 'stopped'. Nesse
+            // caso recria-se o container (mesmo volume de dados, mesma porta de
+            // loopback e ROOT_URL), em vez de só tentar arrancá-lo.
+            const cn = containerName(row);
+            const ins = await inspectContainer(cn);
+            if (!ins.exists) {
+              const cfg = parseConfig(row.config);
+              const hostPort = cfg.hostPort ?? appMeta!.docker!.port;
+              await provision(row, row.version, hostPort).catch((err) =>
+                app.log.error({ err, id: row.id }, 'services: recriação no start falhou'),
+              );
+            } else {
+              const fn = action === 'restart' ? restartContainer : startContainer;
+              await fn(cn).catch((err) => app.log.error({ err }, 'services: start/restart falhou'));
+            }
           }
           const installedAt = action === 'restart' ? ts : row.installed_at;
           db.prepare('UPDATE services SET status = ?, installed_at = ?, updated_at = ? WHERE id = ?').run(
@@ -504,7 +553,7 @@ export const servicesModule: AtlasModule = {
       {
         schema: {
           tags: ['services'],
-          summary: 'Fixar/desafixar favorito',
+          summary: 'Pin/unpin favorite',
           params: z.object({ id: z.string() }),
           body: z.object({ favorite: z.boolean() }),
         },
@@ -528,7 +577,7 @@ export const servicesModule: AtlasModule = {
     r.delete(
       '/services/:id',
       {
-        schema: { tags: ['services'], summary: 'Desinstalar uma app', params: z.object({ id: z.string() }) },
+        schema: { tags: ['services'], summary: 'Uninstall an app', params: z.object({ id: z.string() }) },
         preHandler: requirePermission('services:manage'),
       },
       async (req, reply) => {
@@ -548,7 +597,7 @@ export const servicesModule: AtlasModule = {
     // o estado real por inspeção; gated por services:manage.
     r.get(
       '/services/runtime',
-      { schema: { tags: ['services'], summary: 'Runtime avançado (read-only)' }, preHandler: requirePermission('services:manage') },
+      { schema: { tags: ['services'], summary: 'Advanced runtime (read-only)' }, preHandler: requirePermission('services:manage') },
       async () => {
         const rows = db.prepare('SELECT * FROM services ORDER BY name').all() as ServiceRow[];
         const containers = await Promise.all(

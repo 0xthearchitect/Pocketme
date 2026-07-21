@@ -42,7 +42,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['auth'],
-        summary: 'Bootstrap do primeiro administrador',
+        summary: 'Bootstrap the first administrator',
         body: credentialsSchema,
       },
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
@@ -68,7 +68,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   r.post(
     '/auth/login',
     {
-      schema: { tags: ['auth'], summary: 'Login com sessão por dispositivo', body: credentialsSchema },
+      schema: { tags: ['auth'], summary: 'Login with a per-device session', body: credentialsSchema },
       config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     },
     async (req, reply) => {
@@ -96,7 +96,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   r.get(
     '/auth/me',
-    { schema: { tags: ['auth'], summary: 'Sessão atual' }, preHandler: requirePermission() },
+    { schema: { tags: ['auth'], summary: 'Current session' }, preHandler: requirePermission() },
     async (req) => {
       const u = req.user!;
       const row = app.db
@@ -122,7 +122,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['auth'],
-        summary: 'Atualizar o próprio perfil',
+        summary: 'Update your own profile',
         body: z.object({
           display_name: z.string().min(1).max(128).optional(),
           avatar_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
@@ -163,7 +163,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['auth'],
-        summary: 'Mudar a própria password',
+        summary: 'Change your own password',
         body: z.object({
           current_password: z.string().min(1).max(256),
           new_password: z.string().min(8).max(256),
@@ -186,7 +186,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   r.post(
     '/auth/logout',
-    { schema: { tags: ['auth'], summary: 'Revogar a sessão atual' }, preHandler: requirePermission() },
+    { schema: { tags: ['auth'], summary: 'Revoke the current session' }, preHandler: requirePermission() },
     async (req) => {
       revokeSession(app.db, req.user!.sessionId, req.user!.id);
       app.audit(req, 'session.revoke', 'session', req.user!.sessionId);
@@ -196,7 +196,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
 
   r.get(
     '/auth/sessions',
-    { schema: { tags: ['auth'], summary: 'Sessões do utilizador' }, preHandler: requirePermission() },
+    { schema: { tags: ['auth'], summary: 'The user\'s sessions' }, preHandler: requirePermission() },
     async (req) => {
       return app.db
         .prepare(
@@ -212,7 +212,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['auth'],
-        summary: 'Revogar uma sessão (por dispositivo)',
+        summary: 'Revoke a session (by device)',
         params: z.object({ id: z.string() }),
       },
       preHandler: requirePermission(),

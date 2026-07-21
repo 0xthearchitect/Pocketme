@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { api, serviceUrl } from '../api';
+import { api, serviceProxyUrl } from '../api';
 import { AppLogo } from '../appLogos';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
@@ -36,7 +36,8 @@ interface DashService {
   name: string;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
-  port: number | null;
+  /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
+  openPath: string | null;
   integrations: string[];
   stats: { uptime: number };
 }
@@ -210,14 +211,13 @@ export function DashboardView(): JSX.Element {
           <p className="empty-state">Reading services…</p>
         ) : services.length === 0 ? (
           <p className="empty-state" style={{ textAlign: 'left' }}>
-            Nenhuma app com integração de Dashboard. Ativa <strong>Dashboard</strong> nas integrações de uma app em Services.
+            No app has the Dashboard integration enabled. Enable <strong>Dashboard</strong> in an app's integrations in Services.
           </p>
         ) : (
           <div className="service-grid">
             {services.map((s) => {
               const running = s.status === 'running';
-              const url = serviceUrl(s.port);
-              const host = url ? url.replace(/^https?:\/\//, '') : null;
+              const url = serviceProxyUrl(s.openPath);
               const openService = (): void => requestNavigate({ view: 'services', focusId: s.id });
               return (
                 <article
@@ -225,7 +225,7 @@ export function DashboardView(): JSX.Element {
                   key={s.id}
                   role="button"
                   tabIndex={0}
-                  title={`Gerir ${s.name}`}
+                  title={`Manage ${s.name}`}
                   onClick={openService}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -251,16 +251,16 @@ export function DashboardView(): JSX.Element {
                       <button
                         type="button"
                         className="dash-open"
-                        title={url}
+                        title="Open the app (through Pocketme)"
                         onClick={(e) => {
                           e.stopPropagation();
                           void openExternal(url);
                         }}
                       >
-                        <ExternalLink size={13} aria-hidden /> Abrir {host}
+                        <ExternalLink size={13} aria-hidden /> Open
                       </button>
                     ) : (
-                      <span>{host ?? '—'}</span>
+                      <span>—</span>
                     )}
                   </footer>
                 </article>

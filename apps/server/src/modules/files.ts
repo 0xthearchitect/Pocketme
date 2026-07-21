@@ -59,7 +59,7 @@ const canModify = (user: AuthUser, row: { owner_id: string | null }): boolean =>
 
 function filesRoot(dbPath: string): string {
   if (dbPath === ':memory:') {
-    throw new Error('Files precisa de uma base de dados em ficheiro (dbPath real), não :memory:');
+    throw new Error('Files needs a file-backed database (a real dbPath), not :memory:');
   }
   return path.join(path.dirname(dbPath), 'files');
 }
@@ -259,7 +259,7 @@ export const filesModule: AtlasModule = {
   manifest: {
     name: 'files',
     edition: 'personal',
-    description: 'O centro de armazenamento: ficheiros e pastas de todas as apps',
+    description: 'The storage center: files and folders for every app',
     permissions: ['files:read', 'files:write', 'files:manage'],
   },
   register(app) {
@@ -303,7 +303,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Listar uma pasta, ou uma vista (Recent/Favorites/Large/Trash)',
+          summary: 'List a folder, or a view (Recent/Favorites/Large/Trash)',
           querystring: z.object({
             parent_id: z.string().optional(),
             view: z.enum(['recent', 'favorites', 'large', 'trash']).optional(),
@@ -375,7 +375,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Procurar por nome, em toda a árvore',
+          summary: 'Search by name, across the whole tree',
           querystring: z.object({ q: z.string().min(1) }),
         },
         preHandler: requirePermission('files:read'),
@@ -397,7 +397,7 @@ export const filesModule: AtlasModule = {
     r.get(
       '/files/storage',
       {
-        schema: { tags: ['files'], summary: 'Espaço usado, e quantos ficheiros/pastas existem' },
+        schema: { tags: ['files'], summary: 'Used space, and how many files/folders exist' },
         preHandler: requirePermission('files:read'),
       },
       async (req) => {
@@ -424,7 +424,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Criar pasta',
+          summary: 'Create folder',
           body: z.object({ name: z.string().min(1).max(255), parent_id: z.string().nullable().optional() }),
         },
         preHandler: requirePermission('files:write'),
@@ -450,7 +450,7 @@ export const filesModule: AtlasModule = {
     r.post(
       '/files/upload',
       {
-        schema: { tags: ['files'], summary: 'Enviar um ficheiro (multipart/form-data: file, parent_id opcional)' },
+        schema: { tags: ['files'], summary: 'Upload a file (multipart/form-data: file, parent_id optional)' },
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
@@ -522,7 +522,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Descarregar (?token= para <a>/<iframe>). Uma pasta desce compactada em .zip',
+          summary: 'Download (?token= for <a>/<iframe>). A folder downloads zipped',
           params: z.object({ id: z.string() }),
         },
         preHandler: readAuth,
@@ -578,7 +578,7 @@ export const filesModule: AtlasModule = {
     r.get(
       '/files/:id/preview',
       {
-        schema: { tags: ['files'], summary: 'Pré-visualizar (?token= para <img>/<iframe>)', params: z.object({ id: z.string() }) },
+        schema: { tags: ['files'], summary: 'Preview (?token= for <img>/<iframe>)', params: z.object({ id: z.string() }) },
         preHandler: readAuth,
       },
       async (req, reply) => {
@@ -597,7 +597,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Renomear, mover ou marcar como favorito',
+          summary: 'Rename, move or mark as favorite',
           params: z.object({ id: z.string() }),
           body: z.object({
             name: z.string().min(1).max(255).optional(),
@@ -656,7 +656,7 @@ export const filesModule: AtlasModule = {
     r.delete(
       '/files/:id',
       {
-        schema: { tags: ['files'], summary: 'Mover para o Lixo', params: z.object({ id: z.string() }) },
+        schema: { tags: ['files'], summary: 'Move to Trash', params: z.object({ id: z.string() }) },
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
@@ -683,7 +683,7 @@ export const filesModule: AtlasModule = {
     r.post(
       '/files/:id/restore',
       {
-        schema: { tags: ['files'], summary: 'Restaurar do Lixo', params: z.object({ id: z.string() }) },
+        schema: { tags: ['files'], summary: 'Restore from Trash', params: z.object({ id: z.string() }) },
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
@@ -712,7 +712,7 @@ export const filesModule: AtlasModule = {
     r.delete(
       '/files/:id/permanent',
       {
-        schema: { tags: ['files'], summary: 'Apagar definitivamente (tem de estar no Lixo)', params: z.object({ id: z.string() }) },
+        schema: { tags: ['files'], summary: 'Delete permanently (must be in Trash)', params: z.object({ id: z.string() }) },
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
@@ -739,7 +739,7 @@ export const filesModule: AtlasModule = {
     r.get(
       '/files/share-candidates',
       {
-        schema: { tags: ['files'], summary: 'Utilizadores e papéis para partilhar uma pasta privada' },
+        schema: { tags: ['files'], summary: 'Users and roles to share a private folder with' },
         preHandler: requirePermission('files:read'),
       },
       async () => {
@@ -758,7 +758,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Com quem uma pasta privada está partilhada',
+          summary: 'Who a private folder is shared with',
           params: z.object({ id: z.string() }),
         },
         preHandler: requirePermission('files:read'),
@@ -789,7 +789,7 @@ export const filesModule: AtlasModule = {
       {
         schema: {
           tags: ['files'],
-          summary: 'Definir a lista de partilha (substitui o conjunto)',
+          summary: 'Set the share list (replaces the set)',
           params: z.object({ id: z.string() }),
           body: z.object({ user_ids: z.array(z.string()).default([]), role_ids: z.array(z.string()).default([]) }),
         },

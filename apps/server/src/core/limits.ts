@@ -29,21 +29,21 @@ export const CORE_LIMITS: LimitMeta[] = [
     key: 'files.quota_bytes',
     module: 'files',
     kind: 'bytes',
-    label: 'Quota de disco por utilizador',
+    label: 'Disk quota per user',
     default: null,
   },
   {
     key: 'files.max_file_bytes',
     module: 'files',
     kind: 'bytes',
-    label: 'Tamanho máximo por ficheiro',
+    label: 'Maximum size per file',
     default: null,
   },
   {
     key: 'chat.rate_per_min',
     module: 'chat',
     kind: 'rate',
-    label: 'Mensagens por minuto',
+    label: 'Messages per minute',
     default: null,
   },
   {
@@ -52,7 +52,7 @@ export const CORE_LIMITS: LimitMeta[] = [
     key: 'chat.max_message_bytes',
     module: 'chat',
     kind: 'bytes',
-    label: 'Tamanho máximo de mensagem',
+    label: 'Maximum message size',
     default: 10_000,
   },
 ];

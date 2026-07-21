@@ -24,7 +24,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
   r.get(
     '/roles',
     {
-      schema: { tags: ['users'], summary: 'Papéis existentes' },
+      schema: { tags: ['users'], summary: 'Existing roles' },
       preHandler: requirePermission('users:read'),
     },
     async () => listRoles(app.db),
@@ -35,7 +35,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['users'],
-        summary: 'Listar utilizadores',
+        summary: 'List users',
         querystring: z.object({ include_inactive: z.coerce.boolean().default(false) }),
       },
       preHandler: requirePermission('users:read'),
@@ -58,7 +58,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['users'],
-        summary: 'Criar utilizador (admin)',
+        summary: 'Create user (admin)',
         body: z.object({
           username: z.string().min(3).max(64).regex(/^[a-z0-9_.-]+$/i),
           password: z.string().min(8).max(256),
@@ -90,7 +90,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['users'],
-        summary: 'Atualizar utilizador (papel, nome, ativar/desativar)',
+        summary: 'Update user (role, name, activate/deactivate)',
         params: z.object({ id: z.string() }),
         body: z.object({
           display_name: z.string().min(1).max(128).optional(),
@@ -149,7 +149,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['users'],
-        summary: 'Repor password de um utilizador (admin)',
+        summary: 'Reset a user\'s password (admin)',
         params: z.object({ id: z.string() }),
         body: z.object({ password: z.string().min(8).max(256) }),
       },

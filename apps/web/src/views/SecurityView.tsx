@@ -20,10 +20,10 @@ import { DeskCard } from '../shell/desk/DeskCard';
 type Tab = 'people' | 'roles' | 'audit' | 'overview';
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'people', label: 'Pessoas' },
-  { key: 'roles', label: 'Papéis' },
-  { key: 'audit', label: 'Auditoria' },
-  { key: 'overview', label: 'Resumo' },
+  { key: 'people', label: 'People' },
+  { key: 'roles', label: 'Roles' },
+  { key: 'audit', label: 'Audit' },
+  { key: 'overview', label: 'Overview' },
 ];
 
 export function SecurityView(): JSX.Element {
@@ -212,7 +212,7 @@ function PeopleTab({
             onChanged={loadUsers}
           />
         ) : (
-          <p className="empty-state">Escolhe uma pessoa à esquerda.</p>
+          <p className="empty-state">Choose a person on the left.</p>
         )}
       </div>
     </div>
@@ -291,7 +291,7 @@ function UserControl({
       await api('PATCH', `/users/${user.id}`, { role });
       await onChanged();
       await load();
-      say('Papel atualizado');
+      say('Role updated');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -305,7 +305,7 @@ function UserControl({
         .map(([permission, effect]) => ({ permission, effect: effect as 'grant' | 'deny' }));
       await api('PUT', `/users/${user.id}/permissions`, { overrides });
       await load();
-      say('Permissões guardadas');
+      say('Permissions saved');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -321,7 +321,7 @@ function UserControl({
       }
       await api('PUT', `/users/${user.id}/limits`, { values });
       await load();
-      say('Limites guardados');
+      say('Limits saved');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -332,18 +332,18 @@ function UserControl({
     try {
       await api('DELETE', `/sessions/${sessionId}`);
       await load();
-      say('Sessão revogada');
+      say('Session revoked');
     } catch (e) {
       setError((e as Error).message);
     }
   };
 
   const resetPassword = async (): Promise<void> => {
-    const pw = prompt(`Nova password para ${user.display_name} (mín. 8 caracteres):`);
+    const pw = prompt(`New password for ${user.display_name} (min. 8 characters):`);
     if (!pw) return;
     try {
       await api('POST', `/users/${user.id}/password`, { password: pw });
-      say('Password reposta');
+      say('Password reset');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -354,7 +354,7 @@ function UserControl({
     try {
       await api('PATCH', `/users/${user.id}`, { active: !user.active });
       await onChanged();
-      say(user.active ? 'Conta desativada' : 'Conta reativada');
+      say(user.active ? 'Account deactivated' : 'Account reactivated');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -369,13 +369,13 @@ function UserControl({
         </span>
         <div className="sec-user-id">
           <h2>{user.display_name}</h2>
-          <span className="sec-user-sub">@{user.username} · {online ? 'online' : user.active ? 'ativo' : 'inativo'}</span>
+          <span className="sec-user-sub">@{user.username} · {online ? 'online' : user.active ? 'active' : 'inactive'}</span>
         </div>
         {manageUsers && !isSelf && (
           <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
-            <button type="button" className="btn ghost" onClick={() => void resetPassword()}>Repor password</button>
+            <button type="button" className="btn ghost" onClick={() => void resetPassword()}>Reset password</button>
             <button type="button" className={`btn ghost ${user.active ? 'danger' : ''}`} onClick={() => void toggleActive()}>
-              {user.active ? 'Desativar' : 'Reativar'}
+              {user.active ? 'Deactivate' : 'Reactivate'}
             </button>
           </div>
         )}
@@ -386,10 +386,10 @@ function UserControl({
 
       {/* Papel */}
       <section className="sec-section">
-        <div className="sec-section-head"><h3>Papel</h3></div>
+        <div className="sec-section-head"><h3>Role</h3></div>
         {isSelf ? (
           <p className="empty-state" style={{ textAlign: 'left' }}>
-            És tu — não mudas o teu próprio papel aqui, para não te trancares fora.
+            This is you — you can't change your own role here, to avoid locking yourself out.
           </p>
         ) : (
           <label className="field" style={{ maxWidth: 220, margin: 0 }}>
@@ -398,7 +398,7 @@ function UserControl({
               value={user.role}
               options={roles.map((r) => r.name)}
               disabled={!manageUsers}
-              ariaLabel="Papel"
+              ariaLabel="Role"
               onChange={(role) => void changeRole(role)}
             />
           </label>
@@ -408,7 +408,7 @@ function UserControl({
       {perms?.wildcard ? (
         <section className="sec-section">
           <p className="empty-state" style={{ textAlign: 'left' }}>
-            É admin — tem acesso e limites totais, não se ajustam por pessoa.
+            This is an admin — full access and limits, not adjustable per person.
           </p>
         </section>
       ) : (
@@ -416,13 +416,13 @@ function UserControl({
           {/* Permissões */}
           <section className="sec-section">
             <div className="sec-section-head">
-              <h3>Permissões</h3>
-              {manageSec && <button type="button" className="btn" onClick={() => void savePerms()}>Guardar</button>}
+              <h3>Permissions</h3>
+              {manageSec && <button type="button" className="btn" onClick={() => void savePerms()}>Save</button>}
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="table">
                 <thead>
-                  <tr><th>Permissão</th><th>Do papel</th><th className="num">Neste utilizador</th></tr>
+                  <tr><th>Permission</th><th>From role</th><th className="num">For this user</th></tr>
                 </thead>
                 <tbody>
                   {byModule.map(([module, list]) => (
@@ -435,18 +435,18 @@ function UserControl({
                         return (
                           <tr key={p.key}>
                             <td title={p.key}>{p.label}</td>
-                            <td>{base ? <span className="badge ok">tem</span> : <span className="badge">não</span>}</td>
+                            <td>{base ? <span className="badge ok">yes</span> : <span className="badge">no</span>}</td>
                             <td className="num">
                               <span className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-                                <span className={`badge ${effective ? 'ok' : ''}`}>{effective ? 'acede' : 'não'}</span>
+                                <span className={`badge ${effective ? 'ok' : ''}`}>{effective ? 'yes' : 'no'}</span>
                                 <Select
                                   value={state}
                                   disabled={!manageSec}
-                                  ariaLabel={`Override de ${p.label}`}
+                                  ariaLabel={`Override for ${p.label}`}
                                   options={[
-                                    { value: 'inherit', label: 'herda' },
-                                    { value: 'grant', label: 'conceder' },
-                                    { value: 'deny', label: 'negar' },
+                                    { value: 'inherit', label: 'Inherit' },
+                                    { value: 'grant', label: 'Grant' },
+                                    { value: 'deny', label: 'Deny' },
                                   ]}
                                   onChange={(v) =>
                                     setPermEdits((prev) => ({ ...prev, [p.key]: v as 'inherit' | 'grant' | 'deny' }))
@@ -467,14 +467,14 @@ function UserControl({
           {/* Limites */}
           <section className="sec-section">
             <div className="sec-section-head">
-              <h3>Limites de uso</h3>
-              {manageSec && <button type="button" className="btn" onClick={() => void saveLimits()}>Guardar</button>}
+              <h3>Usage limits</h3>
+              {manageSec && <button type="button" className="btn" onClick={() => void saveLimits()}>Save</button>}
             </div>
             {limits && (
               <div style={{ overflowX: 'auto' }}>
                 <table className="table">
                   <thead>
-                    <tr><th>Limite</th><th className="num">Em vigor</th><th className="num">Override</th></tr>
+                    <tr><th>Limit</th><th className="num">In effect</th><th className="num">Override</th></tr>
                   </thead>
                   <tbody>
                     {limitCatalog.map((meta) => {
@@ -489,7 +489,7 @@ function UserControl({
                               style={{ width: 90, textAlign: 'right' }}
                               type="number"
                               min={0}
-                              placeholder="herda"
+                              placeholder="inherit"
                               disabled={!manageSec}
                               value={limitEdits[meta.key] ?? ''}
                               onChange={(e) => setLimitEdits((prev) => ({ ...prev, [meta.key]: e.target.value }))}
@@ -509,9 +509,9 @@ function UserControl({
       {/* Sessões — só as ativas. As revogadas/expiradas saem daqui (o histórico
           de revogações vive na Auditoria), para o painel não acumular lixo. */}
       <section className="sec-section">
-        <div className="sec-section-head"><h3>Sessões e dispositivos</h3></div>
+        <div className="sec-section-head"><h3>Sessions and devices</h3></div>
         {activeSessions.length === 0 ? (
-          <p className="empty-state" style={{ textAlign: 'left' }}>Sem sessões ativas.</p>
+          <p className="empty-state" style={{ textAlign: 'left' }}>No active sessions.</p>
         ) : (
           <table className="table">
             <tbody>
@@ -519,10 +519,10 @@ function UserControl({
                 <tr key={s.id}>
                   <td><span className="row"><Monitor size={15} aria-hidden /> {s.device_name}</span></td>
                   <td style={{ color: 'var(--text-dim)' }}>{formatTime(s.last_used_at)}</td>
-                  <td><span className="badge ok">ativa</span></td>
+                  <td><span className="badge ok">active</span></td>
                   <td className="num">
                     {manageSec && (
-                      <button type="button" className="btn ghost icon danger" title="Revogar (logout remoto)" onClick={() => void revoke(s.id)}>
+                      <button type="button" className="btn ghost icon danger" title="Revoke (remote logout)" onClick={() => void revoke(s.id)}>
                         <Trash2 size={15} />
                       </button>
                     )}
@@ -607,7 +607,7 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
         }),
       );
       await load();
-      say('Papéis guardados');
+      say('Roles saved');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -619,19 +619,19 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
   return (
     <div>
       <div className="sec-section sec-section-head">
-        <h3 style={{ fontSize: 'var(--fs-lg)' }}>Papéis</h3>
-        {manage && <button type="button" className="btn primary" onClick={() => void saveAll()}>Guardar alterações</button>}
+        <h3 style={{ fontSize: 'var(--fs-lg)' }}>Roles</h3>
+        {manage && <button type="button" className="btn primary" onClick={() => void saveAll()}>Save changes</button>}
       </div>
       {error && <p className="error-text" role="alert">{error}</p>}
       {flash && <p className="sec-flash">{flash}</p>}
-      <DeskCard title="Permissões por papel" className="desk-card-full">
+      <DeskCard title="Permissions by role" className="desk-card-full">
         <p className="empty-state" style={{ textAlign: 'left', margin: '0 0 12px' }}>
-          Estes são os valores-base de cada papel. Ajustes a uma pessoa fazem-se na aba <strong>Pessoas</strong>. O admin tem tudo e não se edita.
+          These are the base values for each role. Per-person adjustments are made in the <strong>People</strong> tab. Admin has everything and can't be edited.
         </p>
         <div style={{ overflowX: 'auto' }}>
           <table className="table sec-matrix">
             <thead>
-              <tr><th>Permissão</th>{roles.map((r) => <th key={r.id} className="num">{r.name}{r.wildcard ? ' *' : ''}</th>)}</tr>
+              <tr><th>Permission</th>{roles.map((r) => <th key={r.id} className="num">{r.name}{r.wildcard ? ' *' : ''}</th>)}</tr>
             </thead>
             <tbody>
               {byModule.map(([module, perms]) => (
@@ -643,14 +643,14 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
                       {roles.map((r) => (
                         <td key={r.id} className="num">
                           {r.wildcard ? (
-                            <span title="admin tem todas">✓</span>
+                            <span title="admin has all">✓</span>
                           ) : (
                             <input
                               type="checkbox"
                               checked={matrix[r.name]?.has(p.key) ?? false}
                               disabled={!manage}
                               onChange={() => toggle(r.name, p.key)}
-                              aria-label={`${p.key} para ${r.name}`}
+                              aria-label={`${p.key} for ${r.name}`}
                             />
                           )}
                         </td>
@@ -664,12 +664,12 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
         </div>
       </DeskCard>
 
-      <DeskCard title="Limites por papel" className="desk-card-full">
-        <p className="empty-state" style={{ textAlign: 'left', margin: '0 0 12px' }}>Vazio = sem limite (herda o padrão).</p>
+      <DeskCard title="Limits by role" className="desk-card-full">
+        <p className="empty-state" style={{ textAlign: 'left', margin: '0 0 12px' }}>Empty = no limit (inherits the default).</p>
         <div style={{ overflowX: 'auto' }}>
           <table className="table">
             <thead>
-              <tr><th>Limite</th>{limits.roles.map((r) => <th key={r.name} className="num">{r.name}</th>)}</tr>
+              <tr><th>Limit</th>{limits.roles.map((r) => <th key={r.name} className="num">{r.name}</th>)}</tr>
             </thead>
             <tbody>
               {limits.catalog.map((meta) => (
@@ -728,31 +728,31 @@ function AuditTab(): JSX.Element {
   }, [action]);
 
   return (
-    <DeskCard title="Registo de auditoria" className="desk-card-full">
+    <DeskCard title="Audit log" className="desk-card-full">
       <label className="field" style={{ maxWidth: 280 }}>
-        <span className="label-text">Filtrar por ação</span>
-        <input className="input" placeholder="ex.: user.create" value={action} onChange={(e) => setAction(e.target.value)} />
+        <span className="label-text">Filter by action</span>
+        <input className="input" placeholder="e.g. user.create" value={action} onChange={(e) => setAction(e.target.value)} />
       </label>
       {error && <p className="error-text" role="alert">{error}</p>}
       <table className="table">
         <thead>
-          <tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alvo</th></tr>
+          <tr><th>When</th><th>Who</th><th>Action</th><th>Target</th></tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
               <td style={{ whiteSpace: 'nowrap', color: 'var(--text-dim)' }}>{formatTime(row.ts)}</td>
-              <td>{row.user_name ?? 'sistema'}</td>
+              <td>{row.user_name ?? 'system'}</td>
               <td><span className="badge">{row.action}</span></td>
               <td style={{ color: 'var(--text-dim)' }}>{row.entity ?? ''}{row.entity_id ? ` · ${row.entity_id.slice(0, 8)}` : ''}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="empty-state">Sem registos.</p>}
+      {rows.length === 0 && <p className="empty-state">No records.</p>}
       {!done && rows.length > 0 && (
         <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => void load(rows[rows.length - 1]?.id)}>
-          Carregar mais
+          Load more
         </button>
       )}
     </DeskCard>
@@ -776,7 +776,7 @@ function OverviewTab(): JSX.Element {
   }, []);
 
   if (error) return <p className="error-text" role="alert">{error}</p>;
-  if (!data) return <p className="empty-state">A carregar…</p>;
+  if (!data) return <p className="empty-state">Loading…</p>;
 
   const { storage } = data;
   const limit = storage.limit ?? storage.disk ?? 0;
@@ -784,38 +784,38 @@ function OverviewTab(): JSX.Element {
 
   return (
     <div className="sec-cards">
-      <DeskCard title="Utilizadores">
-        <div className="stat-row"><span>Ativos</span><strong className="stat-value">{data.users.active}</strong></div>
-        <div className="stat-row"><span>Online agora</span><strong className="stat-value ok">{data.users.online}</strong></div>
-        <div className="stat-row"><span>Sessões ativas</span><strong className="stat-value">{data.sessions.active}</strong></div>
+      <DeskCard title="Users">
+        <div className="stat-row"><span>Active</span><strong className="stat-value">{data.users.active}</strong></div>
+        <div className="stat-row"><span>Online now</span><strong className="stat-value ok">{data.users.online}</strong></div>
+        <div className="stat-row"><span>Active sessions</span><strong className="stat-value">{data.sessions.active}</strong></div>
       </DeskCard>
 
-      <DeskCard title="Armazenamento">
+      <DeskCard title="Storage">
         <div className="meter">
           <div className="meter-head">
-            <span>Disco usado</span>
+            <span>Disk used</span>
             <strong>
               {formatBytes(storage.used)}
-              <span className="meter-total"> de {storage.limit != null ? formatBytes(storage.limit) : storage.disk != null ? formatBytes(storage.disk) : '∞'}</span>
+              <span className="meter-total"> of {storage.limit != null ? formatBytes(storage.limit) : storage.disk != null ? formatBytes(storage.disk) : '∞'}</span>
             </strong>
           </div>
           <div className="meter-track" role="meter" aria-valuenow={storage.used} aria-valuemin={0} aria-valuemax={limit}>
             <span className="meter-fill storage" style={{ width: frac > 0 ? `max(3px, ${frac * 100}%)` : '0' }} />
           </div>
         </div>
-        {storage.full && <p className="error-text" style={{ marginTop: 8 }}>A quota da máquina está cheia.</p>}
+        {storage.full && <p className="error-text" style={{ marginTop: 8 }}>The machine's quota is full.</p>}
       </DeskCard>
 
-      <DeskCard title="Atividade recente" className="desk-card-full">
+      <DeskCard title="Recent activity" className="desk-card-full">
         {data.recentAudit.length === 0 ? (
-          <p className="empty-state">Sem atividade registada.</p>
+          <p className="empty-state">No activity recorded.</p>
         ) : (
           <table className="table">
             <tbody>
               {data.recentAudit.map((row) => (
                 <tr key={row.id}>
                   <td style={{ whiteSpace: 'nowrap', color: 'var(--text-dim)' }}>{formatTime(row.ts)}</td>
-                  <td>{row.user_name ?? 'sistema'}</td>
+                  <td>{row.user_name ?? 'system'}</td>
                   <td><span className="badge">{row.action}</span></td>
                 </tr>
               ))}

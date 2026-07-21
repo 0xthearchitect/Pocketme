@@ -78,7 +78,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
     openapi: {
       info: {
         title: 'Pocketme API',
-        description: 'Sistema Operativo Empresarial para PMEs — offline-first, modular, IA local',
+        description: 'Business Operating System for SMEs — offline-first, modular, local AI',
         version: '0.1.0',
       },
     },

@@ -99,7 +99,7 @@ function PocketMenuItem({
           className="pocket-expand"
           onClick={() => void toggle()}
           aria-expanded={expanded}
-          aria-label={expanded ? `Recolher ${entry.label}` : `Expandir ${entry.label}`}
+          aria-label={expanded ? `Collapse ${entry.label}` : `Expand ${entry.label}`}
         >
           <ChevronRight className={`pocket-chevron ${expanded ? 'open' : ''}`} size={18} aria-hidden />
         </button>
@@ -107,15 +107,15 @@ function PocketMenuItem({
 
       {expanded && (
         <ul className="pocket-subitems">
-          {loading && <li className="pocket-subitem muted">A carregar…</li>}
-          {!loading && subItems?.length === 0 && <li className="pocket-subitem muted">Sem apps</li>}
+          {loading && <li className="pocket-subitem muted">Loading…</li>}
+          {!loading && subItems?.length === 0 && <li className="pocket-subitem muted">No apps</li>}
           {subItems?.map((item) => (
             <li key={item.id}>
               <button type="button" className="pocket-subitem" onClick={item.onSelect}>
                 {item.slug && <AppLogo slug={item.slug} name={item.label} size="sm" />}
                 <span className="pocket-subitem-label">{item.label}</span>
                 {item.available ? (
-                  <span className="pocket-subitem-tag">disponível</span>
+                  <span className="pocket-subitem-tag">available</span>
                 ) : (
                   <span className={`pocket-subitem-dot ${item.status === 'running' ? 'on' : ''}`} aria-hidden />
                 )}

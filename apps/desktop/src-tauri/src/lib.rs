@@ -29,8 +29,8 @@ fn toggle_main_window(app: &AppHandle) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     // Em Linux (StatusNotifier/appindicator) o clique no ícone não gera evento:
     // o menu é o caminho garantido para mostrar/esconder.
-    let toggle = MenuItem::with_id(app, "toggle", "Mostrar/Esconder", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair do Pocketme", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", "Show/Hide", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Pocketme", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &quit])?;
 
     TrayIconBuilder::with_id("pocketme-tray")

@@ -16,7 +16,7 @@ export const chatModule: AtlasModule = {
   manifest: {
     name: 'chat',
     edition: 'personal',
-    description: 'Canais e mensagens, em tempo real',
+    description: 'Channels and messages, in real time',
     permissions: ['chat:read', 'chat:write', 'chat:manage'],
   },
   register(app) {
@@ -24,7 +24,7 @@ export const chatModule: AtlasModule = {
 
     r.get(
       '/chat/channels',
-      { schema: { tags: ['chat'], summary: 'Listar canais' }, preHandler: requirePermission('chat:read') },
+      { schema: { tags: ['chat'], summary: 'List channels' }, preHandler: requirePermission('chat:read') },
       async () =>
         app.db
           .prepare(
@@ -38,7 +38,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Criar canal (quem modera)',
+          summary: 'Create channel (moderators)',
           body: z.object({
             name: z.string().min(1).max(64).regex(/^[a-z0-9-]+$/),
             topic: z.string().max(256).default(''),
@@ -66,7 +66,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Atualizar o tópico de um canal',
+          summary: 'Update a channel\'s topic',
           params: z.object({ id: z.string() }),
           body: z.object({ topic: z.string().max(256) }),
         },
@@ -88,7 +88,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Apagar canal (quem modera)',
+          summary: 'Delete channel (moderators)',
           params: z.object({ id: z.string() }),
         },
         preHandler: requirePermission('chat:manage'),
@@ -113,7 +113,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Quem tem acesso ao chat',
+          summary: 'Who has access to chat',
           params: z.object({ id: z.string() }),
         },
         preHandler: requirePermission('chat:read'),
@@ -140,7 +140,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Listar mensagens (polling com ?after=)',
+          summary: 'List messages (polling with ?after=)',
           params: z.object({ id: z.string() }),
           querystring: z.object({
             after: z.string().optional(),
@@ -181,7 +181,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Enviar mensagem',
+          summary: 'Send message',
           params: z.object({ id: z.string() }),
           body: z.object({ content: z.string().min(1).max(10_000) }),
         },
@@ -222,7 +222,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Editar a própria mensagem',
+          summary: 'Edit your own message',
           params: z.object({ id: z.string() }),
           body: z.object({ content: z.string().min(1).max(10_000) }),
         },
@@ -254,7 +254,7 @@ export const chatModule: AtlasModule = {
       {
         schema: {
           tags: ['chat'],
-          summary: 'Apagar mensagem (o autor, ou quem modera)',
+          summary: 'Delete message (the author, or a moderator)',
           params: z.object({ id: z.string() }),
         },
         preHandler: requirePermission('chat:write'),

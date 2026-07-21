@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { api, can, serviceUrl, type Me } from '../api';
+import { api, can, serviceProxyUrl, type Me } from '../api';
 import { AppLogo } from '../appLogos';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
@@ -64,7 +64,8 @@ interface Installed {
   author: string;
   license: string;
   website: string | null;
-  port: number | null;
+  /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
+  openPath: string | null;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
   latestVersion: string;
@@ -238,7 +239,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
   ];
 
   if (error) return <p className="error-text" role="alert">{error}</p>;
-  if (!catalog || !me) return <p className="empty-state">A carregar a loja…</p>;
+  if (!catalog || !me) return <p className="empty-state">Loading store…</p>;
 
   return (
     <div className="svc">
@@ -262,7 +263,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
             <Search size={15} aria-hidden />
             <input
               className="input"
-              placeholder="Pesquisar apps…"
+              placeholder="Search apps…"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -401,9 +402,9 @@ function StoreTab({
     const results = catalog.apps.filter(matches);
     return (
       <div>
-        <h3 className="svc-h">{results.length} resultado{results.length === 1 ? '' : 's'}</h3>
+        <h3 className="svc-h">{results.length} result{results.length === 1 ? '' : 's'}</h3>
         {results.length === 0 ? (
-          <p className="empty-state">Nada encontrado para "{query}".</p>
+          <p className="empty-state">No results found for "{query}".</p>
         ) : (
           <div className="svc-grid">{results.map(card)}</div>
         )}
@@ -419,7 +420,7 @@ function StoreTab({
       <div>
         <div className="svc-cat-head">
           <button type="button" className="btn ghost" onClick={onClearCategory}>
-            <ArrowLeft size={15} aria-hidden /> Loja
+            <ArrowLeft size={15} aria-hidden /> Store
           </button>
           <h3 className="svc-h svc-h-icon">{cat ? <><CategoryIcon id={cat.id} /> {cat.label}</> : category}</h3>
         </div>
@@ -432,7 +433,7 @@ function StoreTab({
   return (
     <div className="svc-store">
       <section>
-        <h3 className="svc-h">Em destaque</h3>
+        <h3 className="svc-h">Featured</h3>
         <div className="svc-grid featured">{catalog.featured.map(card)}</div>
       </section>
       {catalog.categories.map((cat) => {
@@ -444,7 +445,7 @@ function StoreTab({
               <h3 className="svc-h svc-h-icon"><CategoryIcon id={cat.id} /> {cat.label}</h3>
               {apps.length > 4 && (
                 <button type="button" className="btn ghost sm" onClick={() => onPickCategory(cat.id)}>
-                  Ver tudo ({apps.length})
+                  View all ({apps.length})
                 </button>
               )}
             </div>
@@ -471,7 +472,7 @@ function AppCard({
       <span className="svc-app-body">
         <span className="svc-app-name">
           {app.name}
-          {installedCount > 0 && <span className="badge ok">instalada</span>}
+          {installedCount > 0 && <span className="badge ok">installed</span>}
         </span>
         <span className="svc-app-tagline">{app.tagline}</span>
       </span>
@@ -498,8 +499,8 @@ function InstalledTab({
     return (
       <div className="empty-state svc-empty">
         <Boxes size={32} aria-hidden />
-        <p>Ainda não instalaste nenhuma app.</p>
-        <button type="button" className="btn primary" onClick={onGotoStore}>Ir à Store</button>
+        <p>You haven't installed any apps yet.</p>
+        <button type="button" className="btn primary" onClick={onGotoStore}>Go to Store</button>
       </div>
     );
   }
@@ -526,7 +527,7 @@ function InstalledCard({
   const [busy, setBusy] = useState(false);
   const running = svc.status === 'running';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
-  const url = serviceUrl(svc.port);
+  const url = serviceProxyUrl(svc.openPath);
 
   const act = async (action: 'start' | 'stop' | 'restart' | 'update'): Promise<void> => {
     setBusy(true);
@@ -556,11 +557,11 @@ function InstalledCard({
       {transitional && (
         <p className="svc-provisioning sm">
           <span className="svc-spinner" aria-hidden />
-          {svc.status === 'installing' ? 'A instalar…' : 'A atualizar…'}
+          {svc.status === 'installing' ? 'Installing…' : 'Updating…'}
         </p>
       )}
       {!transitional && svc.updateAvailable && (
-        <p className="svc-update-note">Atualização disponível → {svc.latestVersion}</p>
+        <p className="svc-update-note">Update available → {svc.latestVersion}</p>
       )}
 
       <div className="svc-inst-actions">
@@ -569,7 +570,7 @@ function InstalledCard({
             type="button"
             className="btn sm primary"
             disabled={!running}
-            title={running ? url : 'Arranca a app para abrir'}
+            title={running ? 'Open the app (protected — through Pocketme)' : 'Start the app to open it'}
             onClick={() => void openExternal(url)}
           >
             <ExternalLink size={13} aria-hidden /> Open
@@ -636,7 +637,7 @@ function UpdatesTab({
     return (
       <div className="empty-state svc-empty">
         <Download size={32} aria-hidden />
-        <p>Está tudo atualizado.</p>
+        <p>Everything is up to date.</p>
       </div>
     );
   }
@@ -644,7 +645,7 @@ function UpdatesTab({
   return (
     <div>
       <div className="svc-section-head">
-        <h3 className="svc-h">{updates.length} atualizaç{updates.length === 1 ? 'ão' : 'ões'} disponíve{updates.length === 1 ? 'l' : 'is'}</h3>
+        <h3 className="svc-h">{updates.length} update{updates.length === 1 ? '' : 's'} available</h3>
         {canWrite && (
           <button type="button" className="btn primary sm" disabled={busy !== null} onClick={() => void updateAll()}>
             Update All
@@ -664,7 +665,7 @@ function UpdatesTab({
             </div>
             {canWrite && (
               <button type="button" className="btn sm primary" disabled={busy !== null} onClick={() => void update(s.id)}>
-                {busy === s.id ? 'A atualizar…' : 'Update'}
+                {busy === s.id ? 'Updating…' : 'Update'}
               </button>
             )}
           </section>
@@ -714,16 +715,16 @@ function RuntimeTab(): JSX.Element {
   }, []);
 
   if (error) return <p className="error-text" role="alert">{error}</p>;
-  if (!rt) return <p className="empty-state">A carregar…</p>;
+  if (!rt) return <p className="empty-state">Loading…</p>;
 
   return (
     <div className="svc-runtime">
       <p className="svc-runtime-note">
-        <Terminal size={14} aria-hidden /> Área avançada — o retrato da infraestrutura por baixo das apps. Só leitura.
+        <Terminal size={14} aria-hidden /> Advanced area — a snapshot of the infrastructure underneath the apps. Read-only.
       </p>
       <DeskCard title="Containers" className="desk-card-full">
         <table className="table">
-          <thead><tr><th>Nome</th><th>Imagem</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Name</th><th>Image</th><th>Status</th></tr></thead>
           <tbody>
             {rt.containers.map((c) => (
               <tr key={c.id}>
@@ -732,7 +733,7 @@ function RuntimeTab(): JSX.Element {
                 <td><span className={`badge ${c.status === 'Up' ? 'ok' : ''}`}>{c.status}</span></td>
               </tr>
             ))}
-            {rt.containers.length === 0 && <tr><td colSpan={3}><span className="empty-state">Sem containers.</span></td></tr>}
+            {rt.containers.length === 0 && <tr><td colSpan={3}><span className="empty-state">No containers.</span></td></tr>}
           </tbody>
         </table>
       </DeskCard>
@@ -749,7 +750,7 @@ function RuntimeTab(): JSX.Element {
         </DeskCard>
         <DeskCard title="Networks">
           {rt.networks.map((n) => (
-            <div key={n.name} className="svc-rt-line">{n.name}<span style={{ color: 'var(--text-dim)' }}> · {n.driver} · {n.services} serviços</span></div>
+            <div key={n.name} className="svc-rt-line">{n.name}<span style={{ color: 'var(--text-dim)' }}> · {n.driver} · {n.services} services</span></div>
           ))}
         </DeskCard>
       </div>
@@ -817,7 +818,7 @@ function ServiceDetail({
   };
   const uninstall = async (): Promise<void> => {
     if (!svc) return;
-    if (!confirm(`Desinstalar "${svc.name}"? Os dados desta instância são removidos.`)) return;
+    if (!confirm(`Uninstall "${svc.name}"? This instance's data will be removed.`)) return;
     setBusy(true);
     try {
       await api('DELETE', `/services/${id}`);
@@ -829,7 +830,7 @@ function ServiceDetail({
   };
 
   const running = svc ? svc.status === 'running' || svc.status === 'updating' : false;
-  const url = svc ? serviceUrl(svc.port) : null;
+  const url = serviceProxyUrl(svc?.openPath ?? null);
 
   return (
     <Overlay onClose={onClose}>
@@ -847,10 +848,10 @@ function ServiceDetail({
                 <span className="badge">v{svc.version}</span>
                 <span className="badge">{svc.category}</span>
                 <span className="badge">{svc.license}</span>
-                <span style={{ color: 'var(--text-dim)' }}>por {svc.author}</span>
+                <span style={{ color: 'var(--text-dim)' }}>by {svc.author}</span>
               </div>
             </div>
-            <button type="button" className="btn ghost icon" title={svc.favorite ? 'Desafixar' : 'Fixar favorito'} onClick={() => void toggleFav()}>
+            <button type="button" className="btn ghost icon" title={svc.favorite ? 'Unpin' : 'Pin as favorite'} onClick={() => void toggleFav()}>
               <Star size={17} className={svc.favorite ? 'svc-fav' : ''} />
             </button>
           </header>
@@ -860,7 +861,7 @@ function ServiceDetail({
           {svc.updateAvailable && (
             <div className="svc-detail-update">
               <div>
-                <strong>Atualização disponível: {svc.latestVersion}</strong>
+                <strong>Update available: {svc.latestVersion}</strong>
                 {svc.changelog && <p className="svc-changelog">{svc.changelog}</p>}
               </div>
               {canWrite && <button type="button" className="btn primary sm" disabled={busy} onClick={() => void act('update')}>Update</button>}
@@ -870,7 +871,7 @@ function ServiceDetail({
           {transitional && (
             <p className="svc-provisioning">
               <span className="svc-spinner" aria-hidden />
-              {svc.status === 'installing' ? 'A instalar — a puxar a imagem e a arrancar o container…' : 'A atualizar o container…'}
+              {svc.status === 'installing' ? 'Installing — pulling the image and starting the container…' : 'Updating the container…'}
             </p>
           )}
 
@@ -884,7 +885,7 @@ function ServiceDetail({
           </div>
           {running && svc.stats.cpu == null && (
             <p className="svc-metrics-note">
-              Sem métricas de runtime — esta instância não está ligada a um motor de containers.
+              No runtime metrics — this instance isn't connected to a container engine.
             </p>
           )}
 
@@ -894,7 +895,7 @@ function ServiceDetail({
                 type="button"
                 className="btn primary"
                 disabled={!running}
-                title={running ? url : 'Arranca a app para abrir'}
+                title={running ? 'Open the app (protected — through Pocketme)' : 'Start the app to open it'}
                 onClick={() => void openExternal(url)}
               >
                 <ExternalLink size={14} aria-hidden /> Open
@@ -918,13 +919,13 @@ function ServiceDetail({
 
           {url && (
             <p className="svc-detail-url">
-              Endereço: <button type="button" className="svc-url-link" onClick={() => void openExternal(url)}>{url}</button>
-              {!running && <span className="svc-url-note"> · a app está parada</span>}
+              <ShieldCheck size={13} aria-hidden /> Protected — reachable only through Pocketme, after signing in. Not exposed on the network.
+              {!running && <span className="svc-url-note"> · the app is stopped</span>}
             </p>
           )}
 
           <section className="svc-detail-section">
-            <h3>Integrações</h3>
+            <h3>Integrations</h3>
             <div className="svc-integrations">
               {Object.entries(INTEGRATION_LABELS).map(([key, label]) => {
                 const on = svc.integrations.includes(key);
@@ -939,7 +940,7 @@ function ServiceDetail({
 
           {svc.addsPage && (
             <p className="svc-detail-adds">
-              Esta app acrescentou <strong>{svc.addsPage.label}</strong> à tua sidebar.
+              This app added <strong>{svc.addsPage.label}</strong> to your sidebar.
             </p>
           )}
         </div>
@@ -977,12 +978,12 @@ function StoreDetail({
               <span className="badge">v{app.version}</span>
               <span className="badge">{app.category}</span>
               <span className="badge">{app.license}</span>
-              <span style={{ color: 'var(--text-dim)' }}>por {app.author}</span>
+              <span style={{ color: 'var(--text-dim)' }}>by {app.author}</span>
             </div>
           </div>
           {instances.length > 0 ? (
             <button type="button" className="btn primary" onClick={() => onOpenInstance(instances[0]!.id)}>
-              <Boxes size={15} aria-hidden /> Gerir
+              <Boxes size={15} aria-hidden /> Manage
             </button>
           ) : (
             canWrite && (
@@ -994,19 +995,19 @@ function StoreDetail({
         </header>
 
         {instances.length > 0 && (
-          <p className="svc-detail-adds">Já está instalada — usa <strong>Gerir</strong> para a abrir e controlar.</p>
+          <p className="svc-detail-adds">Already installed — use <strong>Manage</strong> to open and control it.</p>
         )}
 
         <p className="svc-detail-desc">{app.description}</p>
 
         {app.addsPage && (
           <p className="svc-detail-adds">
-            Ao instalar, ganhas <strong>{app.addsPage.label}</strong> na sidebar.
+            Installing adds <strong>{app.addsPage.label}</strong> to your sidebar.
           </p>
         )}
 
         <section className="svc-detail-section">
-          <h3>Integra com</h3>
+          <h3>Integrates with</h3>
           <div className="svc-integrations">
             {app.integrations.map((key) => (
               <span key={key} className="svc-integ on">
@@ -1024,7 +1025,7 @@ function StoreDetail({
 
         {instances.length > 0 && (
           <section className="svc-detail-section">
-            <h3>Já instalada ({instances.length})</h3>
+            <h3>Already installed ({instances.length})</h3>
             {instances.map((inst) => (
               <button key={inst.id} type="button" className="svc-inst-link" onClick={() => onOpenInstance(inst.id)}>
                 <StatusPill status={inst.status} /> {inst.name} — v{inst.version}
@@ -1039,7 +1040,7 @@ function StoreDetail({
 
 // ── Assistente de instalação ─────────────────────────────────────────────────
 
-const WIZARD_STEPS = ['Nome', 'Armazenamento', 'Integrações', 'Confirmar'];
+const WIZARD_STEPS = ['Name', 'Storage', 'Integrations', 'Confirm'];
 
 function InstallWizard({
   app,
@@ -1081,7 +1082,7 @@ function InstallWizard({
         <header className="svc-wizard-head">
           <AppLogo slug={app.slug} name={app.name} size="lg" />
           <div>
-            <h2>Instalar {app.name}</h2>
+            <h2>Install {app.name}</h2>
             <span className="svc-detail-sub">{app.tagline}</span>
           </div>
         </header>
@@ -1097,23 +1098,23 @@ function InstallWizard({
         <div className="svc-wizard-body">
           {step === 0 && (
             <label className="field">
-              <span className="label-text">Nome da instância</span>
+              <span className="label-text">Instance name</span>
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-              <span className="svc-hint">O nome que vês na loja e na sidebar. Tem de ser único.</span>
+              <span className="svc-hint">The name shown in the store and sidebar. Must be unique.</span>
             </label>
           )}
           {step === 1 && (
             <div>
               <label className="field">
-                <span className="label-text">Armazenamento reservado: {storageGb} GB</span>
+                <span className="label-text">Reserved storage: {storageGb} GB</span>
                 <input type="range" min={5} max={500} step={5} value={storageGb} onChange={(e) => setStorageGb(Number(e.target.value))} style={{ width: '100%' }} />
               </label>
-              <p className="svc-hint">O Pocketme reserva este espaço para os dados da app. Podes mudar depois.</p>
+              <p className="svc-hint">Pocketme reserves this space for the app's data. You can change it later.</p>
             </div>
           )}
           {step === 2 && (
             <div>
-              <p className="svc-hint" style={{ marginBottom: 12 }}>Liga esta app ao resto do Pocketme:</p>
+              <p className="svc-hint" style={{ marginBottom: 12 }}>Connect this app to the rest of Pocketme:</p>
               <div className="svc-integrations pick">
                 {app.integrations.map((key) => {
                   const on = integrations.includes(key);
@@ -1129,14 +1130,14 @@ function InstallWizard({
           {step === 3 && (
             <div className="svc-confirm">
               <div className="svc-confirm-row"><span>App</span><strong>{app.name} v{app.version}</strong></div>
-              <div className="svc-confirm-row"><span>Nome</span><strong>{name}</strong></div>
-              <div className="svc-confirm-row"><span>Armazenamento</span><strong>{storageGb} GB</strong></div>
+              <div className="svc-confirm-row"><span>Name</span><strong>{name}</strong></div>
+              <div className="svc-confirm-row"><span>Storage</span><strong>{storageGb} GB</strong></div>
               <div className="svc-confirm-row">
-                <span>Integrações</span>
-                <strong>{integrations.length ? integrations.map((k) => INTEGRATION_LABELS[k] ?? k).join(', ') : 'nenhuma'}</strong>
+                <span>Integrations</span>
+                <strong>{integrations.length ? integrations.map((k) => INTEGRATION_LABELS[k] ?? k).join(', ') : 'none'}</strong>
               </div>
               <p className="svc-hint" style={{ marginTop: 12 }}>
-                O Pocketme trata da instalação automaticamente — sem Docker, sem comandos.
+                Pocketme handles installation automatically — no Docker, no commands.
               </p>
             </div>
           )}
@@ -1146,16 +1147,16 @@ function InstallWizard({
 
         <footer className="svc-wizard-foot">
           {step > 0 ? (
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setStep((s) => s - 1)}>Voltar</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => setStep((s) => s - 1)}>Back</button>
           ) : (
-            <button type="button" className="btn ghost" disabled={busy} onClick={onClose}>Cancelar</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
           )}
           {isLast ? (
             <button type="button" className="btn primary" disabled={busy} onClick={() => void install()}>
-              {busy ? 'A instalar…' : 'Instalar'}
+              {busy ? 'Installing…' : 'Install'}
             </button>
           ) : (
-            <button type="button" className="btn primary" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>Continuar</button>
+            <button type="button" className="btn primary" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>Continue</button>
           )}
         </footer>
       </div>
@@ -1168,7 +1169,7 @@ function InstallWizard({
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }): JSX.Element {
   return (
     <div className="svc-overlay">
-      <button type="button" className="btn ghost icon svc-overlay-close" onClick={onClose} title="Fechar">
+      <button type="button" className="btn ghost icon svc-overlay-close" onClick={onClose} title="Close">
         <X size={18} />
       </button>
       <div className="svc-overlay-inner">{children}</div>

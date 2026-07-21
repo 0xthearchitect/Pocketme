@@ -25,30 +25,30 @@ export interface PermissionMeta {
 }
 
 export const CORE_PERMISSIONS: PermissionMeta[] = [
-  { key: 'dashboard:read', module: 'dashboard', label: 'Ver o dashboard da máquina' },
+  { key: 'dashboard:read', module: 'dashboard', label: 'View the machine dashboard' },
 
-  { key: 'chat:read', module: 'chat', label: 'Ver canais e mensagens' },
-  { key: 'chat:write', module: 'chat', label: 'Enviar e editar as próprias mensagens' },
-  { key: 'chat:manage', module: 'chat', label: 'Gerir canais e moderar mensagens de outros' },
+  { key: 'chat:read', module: 'chat', label: 'View channels and messages' },
+  { key: 'chat:write', module: 'chat', label: 'Send and edit your own messages' },
+  { key: 'chat:manage', module: 'chat', label: 'Manage channels and moderate other people\'s messages' },
 
-  { key: 'files:read', module: 'files', label: 'Ver e descarregar ficheiros' },
-  { key: 'files:write', module: 'files', label: 'Carregar, criar e gerir os próprios ficheiros' },
-  { key: 'files:manage', module: 'files', label: 'Gerir os ficheiros de qualquer utilizador' },
+  { key: 'files:read', module: 'files', label: 'View and download files' },
+  { key: 'files:write', module: 'files', label: 'Upload, create and manage your own files' },
+  { key: 'files:manage', module: 'files', label: 'Manage any user\'s files' },
 
-  { key: 'services:read', module: 'services', label: 'Percorrer a loja e ver as apps instaladas' },
-  { key: 'services:write', module: 'services', label: 'Instalar apps e ligar/desligar/atualizar' },
-  { key: 'services:manage', module: 'services', label: 'Remover apps e aceder ao Runtime avançado' },
+  { key: 'services:read', module: 'services', label: 'Browse the store and view installed apps' },
+  { key: 'services:write', module: 'services', label: 'Install apps and start/stop/update them' },
+  { key: 'services:manage', module: 'services', label: 'Remove apps and access the advanced Runtime' },
 
-  { key: 'users:read', module: 'users', label: 'Ver a lista de utilizadores' },
-  { key: 'users:manage', module: 'users', label: 'Criar, editar e desativar utilizadores' },
+  { key: 'users:read', module: 'users', label: 'View the user list' },
+  { key: 'users:manage', module: 'users', label: 'Create, edit and deactivate users' },
 
-  { key: 'audit:read', module: 'audit', label: 'Ler o registo de auditoria' },
+  { key: 'audit:read', module: 'audit', label: 'Read the audit log' },
 
-  { key: 'storage:read', module: 'storage', label: 'Ver a quota de disco da máquina' },
-  { key: 'storage:manage', module: 'storage', label: 'Definir a quota de disco da máquina' },
+  { key: 'storage:read', module: 'storage', label: 'View the machine\'s disk quota' },
+  { key: 'storage:manage', module: 'storage', label: 'Set the machine\'s disk quota' },
 
-  { key: 'security:read', module: 'security', label: 'Ver a secção de Segurança' },
-  { key: 'security:manage', module: 'security', label: 'Gerir acesso, limites e sessões' },
+  { key: 'security:read', module: 'security', label: 'View the Security section' },
+  { key: 'security:manage', module: 'security', label: 'Manage access, limits and sessions' },
 ];
 
 /** As chaves conhecidas, para validar o que a UI tenta conceder/negar. */

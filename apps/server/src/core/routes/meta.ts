@@ -21,14 +21,14 @@ export function registerMetaRoutes(app: FastifyInstance): void {
 
   r.get(
     '/modules',
-    { schema: { tags: ['meta'], summary: 'Módulos ativos' }, preHandler: requirePermission() },
+    { schema: { tags: ['meta'], summary: 'Active modules' }, preHandler: requirePermission() },
     async () => app.activeModules,
   );
 
   r.get(
     '/system',
     {
-      schema: { tags: ['meta'], summary: 'Telemetria da máquina e do servidor' },
+      schema: { tags: ['meta'], summary: 'Machine and server telemetry' },
       preHandler: requirePermission('dashboard:read'),
     },
     async (): Promise<SystemInfo> => {
@@ -42,7 +42,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
         cpu: {
           usage: await processCpuUsage(CPU_SAMPLE_MS),
           cores: cpus.length,
-          model: cpus[0]?.model.trim() ?? 'desconhecido',
+          model: cpus[0]?.model.trim() ?? 'unknown',
         },
         memory: { used: process.memoryUsage().rss, total: os.totalmem() },
         storage: disk.disk === null ? null : { used: disk.used, total: disk.limit ?? disk.disk },
@@ -62,7 +62,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
   r.get(
     '/presence',
     {
-      schema: { tags: ['meta'], summary: 'Utilizadores online' },
+      schema: { tags: ['meta'], summary: 'Online users' },
       preHandler: requirePermission('chat:read'),
     },
     async () => ({ online: app.presence.online() }),
@@ -73,7 +73,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['meta'],
-        summary: 'Consultar auditoria',
+        summary: 'Query the audit log',
         querystring: z.object({
           limit: z.coerce.number().int().min(1).max(500).default(100),
           action: z.string().optional(),

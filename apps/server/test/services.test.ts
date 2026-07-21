@@ -129,6 +129,33 @@ describe('Services — centro de aplicações', () => {
     expect(bogus.statusCode).toBe(404);
   });
 
+  it('o reverse-proxy de uma app exige sessão: sem token dá 401', async () => {
+    app = await makeApp();
+    await bootstrapAdmin(app);
+    // Sem qualquer credencial — o estranho na rede que sabe o caminho.
+    const root = await app.inject({ method: 'GET', url: '/services/qualquer/app/' });
+    expect(root.statusCode).toBe(401);
+    // Um sub-recurso (asset) é igualmente barrado, não só a raiz.
+    const asset = await app.inject({ method: 'GET', url: '/services/qualquer/app/assets/css/index.css' });
+    expect(asset.statusCode).toBe(401);
+    // Token inválido também não entra.
+    const bogus = await app.inject({ method: 'GET', url: '/services/qualquer/app/?token=nope' });
+    expect(bogus.statusCode).toBe(401);
+  });
+
+  it('o reverse-proxy autentica antes de olhar o alvo: com sessão mas sem container, 404 (não revela existência a quem não entra)', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    // Autenticado (services:read via admin), mas em modo de teste não há Docker:
+    // nenhuma instância é reencaminhável → 404 (e não 401, que é o de fora).
+    const res = await app.inject({
+      method: 'GET',
+      url: '/services/inexistente/app/',
+      headers: auth(token),
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
   it('respeita o RBAC: member lê mas não instala, e não vê o Runtime', async () => {
     app = await makeApp();
     const adminToken = await bootstrapAdmin(app);
