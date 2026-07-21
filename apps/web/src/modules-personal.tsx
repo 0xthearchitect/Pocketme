@@ -1,9 +1,12 @@
-import { FolderOpen, LayoutDashboard, MessageSquare, ShieldCheck, Users } from 'lucide-react';
-import { registerModule } from './registry';
+import { FolderOpen, LayoutDashboard, LayoutGrid, MessageSquare, ShieldCheck, Users } from 'lucide-react';
+import { api } from './api';
+import { registerModule, type NavSubItem } from './registry';
+import { requestNavigate } from './shell/navigation';
 import { ChatView } from './views/ChatView';
 import { DashboardView } from './views/DashboardView';
 import { FilesView } from './views/FilesView';
 import { SecurityView } from './views/SecurityView';
+import { ServicesView } from './views/ServicesView';
 import { UsersView } from './views/UsersView';
 
 /**
@@ -37,6 +40,19 @@ export function registerPersonalModules(): void {
     paneSize: { width: 760, height: 620 },
     render: () => <FilesView />,
   });
+  // Services: o centro de aplicações — uma App Store para o servidor. É o
+  // único módulo expansível (expandable): a setinha na sidebar assinala que
+  // pode acrescentar páginas à medida que instalas apps. Vista larga com abas
+  // (Store/Installed/Updates/Categories/Runtime), desenha os próprios cartões.
+  registerModule({
+    key: 'services', label: 'Services', icon: LayoutGrid, module: 'services',
+    permission: 'services:read', order: 50, rendersOwnCards: true, expandable: true,
+    paneSize: { width: 880, height: 660 },
+    // Sub-itens do acordeão: instaladas primeiro (clicar abre a ficha), depois
+    // as disponíveis do catálogo (clicar abre a loja para instalar).
+    loadSubItems: loadServiceSubItems,
+    render: (id) => <ServicesView focusId={id} />,
+  });
   // Plataforma: segurança (acesso, limites, sessões, auditoria). Só quem tem
   // security:read (admin pelo '*', moderator em leitura — ver migração 0010).
   // Vista larga com abas: desenha os próprios cartões e não redimensiona a
@@ -53,4 +69,40 @@ export function registerPersonalModules(): void {
     permission: 'users:read', order: 90, paneSize: { width: 720, height: 520 },
     render: () => <UsersView />,
   });
+}
+
+interface InstalledLite {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+}
+interface CatalogLite {
+  apps: { slug: string; name: string }[];
+}
+
+/** Sub-itens do acordeão do Services na sidebar: instaladas + disponíveis. */
+async function loadServiceSubItems(): Promise<NavSubItem[]> {
+  const [installed, catalog] = await Promise.all([
+    api<InstalledLite[]>('GET', '/services'),
+    api<CatalogLite>('GET', '/services/catalog'),
+  ]);
+  const installedSlugs = new Set(installed.map((s) => s.slug));
+  const installedItems: NavSubItem[] = installed.map((s) => ({
+    id: s.id,
+    label: s.name,
+    slug: s.slug,
+    status: s.status,
+    onSelect: () => requestNavigate({ view: 'services', focusId: s.id }),
+  }));
+  const availableItems: NavSubItem[] = catalog.apps
+    .filter((a) => !installedSlugs.has(a.slug))
+    .map((a) => ({
+      id: `store:${a.slug}`,
+      label: a.name,
+      slug: a.slug,
+      available: true,
+      onSelect: () => requestNavigate({ view: 'services', focusId: `store:${a.slug}` }),
+    }));
+  return [...installedItems, ...availableItems];
 }

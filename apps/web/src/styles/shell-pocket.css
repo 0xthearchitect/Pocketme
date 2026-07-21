@@ -124,12 +124,56 @@
 }
 .pocket-item:hover { background: var(--surface-hover); }
 .pocket-item:active { background: var(--surface-active); }
-/* Módulo aberto ao lado — nunca por baixo, por isso o chevron não roda
-   (rodar para 90° sugeriria um acordeão a abrir para baixo). */
 .pocket-item.active { background: var(--surface-active); font-weight: 600; }
-.pocket-item.active .pocket-chevron { color: var(--accent); }
 .pocket-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pocket-chevron { flex-shrink: 0; color: var(--text-dim); }
+
+/* ---------- item expansível (acordeão) — hoje o Services ---------- */
+.pocket-item-group { display: flex; flex-direction: column; }
+.pocket-item-row { display: flex; align-items: stretch; gap: 2px; }
+.pocket-item-row .pocket-item { flex: 1; }
+/* Botão da seta, à direita do rótulo (separado para ter clique próprio). */
+.pocket-expand {
+  flex-shrink: 0;
+  display: grid; place-items: center;
+  width: 40px;
+  border: 0; background: transparent; cursor: pointer;
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  transition: background 150ms ease;
+}
+.pocket-expand:hover { background: var(--surface-hover); color: var(--text); }
+/* A seta roda para baixo quando o acordeão abre. */
+.pocket-chevron { flex-shrink: 0; transition: transform 180ms ease; }
+.pocket-chevron.open { transform: rotate(90deg); color: var(--accent); }
+
+.pocket-subitems {
+  list-style: none;
+  margin: 2px 0 6px 22px;
+  padding: 0 0 0 10px;
+  display: flex; flex-direction: column; gap: 2px;
+  border-left: 1px solid var(--stroke-soft);
+  animation: pocket-drop 160ms ease;
+}
+@keyframes pocket-drop {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pocket-subitem {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 10px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); cursor: pointer;
+  text-align: left; font-size: var(--fs-md);
+}
+.pocket-subitem:hover { background: var(--surface-hover); }
+.pocket-subitem.muted { color: var(--text-dim); cursor: default; font-size: var(--fs-sm); }
+.pocket-subitem.muted:hover { background: transparent; }
+.pocket-subitem-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pocket-subitem-tag { font-size: var(--fs-xs); color: var(--text-dim); flex-shrink: 0; }
+.pocket-subitem-dot {
+  flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-dim);
+}
+.pocket-subitem-dot.on { background: var(--ok); }
 
 /* ---------- rodapé ---------- */
 .pocket-footer {
@@ -160,7 +204,8 @@
 
   .pocket-item { justify-content: center; padding: 10px; }
   .pocket-item-label,
-  .pocket-chevron,
+  .pocket-expand,
+  .pocket-subitems,
   .pocket-item .count-badge { display: none; }
 
   /* Tooltip em balão, mesmo padrão da sidebar do browser colapsada. */

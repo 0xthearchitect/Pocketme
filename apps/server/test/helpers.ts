@@ -18,6 +18,7 @@ export async function makeApp(
     logLevel: 'silent',
     sessionTtlHours: 1,
     rateLimit: false,
+    dockerEnabled: false,
   };
   return buildApp(config);
 }

@@ -78,3 +78,17 @@ export async function notify(title: string, body: string): Promise<void> {
   if (!(await isPermissionGranted())) return;
   sendNotification({ title, body });
 }
+
+/**
+ * Abre um URL no browser predefinido do sistema (não no webview do pocket).
+ * No desktop usa o plugin shell (permissão shell:allow-open em
+ * capabilities/default.json); no browser cai para window.open.
+ */
+export async function openExternal(url: string): Promise<void> {
+  if (!isTauri()) {
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+  const { open } = await import('@tauri-apps/plugin-shell');
+  await open(url);
+}

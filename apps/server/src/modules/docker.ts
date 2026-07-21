@@ -1,0 +1,181 @@
+import { execFile } from 'node:child_process';
+import net from 'node:net';
+import { promisify } from 'node:util';
+
+/**
+ * Driver Docker do módulo Services: fala com o daemon pela CLI `docker` (spawn),
+ * não pela Engine API — a CLI é portável entre o Node (dev/testes) e o Bun do
+ * sidecar compilado sem clientes de socket nem dependências nativas. O
+ * utilizador tem de estar no grupo `docker` (ou rootless), como qualquer uso do
+ * Docker. Cada função é fina de propósito: a orquestração vive em services.ts.
+ */
+
+const exec = promisify(execFile);
+
+/** Timeout generoso: um `pull` de imagem pode demorar minutos à primeira. */
+const PULL_TIMEOUT = 15 * 60 * 1000;
+const CMD_TIMEOUT = 2 * 60 * 1000;
+
+export async function dockerAvailable(): Promise<boolean> {
+  try {
+    await exec('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 5000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface ContainerSpec {
+  name: string;
+  image: string;
+  /** [porta no host, porta no container] */
+  ports: [number, number][];
+  /** [nome do volume, caminho de montagem] */
+  volumes: [string, string][];
+  env: Record<string, string>;
+}
+
+export async function pullImage(image: string): Promise<void> {
+  await exec('docker', ['pull', image], { timeout: PULL_TIMEOUT });
+}
+
+export async function runContainer(spec: ContainerSpec): Promise<void> {
+  const args = ['run', '-d', '--name', spec.name, '--restart', 'unless-stopped'];
+  for (const [host, container] of spec.ports) args.push('-p', `${host}:${container}`);
+  for (const [volume, mount] of spec.volumes) args.push('-v', `${volume}:${mount}`);
+  for (const [key, value] of Object.entries(spec.env)) args.push('-e', `${key}=${value}`);
+  args.push(spec.image);
+  await exec('docker', args, { timeout: CMD_TIMEOUT });
+}
+
+export async function startContainer(name: string): Promise<void> {
+  await exec('docker', ['start', name], { timeout: CMD_TIMEOUT });
+}
+
+export async function stopContainer(name: string): Promise<void> {
+  await exec('docker', ['stop', '-t', '10', name], { timeout: CMD_TIMEOUT });
+}
+
+export async function restartContainer(name: string): Promise<void> {
+  await exec('docker', ['restart', '-t', '10', name], { timeout: CMD_TIMEOUT });
+}
+
+/** Remove o container (parando-o à força se preciso). Silencioso se não existe. */
+export async function removeContainer(name: string): Promise<void> {
+  try {
+    await exec('docker', ['rm', '-f', name], { timeout: CMD_TIMEOUT });
+  } catch {
+    /* já não existe — objetivo cumprido */
+  }
+}
+
+/** Apaga um volume (os dados da app). Silencioso se não existe / está em uso. */
+export async function removeVolume(name: string): Promise<void> {
+  try {
+    await exec('docker', ['volume', 'rm', name], { timeout: CMD_TIMEOUT });
+  } catch {
+    /* volume inexistente ou ainda referenciado */
+  }
+}
+
+export interface Inspect {
+  exists: boolean;
+  running: boolean;
+  /** ISO do arranque do processo do container (State.StartedAt). */
+  startedAt: string | null;
+  /** created | running | paused | restarting | removing | exited | dead | absent */
+  status: string;
+}
+
+export async function inspectContainer(name: string): Promise<Inspect> {
+  try {
+    const { stdout } = await exec(
+      'docker',
+      ['inspect', name, '--format', '{{.State.Running}}|{{.State.StartedAt}}|{{.State.Status}}'],
+      { timeout: 15000 },
+    );
+    const [running, startedAt, status] = stdout.trim().split('|');
+    return {
+      exists: true,
+      running: running === 'true',
+      startedAt: startedAt && startedAt !== '0001-01-01T00:00:00Z' ? startedAt : null,
+      status: status ?? 'unknown',
+    };
+  } catch {
+    return { exists: false, running: false, startedAt: null, status: 'absent' };
+  }
+}
+
+export interface LiveStats {
+  /** Percentagem de CPU (0–100 por núcleo agregado, como o `docker stats`). */
+  cpu: number;
+  /** Memória usada, em bytes. */
+  memBytes: number;
+}
+
+export async function containerStats(name: string): Promise<LiveStats | null> {
+  try {
+    const { stdout } = await exec(
+      'docker',
+      ['stats', '--no-stream', '--format', '{{.CPUPerc}}|{{.MemUsage}}', name],
+      { timeout: 12000 },
+    );
+    const [cpuPart = '', memPart = ''] = stdout.trim().split('|');
+    const cpu = Number.parseFloat(cpuPart.replace('%', '').trim()) || 0;
+    const used = (memPart.split('/')[0] ?? '').trim(); // "123.4MiB / 1.5GiB" → "123.4MiB"
+    return { cpu: Math.round(cpu * 10) / 10, memBytes: parseSize(used) };
+  } catch {
+    return null;
+  }
+}
+
+/** Uso de um volume em bytes (System.df -v). Best-effort — 0 se não der. */
+export async function volumeSize(name: string): Promise<number> {
+  try {
+    const { stdout } = await exec(
+      'docker',
+      ['system', 'df', '-v', '--format', '{{json .Volumes}}'],
+      { timeout: 15000 },
+    );
+    const volumes = JSON.parse(stdout.trim()) as { Name: string; Size: string }[];
+    const found = volumes.find((v) => v.Name === name);
+    return found ? parseSize(found.Size) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Converte "123.4MiB", "1.5GB", "512kB", "0B" em bytes. Aceita SI e binário. */
+function parseSize(text: string): number {
+  const match = /([\d.]+)\s*([A-Za-z]*)/.exec(text.trim());
+  if (!match) return 0;
+  const value = Number.parseFloat(match[1] ?? '0');
+  const unit = (match[2] ?? 'B').toLowerCase();
+  const factors: Record<string, number> = {
+    b: 1,
+    kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12,
+    kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4,
+  };
+  return Math.round(value * (factors[unit] ?? 1));
+}
+
+/**
+ * Primeira porta TCP livre a partir de `base` (tenta abrir e fechar um servidor
+ * — funciona igual em Node e Bun). Serve para não colidir com o que já escuta no
+ * host (o 3000 costuma estar ocupado).
+ */
+export async function findFreePort(base: number, tries = 50): Promise<number> {
+  for (let port = base; port < base + tries; port++) {
+    if (await isPortFree(port)) return port;
+  }
+  throw new Error(`Sem porta livre a partir de ${base}`);
+}
+
+function isPortFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(false));
+    server.once('listening', () => server.close(() => resolve(true)));
+    server.listen(port, '0.0.0.0');
+  });
+}

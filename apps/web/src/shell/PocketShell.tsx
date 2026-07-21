@@ -17,6 +17,7 @@ import { PocketFrame } from './pocket/PocketFrame';
 import { PocketHeader } from './pocket/PocketHeader';
 import { PocketMenu } from './pocket/PocketMenu';
 import { PocketSearch } from './pocket/PocketSearch';
+import { onNavigateRequest } from './navigation';
 import type { AtlasSession } from './useAtlasSession';
 import { useSearchShortcut } from './useSearchShortcut';
 
@@ -210,6 +211,13 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
 
   /** Clicar no painel aberto fecha-o — o mesmo gesto liga e desliga. */
   const togglePane = (key: string): void => (openKey === key ? closePane() : openPane(key));
+
+  // Pedidos de navegação vindos de dentro de uma vista (ex.: cartão de serviços
+  // do Dashboard → abrir a app Services na ficha do serviço). openPane muda a
+  // cada render; um ref garante que o listener (registado uma vez) usa o atual.
+  const openPaneRef = useRef(openPane);
+  openPaneRef.current = openPane;
+  useEffect(() => onNavigateRequest((req) => openPaneRef.current(req.view, req.focusId)), []);
 
   useSearchShortcut(
     () => openPane(SEARCH_KEY),

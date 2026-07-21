@@ -1,0 +1,576 @@
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { hasPermission, requirePermission } from '../core/auth.js';
+import { newId, now, type DB } from '../core/db.js';
+import type { AtlasModule } from '../core/modules.js';
+import {
+  containerStats,
+  dockerAvailable,
+  findFreePort,
+  inspectContainer,
+  pullImage,
+  removeContainer,
+  removeVolume,
+  restartContainer,
+  runContainer,
+  startContainer,
+  stopContainer,
+  volumeSize,
+} from './docker.js';
+
+/**
+ * Services: o centro de aplicações do Pocketme — uma App Store para o servidor.
+ * O utilizador instala apps; o Pocketme trata da infraestrutura. Ninguém aqui
+ * fala de Docker, volumes ou compose — isso fica escondido (e, por agora,
+ * modelado: ver migrations/0012_services.sql para o porquê de não haver ainda
+ * uma camada de orquestração real).
+ *
+ * Duas metades: o CATÁLOGO (constante, as apps oficiais que a loja mostra) e as
+ * INSTÂNCIAS (tabela `services`, o que está instalado). Instalar é criar uma
+ * instância que aponta para uma entrada do catálogo.
+ */
+
+// ── Catálogo ─────────────────────────────────────────────────────────────────
+
+export interface Category {
+  id: string;
+  label: string;
+  icon: string;
+}
+
+/**
+ * As categorias da loja. Reduzidas a Development enquanto refinamos o ciclo de
+ * vida com uma só app (Forgejo). As restantes 12 voltam quando o catálogo
+ * crescer — ver git para a lista completa que já existiu aqui.
+ */
+export const CATEGORIES: Category[] = [
+  { id: 'development', label: 'Development', icon: '💻' },
+];
+
+export interface CatalogApp {
+  slug: string;
+  name: string;
+  /** Ícone emoji — a loja é visual e não carrega imagens externas. */
+  icon: string;
+  category: string;
+  tagline: string;
+  description: string;
+  author: string;
+  license: string;
+  version: string;
+  website?: string;
+  featured?: boolean;
+  /** Porta que a app serve no host — de onde se compõe o URL para o botão Open.
+   *  Modelado por agora (sem container real à escuta); ver 0012_services.sql. */
+  port?: number;
+  /** Uma instância só por servidor (o comum em apps self-hosted). Quando true,
+   *  a loja mostra Open/Manage em vez de deixar instalar de novo. */
+  singleton?: boolean;
+  /** Como correr a app num container real (módulo docker.ts). Sem isto, a app
+   *  fica no modelo de controlo (estado em BD, sem container). */
+  docker?: {
+    /** Imagem sem tag — a tag é a `version` do catálogo. */
+    image: string;
+    /** Porta web dentro do container. */
+    port: number;
+    /** Caminho de dados a persistir num volume. */
+    volumePath: string;
+    /** Variáveis de ambiente fixas (as dinâmicas são injetadas na instalação). */
+    env?: Record<string, string>;
+  };
+  tags: string[];
+  /** Integrações que o wizard oferece ligar, por omissão sugeridas. */
+  integrations: string[];
+  /** Página que a app pode acrescentar à sidebar quando instalada (sidebar
+   *  dinâmica) — o frontend usa-o para o "vais também ganhar 📷 Photos". */
+  addsPage?: { label: string; icon: string };
+  changelog?: string;
+}
+
+const INTEGRATIONS_ALL = [
+  'files',
+  'ai',
+  'search',
+  'dashboard',
+  'backups',
+  'notifications',
+  'reverse-proxy',
+  'public-access',
+  'mobile',
+];
+
+/** Catálogo de apps oficiais. Emoji em vez de logótipos para a loja ser 100%
+ *  offline (sem pedidos a hosts externos, como o resto do cliente). */
+export const SERVICE_CATALOG: CatalogApp[] = [
+  // Enquanto refinamos o ciclo de vida, o catálogo tem uma app só: Forgejo —
+  // git self-hosted, um container, um "Open" claro. As restantes ~40 apps
+  // viviam aqui e voltam quando o fluxo estiver polido (ver git).
+  {
+    slug: 'forgejo',
+    name: 'Forgejo',
+    icon: '📦',
+    category: 'development',
+    featured: true,
+    tagline: 'Git self-hosted',
+    author: 'Forgejo',
+    license: 'MIT',
+    version: '10.0',
+    website: 'https://forgejo.org',
+    port: 3000,
+    singleton: true,
+    docker: {
+      image: 'codeberg.org/forgejo/forgejo',
+      port: 3000,
+      volumePath: '/data',
+      env: { USER_UID: '1000', USER_GID: '1000' },
+    },
+    description:
+      'Repositórios Git, issues e CI no teu próprio servidor — leve, rápido e independente. A tua alternativa ao GitHub, em casa.',
+    tags: ['git', 'code', 'ci', 'forge'],
+    integrations: ['files', 'dashboard', 'notifications', 'backups'],
+    addsPage: { label: 'Git', icon: '💻' },
+    changelog: 'Correções de segurança, melhorias no editor de código e nas ações de CI.',
+  },
+];
+
+const BY_SLUG = new Map(SERVICE_CATALOG.map((a) => [a.slug, a]));
+
+// ── Instâncias ───────────────────────────────────────────────────────────────
+
+interface ServiceRow {
+  id: string;
+  slug: string;
+  name: string;
+  status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
+  version: string;
+  favorite: number;
+  config: string;
+  installed_by: string | null;
+  installed_at: string;
+  updated_at: string;
+}
+
+interface Stats {
+  /** Segundos desde que a instância arrancou; 0 se parada. */
+  uptime: number;
+  /** Métricas reais do container (null quando não há Docker ou não corre). */
+  cpu?: number | null;
+  ram?: number | null;
+  storage?: number | null;
+}
+
+interface InstanceConfig {
+  integrations?: string[];
+  /** Porta do host alocada na instalação (para o URL e o mapeamento -p). */
+  hostPort?: number;
+}
+
+function parseConfig(raw: string): InstanceConfig {
+  try {
+    return JSON.parse(raw) as InstanceConfig;
+  } catch {
+    return {};
+  }
+}
+
+const isTransitional = (status: string): boolean =>
+  status === 'installing' || status === 'updating' || status === 'error';
+
+/** Uptime modelado: tempo desde installed_at (reposto no start/restart). Usado
+ *  quando não há container real de onde ler o State.StartedAt. */
+function modeledUptime(row: ServiceRow): number {
+  const running = row.status === 'running' || row.status === 'updating';
+  if (!running) return 0;
+  const t = Date.parse(row.installed_at);
+  return Number.isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 1000));
+}
+
+/**
+ * Junta a linha da BD com a entrada do catálogo — a forma-base que a UI consome.
+ * O estado/métricas aqui são os modelados (BD); o presenter com Docker
+ * (view() em register) sobrepõe-lhes o estado real do container.
+ * Uma instância cujo slug já não existe no catálogo ainda aparece (com o
+ * mínimo), para não desaparecer da lista de instalados.
+ */
+function presentModeled(row: ServiceRow): Record<string, unknown> {
+  const app = BY_SLUG.get(row.slug);
+  const cfg = parseConfig(row.config);
+  const latest = app?.version ?? row.version;
+  const port = cfg.hostPort ?? app?.port ?? null;
+  const url = port ? `http://localhost:${port}` : null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    icon: app?.icon ?? '📦',
+    category: app?.category ?? 'utilities',
+    tagline: app?.tagline ?? '',
+    author: app?.author ?? 'unknown',
+    license: app?.license ?? 'unknown',
+    website: app?.website ?? null,
+    url,
+    status: row.status,
+    version: row.version,
+    latestVersion: latest,
+    updateAvailable: latest !== row.version,
+    changelog: app?.changelog ?? null,
+    favorite: row.favorite === 1,
+    integrations: cfg.integrations ?? [],
+    addsPage: app?.addsPage ?? null,
+    installedAt: row.installed_at,
+    stats: { uptime: modeledUptime(row) } as Stats,
+  };
+}
+
+/** Nome do container e do volume de uma instância (singleton → um por slug). */
+const containerName = (row: { slug: string }): string => `pocketme-${row.slug}`;
+const volumeName = (row: { slug: string }): string => `pocketme_${row.slug}_data`;
+
+// ── Módulo ───────────────────────────────────────────────────────────────────
+
+const ACTIONS = ['start', 'stop', 'restart', 'update'] as const;
+
+export const servicesModule: AtlasModule = {
+  manifest: {
+    name: 'services',
+    edition: 'personal',
+    description: 'Centro de aplicações — instala apps no servidor',
+    permissions: ['services:read', 'services:write', 'services:manage'],
+  },
+  async register(app) {
+    const r = app.withTypeProvider<ZodTypeProvider>();
+    const db = app.db as DB;
+
+    // Docker real só quando ligado na config E o daemon responde. Detetado uma
+    // vez no arranque: sem ele, o módulo cai no modelo de controlo (estado em
+    // BD, sem container) — é o que os testes e o dev usam.
+    const useDocker = app.config.dockerEnabled && (await dockerAvailable());
+    app.log.info({ useDocker }, 'services: modo de runtime');
+
+    const getRow = (id: string): ServiceRow | null =>
+      (db.prepare('SELECT * FROM services WHERE id = ?').get(id) as ServiceRow | undefined) ?? null;
+
+    const setStatus = (id: string, status: string): void => {
+      db.prepare('UPDATE services SET status = ?, updated_at = ? WHERE id = ?').run(status, now(), id);
+    };
+
+    const publish = (type: string, data: unknown): void => {
+      app.events.publish({ type, permission: 'services:read', data });
+    };
+
+    /**
+     * A forma que a UI consome. Sem Docker, é o modelo (BD). Com Docker,
+     * sobrepõe o estado REAL do container: running/stopped por inspeção, uptime
+     * do State.StartedAt, e — só quando `live` (na página de detalhe, não na
+     * lista) — CPU/RAM/disco verdadeiros. Instâncias em estado transitório
+     * (installing/updating/error) mostram o estado da BD, que é a verdade
+     * enquanto o container ainda não existe.
+     */
+    const view = async (row: ServiceRow, live = false): Promise<Record<string, unknown>> => {
+      const base = presentModeled(row);
+      const appMeta = BY_SLUG.get(row.slug);
+      if (!useDocker || !appMeta?.docker || isTransitional(row.status)) return base;
+
+      const ins = await inspectContainer(containerName(row));
+      const status = ins.exists ? (ins.running ? 'running' : 'stopped') : 'stopped';
+      const uptime =
+        ins.running && ins.startedAt
+          ? Math.max(0, Math.floor((Date.now() - Date.parse(ins.startedAt)) / 1000))
+          : 0;
+      const stats: Stats = { uptime, cpu: null, ram: null, storage: null };
+      if (live && ins.running) {
+        const s = await containerStats(containerName(row));
+        if (s) {
+          stats.cpu = s.cpu;
+          stats.ram = s.memBytes;
+        }
+        stats.storage = (await volumeSize(volumeName(row))) || null;
+      }
+      // Se a BD e o container divergem (ex.: o container caiu sozinho), o
+      // container manda — e alinhamos a BD para o próximo arranque.
+      if (status !== row.status) setStatus(row.id, status);
+      return { ...base, status, stats };
+    };
+
+    /** Corre a imagem de uma instância (pull + run). Usada na instalação e na
+     *  atualização. Repõe o container do zero, mantendo o volume de dados. */
+    const provision = async (row: ServiceRow, version: string, hostPort: number): Promise<void> => {
+      const appMeta = BY_SLUG.get(row.slug)!;
+      const d = appMeta.docker!;
+      const image = `${d.image}:${version}`;
+      await removeContainer(containerName(row)); // idempotente
+      await pullImage(image);
+      await runContainer({
+        name: containerName(row),
+        image,
+        ports: [[hostPort, d.port]],
+        volumes: [[volumeName(row), d.volumePath]],
+        env: {
+          ...(d.env ?? {}),
+          // Forgejo & afins: sabem o seu URL público para gerar links certos.
+          GITEA__server__ROOT_URL: `http://localhost:${hostPort}/`,
+        },
+      });
+    };
+
+    // Catálogo da loja: apps oficiais, categorias e destaques. Estático — não
+    // toca na BD, mas exige services:read como tudo o resto do módulo.
+    r.get(
+      '/services/catalog',
+      { schema: { tags: ['services'], summary: 'Catálogo da loja' }, preHandler: requirePermission('services:read') },
+      async () => ({
+        featured: SERVICE_CATALOG.filter((a) => a.featured),
+        categories: CATEGORIES,
+        apps: SERVICE_CATALOG,
+        dockerEnabled: useDocker,
+      }),
+    );
+
+    // Instâncias instaladas, com estado real (inspeção) mas sem métricas vivas
+    // (essas só no detalhe — `docker stats` é lento de mais para uma lista).
+    r.get(
+      '/services',
+      { schema: { tags: ['services'], summary: 'Apps instaladas' }, preHandler: requirePermission('services:read') },
+      async () => {
+        const rows = db
+          .prepare('SELECT * FROM services ORDER BY favorite DESC, name')
+          .all() as ServiceRow[];
+        return Promise.all(rows.map((row) => view(row)));
+      },
+    );
+
+    r.get(
+      '/services/:id',
+      {
+        schema: { tags: ['services'], summary: 'Detalhe de uma instância', params: z.object({ id: z.string() }) },
+        preHandler: requirePermission('services:read'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        return view(row, true); // live: métricas reais de CPU/RAM/disco
+      },
+    );
+
+    // Instalar: cria a instância e provisiona o container. Com Docker o pull da
+    // imagem pode demorar, por isso responde já com status 'installing' e faz o
+    // provisionamento em segundo plano — a UI acompanha por polling.
+    r.post(
+      '/services',
+      {
+        schema: {
+          tags: ['services'],
+          summary: 'Instalar uma app',
+          body: z.object({
+            slug: z.string(),
+            name: z.string().min(1).max(64).optional(),
+            integrations: z.array(z.string()).optional(),
+          }),
+        },
+        preHandler: requirePermission('services:write'),
+      },
+      async (req, reply) => {
+        const appMeta = BY_SLUG.get(req.body.slug);
+        if (!appMeta) return reply.code(404).send({ error: 'App not in catalog' });
+        // App singleton (o comum em self-hosted): uma instância por servidor.
+        // `!= null`, não `!== undefined`: o bun:sqlite do sidecar devolve null
+        // numa .get() sem linha e o `!== undefined` daria sempre "existe".
+        if (appMeta.singleton) {
+          const already = db.prepare('SELECT 1 FROM services WHERE slug = ?').get(req.body.slug);
+          if (already != null) return reply.code(409).send({ error: 'This app is already installed' });
+        }
+        const name = (req.body.name ?? appMeta.name).trim();
+        if (!name) return reply.code(400).send({ error: 'Name required' });
+        const clash = db.prepare('SELECT 1 FROM services WHERE name = ?').get(name);
+        if (clash != null) return reply.code(409).send({ error: 'A service with this name already exists' });
+        const integrations = (req.body.integrations ?? appMeta.integrations).filter((i) =>
+          INTEGRATIONS_ALL.includes(i),
+        );
+
+        const provisionable = useDocker && !!appMeta.docker;
+        const hostPort = provisionable ? await findFreePort(appMeta.docker!.port) : (appMeta.port ?? 0);
+        const id = newId();
+        const ts = now();
+        db.prepare(
+          `INSERT INTO services (id, slug, name, status, version, config, installed_by, installed_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          id,
+          req.body.slug,
+          name,
+          provisionable ? 'installing' : 'running',
+          appMeta.version,
+          JSON.stringify({ integrations, hostPort }),
+          req.user!.id,
+          ts,
+          ts,
+        );
+        const created = getRow(id)!;
+        const data = await view(created);
+        publish('services.installed', data);
+
+        if (provisionable) {
+          // Fire-and-forget: puxa a imagem e arranca o container, depois marca
+          // running (ou error). A UI está em 'installing' e faz polling.
+          void (async () => {
+            try {
+              await provision(created, appMeta.version, hostPort);
+              setStatus(id, 'running');
+            } catch (err) {
+              app.log.error({ err, id }, 'services: instalação falhou');
+              setStatus(id, 'error');
+            }
+            publish('services.changed', await view(getRow(id)!));
+          })();
+        }
+        return reply.code(201).send(data);
+      },
+    );
+
+    // Ligar/desligar/reiniciar/atualizar. Com Docker, age no container real;
+    // start/stop/restart são síncronos (segundos), o update é em segundo plano
+    // (pull), com status 'updating' entretanto.
+    r.post(
+      '/services/:id/action',
+      {
+        schema: {
+          tags: ['services'],
+          summary: 'Ação sobre uma instância',
+          params: z.object({ id: z.string() }),
+          body: z.object({ action: z.enum(ACTIONS) }),
+        },
+        preHandler: requirePermission('services:write'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        const appMeta = BY_SLUG.get(row.slug);
+        const real = useDocker && !!appMeta?.docker;
+        const action = req.body.action;
+        const ts = now();
+
+        if (action === 'update') {
+          const latest = appMeta?.version ?? row.version;
+          if (real) {
+            setStatus(row.id, 'updating');
+            const cfg = parseConfig(row.config);
+            const hostPort = cfg.hostPort ?? appMeta!.docker!.port;
+            void (async () => {
+              try {
+                await provision(row, latest, hostPort);
+                db.prepare('UPDATE services SET status = ?, version = ?, updated_at = ? WHERE id = ?').run(
+                  'running', latest, now(), row.id,
+                );
+              } catch (err) {
+                app.log.error({ err, id: row.id }, 'services: atualização falhou');
+                setStatus(row.id, 'error');
+              }
+              publish('services.changed', await view(getRow(row.id)!));
+            })();
+          } else {
+            db.prepare('UPDATE services SET status = ?, version = ?, installed_at = ?, updated_at = ? WHERE id = ?').run(
+              'running', latest, ts, ts, row.id,
+            );
+          }
+        } else if (action === 'stop') {
+          if (real) await stopContainer(containerName(row)).catch(() => {});
+          setStatus(row.id, 'stopped');
+        } else {
+          // start e restart.
+          if (real) {
+            const fn = action === 'restart' ? restartContainer : startContainer;
+            await fn(containerName(row)).catch((err) => app.log.error({ err }, 'services: start/restart falhou'));
+          }
+          const installedAt = action === 'restart' ? ts : row.installed_at;
+          db.prepare('UPDATE services SET status = ?, installed_at = ?, updated_at = ? WHERE id = ?').run(
+            'running', installedAt, ts, row.id,
+          );
+        }
+
+        const data = await view(getRow(row.id)!);
+        publish('services.changed', data);
+        return data;
+      },
+    );
+
+    r.patch(
+      '/services/:id/favorite',
+      {
+        schema: {
+          tags: ['services'],
+          summary: 'Fixar/desafixar favorito',
+          params: z.object({ id: z.string() }),
+          body: z.object({ favorite: z.boolean() }),
+        },
+        preHandler: requirePermission('services:write'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        db.prepare('UPDATE services SET favorite = ?, updated_at = ? WHERE id = ?').run(
+          req.body.favorite ? 1 : 0,
+          now(),
+          row.id,
+        );
+        return view(getRow(row.id)!);
+      },
+    );
+
+    // Remover uma app é destrutivo e estrutural: services:manage, como apagar
+    // canais no chat exige chat:manage. Remove o container E o volume — o
+    // frontend avisa que "os dados desta instância são removidos".
+    r.delete(
+      '/services/:id',
+      {
+        schema: { tags: ['services'], summary: 'Desinstalar uma app', params: z.object({ id: z.string() }) },
+        preHandler: requirePermission('services:manage'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        if (useDocker && BY_SLUG.get(row.slug)?.docker) {
+          await removeContainer(containerName(row));
+          await removeVolume(volumeName(row));
+        }
+        db.prepare('DELETE FROM services WHERE id = ?').run(row.id);
+        publish('services.uninstalled', { id: row.id, name: row.name });
+        return reply.code(204).send();
+      },
+    );
+
+    // Runtime avançado: retrato read-only da infraestrutura. Com Docker reflete
+    // o estado real por inspeção; gated por services:manage.
+    r.get(
+      '/services/runtime',
+      { schema: { tags: ['services'], summary: 'Runtime avançado (read-only)' }, preHandler: requirePermission('services:manage') },
+      async () => {
+        const rows = db.prepare('SELECT * FROM services ORDER BY name').all() as ServiceRow[];
+        const containers = await Promise.all(
+          rows.map(async (row) => {
+            const appMeta = BY_SLUG.get(row.slug);
+            let status = row.status === 'running' ? 'Up' : row.status === 'updating' ? 'Restarting' : 'Exited';
+            if (useDocker && appMeta?.docker && !isTransitional(row.status)) {
+              const ins = await inspectContainer(containerName(row));
+              status = ins.running ? 'Up' : ins.exists ? 'Exited' : 'Absent';
+            }
+            return {
+              id: row.id,
+              name: containerName(row),
+              image: `${appMeta?.docker?.image ?? row.slug}:${row.version}`,
+              status,
+            };
+          }),
+        );
+        const images = [...new Set(containers.map((c) => c.image))].map((ref) => ({ ref }));
+        const volumes = rows.map((row) => ({ name: volumeName(row), service: row.name }));
+        return {
+          containers,
+          images,
+          volumes,
+          networks: [{ name: 'pocketme', driver: 'bridge', services: rows.length }],
+          dockerEnabled: useDocker,
+        };
+      },
+    );
+  },
+};

@@ -1,7 +1,11 @@
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { AppLogo } from '../appLogos';
+import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
 import { DeskCard } from '../shell/desk/DeskCard';
+import { requestNavigate } from '../shell/navigation';
 
 /**
  * Dashboard — o que o servidor Pocketme custa à máquina, e o seu estado
@@ -15,14 +19,35 @@ import { DeskCard } from '../shell/desk/DeskCard';
  * Pocketme funciona offline (docs/01_Visao.md) e um cartão que falha sem rede
  * contraria isso.
  *
- * O cartão de serviços do conceito (File Browser, Gitea…) não existe: falta o
- * registo de serviços que lhe daria dados. Até lá o lugar mostra o servidor.
+ * O terceiro cartão mostra os SERVIÇOS que estão a correr — as apps instaladas
+ * no módulo Services com a integração "Dashboard" ligada. É o que dá sentido a
+ * essa integração: ligá-la faz a app aparecer aqui.
  */
 
 interface Usage {
   used: number;
   total: number;
 }
+
+/** Subconjunto de uma instância do módulo Services (ver ServicesView). */
+interface DashService {
+  id: string;
+  slug: string;
+  name: string;
+  status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
+  version: string;
+  url: string | null;
+  integrations: string[];
+  stats: { uptime: number };
+}
+
+const STATUS_LABEL: Record<DashService['status'], string> = {
+  running: 'Running',
+  stopped: 'Stopped',
+  installing: 'Installing…',
+  updating: 'Updating…',
+  error: 'Error',
+};
 
 interface SystemInfo {
   cpu: { usage: number; cores: number; model: string };
@@ -96,6 +121,7 @@ const Row = ({ label, value, ok }: { label: string; value: string; ok?: boolean 
 
 export function DashboardView(): JSX.Element {
   const [info, setInfo] = useState<SystemInfo | null>(null);
+  const [services, setServices] = useState<DashService[] | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -108,6 +134,15 @@ export function DashboardView(): JSX.Element {
         setError('');
       } catch (err) {
         if (alive) setError((err as Error).message);
+      }
+      // Serviços é best-effort: sem services:read (403) o dashboard continua a
+      // mostrar o resto, só não mostra o cartão de serviços.
+      try {
+        const all = await api<DashService[]>('GET', '/services');
+        if (!alive) return;
+        setServices(all.filter((s) => s.integrations.includes('dashboard')));
+      } catch {
+        if (alive) setServices([]);
       }
     };
     void load();
@@ -140,7 +175,7 @@ export function DashboardView(): JSX.Element {
     );
   }
 
-  const { cpu, memory, storage, network, server } = info;
+  const { cpu, memory, storage, network } = info;
 
   return (
     <div className="dashboard">
@@ -170,43 +205,68 @@ export function DashboardView(): JSX.Element {
         {network.interfaces.length === 0 && <Row label="Local IP" value="no network" />}
       </DeskCard>
 
-      <DeskCard title="Server" className="dash-services">
-        <div className="service-grid">
-          <article className="service">
-            <header>
-              <span className="service-name">Pocketme</span>
-            </header>
-            <span className="service-status">
-              <span className="dot" aria-hidden />
-              Up for {formatUptime(server.uptime)}
-            </span>
-            <footer>
-              {server.edition} <span className="dot-sep" aria-hidden /> {server.address}
-            </footer>
-          </article>
-
-          <article className="service">
-            <header>
-              <span className="service-name">Modules</span>
-            </header>
-            <span className="service-status">
-              <span className="dot" aria-hidden />
-              {server.modules.length} active
-            </span>
-            <footer>{server.modules.join(', ') || 'none'}</footer>
-          </article>
-
-          <article className="service">
-            <header>
-              <span className="service-name">Users</span>
-            </header>
-            <span className="service-status">
-              <span className="dot" aria-hidden />
-              {server.online} online
-            </span>
-            <footer>{server.platform}</footer>
-          </article>
-        </div>
+      <DeskCard title="Services" className="dash-services">
+        {services === null ? (
+          <p className="empty-state">Reading services…</p>
+        ) : services.length === 0 ? (
+          <p className="empty-state" style={{ textAlign: 'left' }}>
+            Nenhuma app com integração de Dashboard. Ativa <strong>Dashboard</strong> nas integrações de uma app em Services.
+          </p>
+        ) : (
+          <div className="service-grid">
+            {services.map((s) => {
+              const running = s.status === 'running';
+              const host = s.url ? s.url.replace(/^https?:\/\//, '') : null;
+              const openService = (): void => requestNavigate({ view: 'services', focusId: s.id });
+              return (
+                <article
+                  className="service service-clickable"
+                  key={s.id}
+                  role="button"
+                  tabIndex={0}
+                  title={`Gerir ${s.name}`}
+                  onClick={openService}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openService();
+                    }
+                  }}
+                >
+                  <header>
+                    <span className="service-title">
+                      <AppLogo slug={s.slug} name={s.name} />
+                      <span className="service-name">{s.name}</span>
+                    </span>
+                    <span className="badge">v{s.version}</span>
+                  </header>
+                  <span className={`service-status ${running ? '' : 'off'}`}>
+                    <span className="dot" aria-hidden />
+                    {STATUS_LABEL[s.status]}
+                    {running && s.stats.uptime > 0 ? ` · ${formatUptime(s.stats.uptime)}` : ''}
+                  </span>
+                  <footer>
+                    {running && s.url ? (
+                      <button
+                        type="button"
+                        className="dash-open"
+                        title={s.url}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openExternal(s.url!);
+                        }}
+                      >
+                        <ExternalLink size={13} aria-hidden /> Abrir {host}
+                      </button>
+                    ) : (
+                      <span>{host ?? '—'}</span>
+                    )}
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </DeskCard>
     </div>
   );

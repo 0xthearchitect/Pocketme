@@ -1,0 +1,12 @@
+-- Reduz o catálogo de Services a uma app (Forgejo) enquanto refinamos o ciclo
+-- de vida. Forward-only, como manda o resto do core: em vez de editar a 0012 já
+-- aplicada, esta migração reconcilia qualquer BD para o mesmo estado final.
+--
+-- Remove as instâncias que a 0012 semeava quando o catálogo era grande
+-- (Immich/Jellyfin/Vaultwarden) — os seus slugs já não existem em
+-- SERVICE_CATALOG, ficariam órfãs com ícone genérico.
+--
+-- NÃO semeia nada: a loja abre limpa (nada instalado), como uma App Store a
+-- sério. Instalar é uma escolha do utilizador. (A 0014 apaga um Forgejo que uma
+-- versão anterior desta migração chegou a semear.)
+DELETE FROM services WHERE id IN ('svc-seed-immich', 'svc-seed-jellyfin', 'svc-seed-vaultwarden');

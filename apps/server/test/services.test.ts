@@ -1,0 +1,162 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, describe, expect, it } from 'vitest';
+import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
+
+describe('Services — centro de aplicações', () => {
+  let app: FastifyInstance;
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('serve o catálogo (só Forgejo, por agora) com destaques e categorias', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const res = await app.inject({ method: 'GET', url: '/services/catalog', headers: auth(token) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.apps).toHaveLength(1);
+    expect(body.apps[0].slug).toBe('forgejo');
+    expect(body.featured.every((a: { featured?: boolean }) => a.featured)).toBe(true);
+    expect(body.categories.some((c: { id: string }) => c.id === 'development')).toBe(true);
+  });
+
+  it('arranca sem instâncias — a loja abre limpa', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const res = await app.inject({ method: 'GET', url: '/services', headers: auth(token) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toHaveLength(0);
+  });
+
+  it('uma instância recém-instalada traz métricas e fica na versão do catálogo', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const install = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo' },
+    });
+    const forgejo = install.json();
+    expect(forgejo.status).toBe('running');
+    expect(forgejo.version).toBe('10.0'); // versão do catálogo
+    expect(forgejo.updateAvailable).toBe(false);
+    expect(forgejo.url).toBe('http://localhost:3000'); // para o botão Open
+    expect(forgejo.stats.uptime).toBeGreaterThanOrEqual(0);
+    // Sem motor real, não se inventam métricas: só uptime é exposto.
+    expect(forgejo.stats.cpu).toBeUndefined();
+    expect(forgejo.stats.storage).toBeUndefined();
+  });
+
+  it('app singleton não se instala duas vezes', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const first = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo A' },
+    });
+    expect(first.statusCode).toBe(201);
+    const second = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo B' }, // nome diferente, mesma app
+    });
+    expect(second.statusCode).toBe(409);
+  });
+
+  it('instala, atua sobre e desinstala uma instância', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+
+    const install = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo Interno' },
+    });
+    expect(install.statusCode).toBe(201);
+    const svc = install.json();
+    expect(svc.status).toBe('running');
+
+    const stop = await app.inject({
+      method: 'POST',
+      url: `/services/${svc.id}/action`,
+      headers: auth(token),
+      payload: { action: 'stop' },
+    });
+    expect(stop.json().status).toBe('stopped');
+
+    const fav = await app.inject({
+      method: 'PATCH',
+      url: `/services/${svc.id}/favorite`,
+      headers: auth(token),
+      payload: { favorite: true },
+    });
+    expect(fav.json().favorite).toBe(true);
+
+    const del = await app.inject({ method: 'DELETE', url: `/services/${svc.id}`, headers: auth(token) });
+    expect(del.statusCode).toBe(204);
+    const gone = await app.inject({ method: 'GET', url: `/services/${svc.id}`, headers: auth(token) });
+    expect(gone.statusCode).toBe(404);
+  });
+
+  it('rejeita nome duplicado e slug fora do catálogo', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo' },
+    });
+    const dup = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo' }, // mesmo nome
+    });
+    expect(dup.statusCode).toBe(409);
+    const bogus = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'immich' }, // já não está no catálogo
+    });
+    expect(bogus.statusCode).toBe(404);
+  });
+
+  it('respeita o RBAC: member lê mas não instala, e não vê o Runtime', async () => {
+    app = await makeApp();
+    const adminToken = await bootstrapAdmin(app);
+    const memberToken = await createUserAs(app, adminToken, 'member1', 'member');
+
+    const read = await app.inject({ method: 'GET', url: '/services', headers: auth(memberToken) });
+    expect(read.statusCode).toBe(200);
+
+    const install = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(memberToken),
+      payload: { slug: 'forgejo', name: 'Nope' },
+    });
+    expect(install.statusCode).toBe(403);
+
+    const runtime = await app.inject({ method: 'GET', url: '/services/runtime', headers: auth(memberToken) });
+    expect(runtime.statusCode).toBe(403);
+
+    // admin instala e vê o Runtime com o container correspondente.
+    await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(adminToken),
+      payload: { slug: 'forgejo', name: 'Forgejo' },
+    });
+    const adminRuntime = await app.inject({ method: 'GET', url: '/services/runtime', headers: auth(adminToken) });
+    expect(adminRuntime.statusCode).toBe(200);
+    expect(adminRuntime.json().containers.length).toBeGreaterThan(0);
+  });
+});

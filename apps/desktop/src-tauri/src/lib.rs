@@ -110,6 +110,11 @@ pub fn run() {
                 // LAN é o comportamento pretendido, não um risco acrescido.
                 .env("POCKETME_HOST", "0.0.0.0")
                 .env("POCKETME_EDITION", "personal")
+                // Liga as apps do módulo Services a containers Docker reais. O
+                // sidecar corre como o utilizador (no grupo docker), por isso
+                // fala com o daemon pelo socket sem sudo. Sem Docker no sistema,
+                // o módulo cai sozinho no modelo de controlo.
+                .env("POCKETME_DOCKER", "on")
                 .env("POCKETME_DB", db_path.to_string_lossy().to_string())
                 .env("POCKETME_PARENT_PID", std::process::id().to_string())
                 .spawn()?;

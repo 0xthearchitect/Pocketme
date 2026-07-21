@@ -19,7 +19,7 @@ export interface PermissionMeta {
   /** A string usada em role_permissions / hasPermission (ex.: 'chat:write'). */
   key: string;
   /** Módulo a que pertence, para agrupar na UI. */
-  module: 'dashboard' | 'chat' | 'files' | 'users' | 'audit' | 'storage' | 'security';
+  module: 'dashboard' | 'chat' | 'files' | 'services' | 'users' | 'audit' | 'storage' | 'security';
   /** Rótulo curto para a UI. */
   label: string;
 }
@@ -34,6 +34,10 @@ export const CORE_PERMISSIONS: PermissionMeta[] = [
   { key: 'files:read', module: 'files', label: 'Ver e descarregar ficheiros' },
   { key: 'files:write', module: 'files', label: 'Carregar, criar e gerir os próprios ficheiros' },
   { key: 'files:manage', module: 'files', label: 'Gerir os ficheiros de qualquer utilizador' },
+
+  { key: 'services:read', module: 'services', label: 'Percorrer a loja e ver as apps instaladas' },
+  { key: 'services:write', module: 'services', label: 'Instalar apps e ligar/desligar/atualizar' },
+  { key: 'services:manage', module: 'services', label: 'Remover apps e aceder ao Runtime avançado' },
 
   { key: 'users:read', module: 'users', label: 'Ver a lista de utilizadores' },
   { key: 'users:manage', module: 'users', label: 'Criar, editar e desativar utilizadores' },
