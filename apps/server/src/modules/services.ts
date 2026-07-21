@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { hasPermission, requirePermission } from '../core/auth.js';
 import { newId, now, type DB } from '../core/db.js';
 import type { AtlasModule } from '../core/modules.js';
+import { localInterfaces } from '../core/system.js';
 import {
   containerStats,
   dockerAvailable,
@@ -196,8 +197,10 @@ function presentModeled(row: ServiceRow): Record<string, unknown> {
   const app = BY_SLUG.get(row.slug);
   const cfg = parseConfig(row.config);
   const latest = app?.version ?? row.version;
+  // Só a PORTA do host — o URL é composto no cliente, com o host por onde ele
+  // chegou ao servidor (localhost para o dono, IP do servidor pela LAN). Assim
+  // o botão Open de um cliente remoto não abre o localhost dele.
   const port = cfg.hostPort ?? app?.port ?? null;
-  const url = port ? `http://localhost:${port}` : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -208,7 +211,7 @@ function presentModeled(row: ServiceRow): Record<string, unknown> {
     author: app?.author ?? 'unknown',
     license: app?.license ?? 'unknown',
     website: app?.website ?? null,
-    url,
+    port,
     status: row.status,
     version: row.version,
     latestVersion: latest,
@@ -307,8 +310,11 @@ export const servicesModule: AtlasModule = {
         volumes: [[volumeName(row), d.volumePath]],
         env: {
           ...(d.env ?? {}),
-          // Forgejo & afins: sabem o seu URL público para gerar links certos.
-          GITEA__server__ROOT_URL: `http://localhost:${hostPort}/`,
+          // Forgejo gera links absolutos (clone, redirects) a partir do ROOT_URL.
+          // Usa o IP do servidor na LAN (não localhost) para esses links também
+          // servirem quem liga de fora; o dono chega na mesma pelo IP. Sem IP
+          // (offline), cai em localhost.
+          GITEA__server__ROOT_URL: `http://${localInterfaces()[0]?.address ?? 'localhost'}:${hostPort}/`,
         },
       });
     };

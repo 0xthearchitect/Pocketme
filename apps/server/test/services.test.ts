@@ -42,7 +42,7 @@ describe('Services — centro de aplicações', () => {
     expect(forgejo.status).toBe('running');
     expect(forgejo.version).toBe('10.0'); // versão do catálogo
     expect(forgejo.updateAvailable).toBe(false);
-    expect(forgejo.url).toBe('http://localhost:3000'); // para o botão Open
+    expect(forgejo.port).toBe(3000); // porta do host; o URL é composto no cliente
     expect(forgejo.stats.uptime).toBeGreaterThanOrEqual(0);
     // Sem motor real, não se inventam métricas: só uptime é exposto.
     expect(forgejo.stats.cpu).toBeUndefined();

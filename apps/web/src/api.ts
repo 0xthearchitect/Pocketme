@@ -19,6 +19,27 @@ export const setServerUrl = (url: string): void => {
   else localStorage.removeItem(SERVER_KEY);
 };
 
+/**
+ * URL de uma app do módulo Services, no MESMO host por onde este cliente chegou
+ * ao servidor: `localhost` para o dono (na própria máquina), o IP do servidor
+ * para quem liga pela LAN. Nunca hardcode localhost — senão o "Open" de um
+ * cliente remoto abria o localhost DELE, não o servidor. `port` é a porta do
+ * host onde a app está publicada (vem de GET /services).
+ */
+export const serviceUrl = (port: number | null | undefined): string | null => {
+  if (!port) return null;
+  const base = getServerUrl();
+  let host = location.hostname || 'localhost';
+  if (base) {
+    try {
+      host = new URL(base).hostname;
+    } catch {
+      /* base malformado — fica o location.hostname */
+    }
+  }
+  return `http://${host}:${port}`;
+};
+
 /** true quando a app não é servida pelo servidor Pocketme (ex.: Tauri). */
 export const needsServerUrl = (): boolean =>
   '__TAURI_INTERNALS__' in window ||

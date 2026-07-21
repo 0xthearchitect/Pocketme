@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { api, can, type Me } from '../api';
+import { api, can, serviceUrl, type Me } from '../api';
 import { AppLogo } from '../appLogos';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
@@ -64,7 +64,7 @@ interface Installed {
   author: string;
   license: string;
   website: string | null;
-  url: string | null;
+  port: number | null;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
   latestVersion: string;
@@ -526,6 +526,7 @@ function InstalledCard({
   const [busy, setBusy] = useState(false);
   const running = svc.status === 'running';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
+  const url = serviceUrl(svc.port);
 
   const act = async (action: 'start' | 'stop' | 'restart' | 'update'): Promise<void> => {
     setBusy(true);
@@ -563,13 +564,13 @@ function InstalledCard({
       )}
 
       <div className="svc-inst-actions">
-        {svc.url && (
+        {url && (
           <button
             type="button"
             className="btn sm primary"
             disabled={!running}
-            title={running ? svc.url : 'Arranca a app para abrir'}
-            onClick={() => void openExternal(svc.url!)}
+            title={running ? url : 'Arranca a app para abrir'}
+            onClick={() => void openExternal(url)}
           >
             <ExternalLink size={13} aria-hidden /> Open
           </button>
@@ -828,6 +829,7 @@ function ServiceDetail({
   };
 
   const running = svc ? svc.status === 'running' || svc.status === 'updating' : false;
+  const url = svc ? serviceUrl(svc.port) : null;
 
   return (
     <Overlay onClose={onClose}>
@@ -887,13 +889,13 @@ function ServiceDetail({
           )}
 
           <div className="svc-detail-actions">
-            {svc.url && (
+            {url && (
               <button
                 type="button"
                 className="btn primary"
                 disabled={!running}
-                title={running ? svc.url : 'Arranca a app para abrir'}
-                onClick={() => void openExternal(svc.url!)}
+                title={running ? url : 'Arranca a app para abrir'}
+                onClick={() => void openExternal(url)}
               >
                 <ExternalLink size={14} aria-hidden /> Open
               </button>
@@ -914,9 +916,9 @@ function ServiceDetail({
             )}
           </div>
 
-          {svc.url && (
+          {url && (
             <p className="svc-detail-url">
-              Endereço: <button type="button" className="svc-url-link" onClick={() => svc.url && void openExternal(svc.url)}>{svc.url}</button>
+              Endereço: <button type="button" className="svc-url-link" onClick={() => void openExternal(url)}>{url}</button>
               {!running && <span className="svc-url-note"> · a app está parada</span>}
             </p>
           )}

@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, serviceUrl } from '../api';
 import { AppLogo } from '../appLogos';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
@@ -36,7 +36,7 @@ interface DashService {
   name: string;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
-  url: string | null;
+  port: number | null;
   integrations: string[];
   stats: { uptime: number };
 }
@@ -216,7 +216,8 @@ export function DashboardView(): JSX.Element {
           <div className="service-grid">
             {services.map((s) => {
               const running = s.status === 'running';
-              const host = s.url ? s.url.replace(/^https?:\/\//, '') : null;
+              const url = serviceUrl(s.port);
+              const host = url ? url.replace(/^https?:\/\//, '') : null;
               const openService = (): void => requestNavigate({ view: 'services', focusId: s.id });
               return (
                 <article
@@ -246,14 +247,14 @@ export function DashboardView(): JSX.Element {
                     {running && s.stats.uptime > 0 ? ` · ${formatUptime(s.stats.uptime)}` : ''}
                   </span>
                   <footer>
-                    {running && s.url ? (
+                    {running && url ? (
                       <button
                         type="button"
                         className="dash-open"
-                        title={s.url}
+                        title={url}
                         onClick={(e) => {
                           e.stopPropagation();
-                          void openExternal(s.url!);
+                          void openExternal(url);
                         }}
                       >
                         <ExternalLink size={13} aria-hidden /> Abrir {host}
