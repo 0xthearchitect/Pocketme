@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import net from 'node:net';
+import os from 'node:os';
 import { promisify } from 'node:util';
 
 /**
@@ -130,11 +131,22 @@ export async function inspectContainer(name: string): Promise<Inspect> {
 }
 
 export interface LiveStats {
-  /** Percentagem de CPU (0–100 por núcleo agregado, como o `docker stats`). */
+  /**
+   * Percentagem de CPU relativa ao host TODO (0–100, como o Gestor de Tarefas).
+   * `docker stats` reporta por-núcleo-agregado (100% = 1 núcleo cheio, por isso
+   * um processo que usa pouco mais de um núcleo aparece como "104%" mesmo num
+   * host de 12 núcleos ocioso a 91%) — confuso para quem não lê `docker stats`
+   * todos os dias, e parece um valor absurdo/inconsistente (aconteceu com o
+   * Terraria: o loop de simulação do jogo ocupa ~1 núcleo mesmo sem jogadores,
+   * mesmo dias depois de instalado — não é um pico do arranque). Dividimos pelo
+   * nº de núcleos do host para dar um número que nunca "parece impossível".
+   */
   cpu: number;
   /** Memória usada, em bytes. */
   memBytes: number;
 }
+
+const HOST_CPUS = Math.max(1, os.cpus().length);
 
 export async function containerStats(name: string): Promise<LiveStats | null> {
   try {
@@ -144,7 +156,8 @@ export async function containerStats(name: string): Promise<LiveStats | null> {
       { timeout: 12000 },
     );
     const [cpuPart = '', memPart = ''] = stdout.trim().split('|');
-    const cpu = Number.parseFloat(cpuPart.replace('%', '').trim()) || 0;
+    const cpuPerCore = Number.parseFloat(cpuPart.replace('%', '').trim()) || 0;
+    const cpu = cpuPerCore / HOST_CPUS;
     const used = (memPart.split('/')[0] ?? '').trim(); // "123.4MiB / 1.5GiB" → "123.4MiB"
     return { cpu: Math.round(cpu * 10) / 10, memBytes: parseSize(used) };
   } catch {
