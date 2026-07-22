@@ -50,6 +50,7 @@ export interface Category {
 export const CATEGORIES: Category[] = [
   { id: 'development', label: 'Development', icon: '💻' },
   { id: 'media', label: 'Media', icon: '🎬' },
+  { id: 'games', label: 'Games', icon: '🎮' },
 ];
 
 export interface CatalogApp {
@@ -65,6 +66,15 @@ export interface CatalogApp {
   version: string;
   website?: string;
   featured?: boolean;
+  /**
+   * Como se chega à app depois de instalada. 'web' (por omissão) — uma app HTTP,
+   * servida pelo reverse-proxy autenticado no botão "Open" (o modelo do Forgejo/
+   * Jellyfin). 'game' — um servidor de rede que fala um protocolo próprio, não
+   * HTTP (ex.: Terraria, TCP na 7777): o proxy não o consegue carregar, por isso
+   * a UI mostra um endereço de ligação (host:porta) para o cliente do jogo em
+   * vez do "Open", e exige a integração public-access para ser alcançável.
+   */
+  network?: 'web' | 'game';
   /** Porta que a app serve no host — de onde se compõe o URL para o botão Open.
    *  Modelado por agora (sem container real à escuta); ver 0012_services.sql. */
   port?: number;
@@ -172,6 +182,43 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     tags: ['media', 'video', 'music', 'streaming'],
     integrations: ['files', 'dashboard', 'reverse-proxy'],
     changelog: 'Playback fixes and library scanning improvements.',
+  },
+  {
+    slug: 'terraria',
+    name: 'Terraria Server',
+    icon: '🌳',
+    category: 'games',
+    featured: true,
+    // Não é uma app web: é um servidor TCP na 7777. Ver o campo `network` e a
+    // apresentação por endereço (host:porta) no frontend, em vez do "Open" HTTP.
+    network: 'game',
+    tagline: 'Host a world for your friends',
+    author: 'Re-Logic / ryshe',
+    license: 'Proprietary (server free to run)',
+    // A `version` é a TAG da imagem. A imagem ryshe/terraria usa tags com
+    // prefixo (vanilla-/tshock-); esta é a última vanilla estável.
+    version: 'vanilla-1.4.5.6',
+    website: 'https://terraria.org',
+    port: 7777,
+    singleton: true,
+    docker: {
+      image: 'ryshe/terraria',
+      port: 7777,
+      // Um único volume em /config guarda a config E o mundo (worldpath/world
+      // apontam para /config no serverconfig.txt semeado) — encaixa no modelo de
+      // um-volume do provision(). O bootstrap.sh da imagem corre sempre
+      // `TerrariaServer -config /config/serverconfig.txt`, por isso basta semear
+      // esse ficheiro (ver seedTerrariaConfig) — não é preciso passar comando.
+      volumePath: '/config',
+    },
+    // Sem 'files' (o mundo é estado interno, não uma pasta de ficheiros do
+    // utilizador) e sem 'reverse-proxy' (o proxy é HTTP, o jogo é TCP). O
+    // public-access é o que expõe a porta 7777 na LAN — sem ele, ninguém liga.
+    integrations: ['dashboard', 'public-access'],
+    description:
+      'Run a dedicated Terraria server for you and your friends — your own persistent world, always on. Turn on Public Access and share the connection address; players join from Multiplayer → Join via IP. The world lives on your server and survives restarts and updates.',
+    tags: ['game', 'multiplayer', 'sandbox'],
+    changelog: 'Vanilla dedicated server 1.4.5.6.',
   },
 ];
 
@@ -326,6 +373,9 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     website: app?.website ?? null,
     port,
     openPath,
+    // 'web' (Open pelo proxy HTTP) ou 'game' (endereço TCP host:porta direto) —
+    // o frontend usa-o para mostrar o cartão de ligação certo. Ver CatalogApp.
+    network: app?.network ?? 'web',
     // Estado das duas integrações de rede, para a UI as mostrar e alternar.
     // publicAccess=true → o container está exposto na LAN (0.0.0.0), sem login;
     // reverseProxy=true → alcançável pelo proxy autenticado do Pocketme.
@@ -391,6 +441,50 @@ async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
     `elif ! grep -qF '<BaseUrl>${basePath}</BaseUrl>' "$f"; then`,
     `  sed -i -E 's#<BaseUrl>[^<]*</BaseUrl>#<BaseUrl>${basePath}</BaseUrl>#' "$f"`,
     `  grep -qF '<BaseUrl>' "$f" || sed -i "s#<NetworkConfiguration>#<NetworkConfiguration><BaseUrl>${basePath}</BaseUrl>#" "$f"`,
+    'fi',
+  ].join('\n');
+  await runInVolume(volume, '/config', script);
+}
+
+/**
+ * O servidor de Terraria não se configura por env var: lê um serverconfig.txt.
+ * O bootstrap.sh da imagem ryshe/terraria corre sempre
+ * `TerrariaServer -config /config/serverconfig.txt` — se o ficheiro não existir,
+ * copia um default que arranca em modo INTERATIVO (fica à espera de input no
+ * stdin e nunca serve). Por isso semeamos um serverconfig.txt COMPLETO no volume
+ * (/config), tal como o network.xml do Jellyfin, ANTES do primeiro arranque.
+ *
+ * Config e mundo vivem os dois no mesmo volume /config (worldpath/world apontam
+ * para lá), para caber no modelo de um-volume do provision(). `autocreate` cria
+ * o mundo na primeira vez; nas seguintes, `world` já existe e é carregado.
+ *
+ * Defaults fixos por agora (mundo médio, dificuldade normal, 8 jogadores, sem
+ * palavra-passe). TODO: tornar isto configurável no wizard de instalação (ver
+ * CLAUDE.md / docs) — tamanho do mundo, dificuldade, max jogadores, password.
+ *
+ * Idempotente: só escreve se o ficheiro ainda não existe, para não deitar fora
+ * uma config já ajustada à mão (e nunca toca no ficheiro do mundo).
+ */
+async function seedTerrariaConfig(volume: string): Promise<void> {
+  const config = [
+    'worldpath=/config',
+    'world=/config/Pocketme.wld',
+    'autocreate=2', // 1=pequeno, 2=médio, 3=grande
+    'worldname=Pocketme',
+    'difficulty=0', // 0=normal, 1=expert, 2=master, 3=journey
+    'maxplayers=8',
+    'port=7777',
+    'password=',
+    'secure=1',
+    'motd=Welcome to a Pocketme Terraria server!',
+  ].join('\n');
+  const script = [
+    'set -e',
+    'f=/config/serverconfig.txt',
+    'if [ ! -f "$f" ]; then',
+    "  cat > \"$f\" <<'POCKETME_EOF'",
+    config,
+    'POCKETME_EOF',
     'fi',
   ].join('\n');
   await runInVolume(volume, '/config', script);
@@ -495,6 +589,14 @@ export const servicesModule: AtlasModule = {
         await seedJellyfinBaseUrl(volumeName(row), row.id).catch((err) =>
           app.log.error({ err, id: row.id }, 'services: seed do network.xml do Jellyfin falhou'),
         );
+      }
+
+      // O Terraria PRECISA do serverconfig.txt antes de arrancar (sem ele o
+      // servidor fica interativo à espera de input e nunca serve). Ao contrário
+      // do Jellyfin, uma falha aqui trava mesmo o arranque, por isso deixa
+      // rejeitar — o caller marca a instância como 'error'.
+      if (row.slug === 'terraria') {
+        await seedTerrariaConfig(volumeName(row));
       }
 
       await runContainer({

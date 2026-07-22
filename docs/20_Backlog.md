@@ -37,6 +37,16 @@ priorizado, mover-se para o roadmap com a etapa correspondente.
 - SDKs oficiais e GraphQL.
 - Registo de decisões de arquitetura (ADR).
 
+## Services (centro de aplicações)
+- **Terraria: configuração personalizável na instalação.** Hoje o servidor arranca
+  com defaults fixos semeados em `serverconfig.txt` (mundo médio, dificuldade
+  normal, 8 jogadores, sem palavra-passe). Deixar o utilizador escolher no wizard:
+  tamanho do mundo, dificuldade (normal/expert/master/journey), máximo de
+  jogadores e palavra-passe. Implica estender o wizard genérico (só nome +
+  integrações) com campos por-app e passá-los ao `serverconfig.txt` semeado.
+- Campos de configuração por-app no wizard, de forma geral (não só Terraria).
+- Mais serviços de jogo/TCP (`network: 'game'`): Minecraft, etc.
+
 ## Processo
 - Itens priorizados passam a [16 — Roadmap](16_Roadmap.md).
 - Especificação detalhada no documento do componente respetivo.

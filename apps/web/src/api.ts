@@ -55,6 +55,18 @@ export const serviceDirectUrl = (port: number | null | undefined): string | null
   return `http://${host}:${port}`;
 };
 
+/**
+ * Endereço de ligação de um serviço de JOGO (network: 'game') com public-access
+ * ligado: `host:porta`, SEM esquema — não é um URL de browser, é o que se cola
+ * no cliente do jogo (ex.: Terraria → Multiplayer → Join via IP). Mesmo host que
+ * serviceDirectUrl (aquele por onde este cliente chegou ao servidor, nunca
+ * localhost fixo). null sem porta (sem container).
+ */
+export const serviceConnectAddress = (port: number | null | undefined): string | null => {
+  const url = serviceDirectUrl(port);
+  return url ? url.replace(/^https?:\/\//, '') : null;
+};
+
 /** true quando a app não é servida pelo servidor Pocketme (ex.: Tauri). */
 export const needsServerUrl = (): boolean =>
   '__TAURI_INTERNALS__' in window ||

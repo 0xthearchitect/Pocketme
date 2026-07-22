@@ -24,6 +24,33 @@ describe('Services — centro de aplicações', () => {
     // O Jellyfin declara uma pasta de ficheiros do utilizador; o Forgejo não.
     const jelly = body.apps.find((a: { slug: string }) => a.slug === 'jellyfin');
     expect(jelly.filesMount.containerPath).toBe('/media');
+    // O Terraria é um serviço de jogo (TCP): categoria Games, network 'game', e
+    // não oferece reverse-proxy (o proxy é HTTP) — só dashboard + public-access.
+    expect(slugs).toContain('terraria');
+    expect(body.categories.some((c: { id: string }) => c.id === 'games')).toBe(true);
+    const terraria = body.apps.find((a: { slug: string }) => a.slug === 'terraria');
+    expect(terraria.network).toBe('game');
+    expect(terraria.docker.port).toBe(7777);
+    expect(terraria.integrations).not.toContain('reverse-proxy');
+    expect(terraria.integrations).toContain('public-access');
+  });
+
+  it('instalar o Terraria traz network:"game" e não fica atrás do reverse-proxy', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const install = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'terraria', name: 'Meu Mundo' },
+    });
+    expect(install.statusCode).toBe(201);
+    const svc = install.json();
+    expect(svc.network).toBe('game');
+    expect(svc.port).toBe(7777); // porta do host; o cliente do jogo liga a host:7777
+    // Sem reverse-proxy: não há caminho HTTP "Open" (openPath) para um jogo TCP.
+    expect(svc.reverseProxy).toBe(false);
+    expect(svc.openPath).toBeNull();
   });
 
   it('arranca sem instâncias — a loja abre limpa', async () => {

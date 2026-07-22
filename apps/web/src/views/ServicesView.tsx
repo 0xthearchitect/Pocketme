@@ -7,6 +7,7 @@ import {
   Cloud,
   Clapperboard,
   Code2,
+  Copy,
   Download,
   ExternalLink,
   FileText,
@@ -28,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { api, can, serviceDirectUrl, serviceProxyUrl, type Me } from '../api';
+import { api, can, serviceConnectAddress, serviceDirectUrl, serviceProxyUrl, type Me } from '../api';
 import { AppLogo } from '../appLogos';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
@@ -66,6 +67,9 @@ interface Installed {
   website: string | null;
   /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
   openPath: string | null;
+  /** 'web' = app HTTP (botão Open pelo proxy); 'game' = servidor TCP alcançável
+   *  por endereço host:porta direto (Terraria). Ver o campo `network` no servidor. */
+  network: 'web' | 'game';
   /** Alcançável pelo proxy autenticado do Pocketme (integração reverse-proxy). */
   reverseProxy: boolean;
   /** Exposto diretamente na LAN (0.0.0.0), sem login (integração public-access). */
@@ -536,6 +540,9 @@ function InstalledCard({
   const running = svc.status === 'running';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
   const url = serviceProxyUrl(svc.openPath);
+  // Serviço de jogo: em vez do Open HTTP, o que interessa é o endereço TCP para
+  // colar no cliente — só quando corre E está exposto na LAN (public-access).
+  const connectAddr = svc.network === 'game' && running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
 
   const act = async (action: 'start' | 'stop' | 'restart' | 'update' | 'repair'): Promise<void> => {
     setBusy(true);
@@ -582,6 +589,16 @@ function InstalledCard({
             onClick={() => void openExternal(url)}
           >
             <ExternalLink size={13} aria-hidden /> Open
+          </button>
+        )}
+        {connectAddr && (
+          <button
+            type="button"
+            className="btn sm primary"
+            title={`Copy the connection address (${connectAddr}) — paste it in the game`}
+            onClick={() => void navigator.clipboard?.writeText(connectAddr)}
+          >
+            <Copy size={13} aria-hidden /> Copy IP
           </button>
         )}
         {canWrite &&
@@ -886,6 +903,11 @@ function ServiceDetail({
   const running = svc ? svc.status === 'running' || svc.status === 'updating' : false;
   const url = serviceProxyUrl(svc?.openPath ?? null);
   const directUrl = svc?.publicAccess ? serviceDirectUrl(svc.port) : null;
+  // Serviço de jogo (Terraria): TCP, não HTTP. Sem "Open" de browser — mostra-se
+  // um endereço host:porta para o cliente do jogo. Só faz sentido com o servidor
+  // a correr E exposto na LAN (public-access).
+  const isGame = svc?.network === 'game';
+  const connectAddr = svc && isGame && running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
 
   return (
     <Overlay onClose={onClose}>
@@ -956,7 +978,7 @@ function ServiceDetail({
                 <ExternalLink size={14} aria-hidden /> Open
               </button>
             )}
-            {directUrl && !url && (
+            {directUrl && !url && !isGame && (
               <button
                 type="button"
                 className="btn primary"
@@ -965,6 +987,16 @@ function ServiceDetail({
                 onClick={() => void openExternal(directUrl)}
               >
                 <ExternalLink size={14} aria-hidden /> Open
+              </button>
+            )}
+            {connectAddr && (
+              <button
+                type="button"
+                className="btn primary"
+                title={`Copy the connection address (${connectAddr}) — paste it in the game`}
+                onClick={() => void navigator.clipboard?.writeText(connectAddr)}
+              >
+                <Copy size={14} aria-hidden /> Copy address
               </button>
             )}
             {canWrite &&
@@ -994,24 +1026,59 @@ function ServiceDetail({
             )}
           </div>
 
+          {isGame && (
+            <section className="svc-detail-section">
+              <h3>Connection address</h3>
+              {connectAddr ? (
+                <div className="svc-connect">
+                  <code className="svc-connect-addr">{connectAddr}</code>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    title="Copy the connection address"
+                    onClick={() => void navigator.clipboard?.writeText(connectAddr)}
+                  >
+                    <Copy size={13} aria-hidden /> Copy
+                  </button>
+                  <p className="svc-net-note">
+                    In Terraria: <strong>Multiplayer → Join via IP</strong>, then enter this address.
+                  </p>
+                </div>
+              ) : (
+                <p className="svc-net-note warn" role="note">
+                  {!svc.publicAccess
+                    ? 'Turn on Public Access below so players on your network can connect.'
+                    : 'Start the server to get a connection address.'}
+                </p>
+              )}
+            </section>
+          )}
+
           <section className="svc-detail-section">
             <h3>Network access</h3>
-            <NetworkNote reverseProxy={svc.reverseProxy} publicAccess={svc.publicAccess} directUrl={directUrl} />
+            <NetworkNote reverseProxy={svc.reverseProxy} publicAccess={svc.publicAccess} directUrl={directUrl} game={isGame} />
             <div className="svc-net-toggles">
-              <NetToggle
-                label="Reverse Proxy"
-                desc="Reachable through Pocketme at the Open button, behind sign-in."
-                on={svc.reverseProxy}
-                disabled={!canWrite || busy || transitional}
-                onToggle={() => void toggleIntegration('reverse-proxy')}
-              />
+              {/* Reverse-proxy é HTTP — não serve um jogo TCP, por isso escondido. */}
+              {!isGame && (
+                <NetToggle
+                  label="Reverse Proxy"
+                  desc="Reachable through Pocketme at the Open button, behind sign-in."
+                  on={svc.reverseProxy}
+                  disabled={!canWrite || busy || transitional}
+                  onToggle={() => void toggleIntegration('reverse-proxy')}
+                />
+              )}
               <NetToggle
                 label="Public Access"
-                desc="Exposed directly on the network (IP:port), without signing in."
+                desc={
+                  isGame
+                    ? 'Open port on your network so players can connect. Required for a game server.'
+                    : 'Exposed directly on the network (IP:port), without signing in.'
+                }
                 on={svc.publicAccess}
                 disabled={!canWrite || busy || transitional}
                 onToggle={() => void toggleIntegration('public-access')}
-                danger
+                danger={!isGame}
               />
             </div>
           </section>
@@ -1278,11 +1345,29 @@ function NetworkNote({
   reverseProxy,
   publicAccess,
   directUrl,
+  game = false,
 }: {
   reverseProxy: boolean;
   publicAccess: boolean;
   directUrl: string | null;
+  game?: boolean;
 }): JSX.Element {
+  // Um jogo (TCP) não passa pelo reverse-proxy: ou está exposto na LAN
+  // (public-access) e os jogadores ligam-se, ou é privado e ninguém chega.
+  if (game) {
+    return publicAccess ? (
+      <p className="svc-net-note ok" role="note">
+        <Globe size={14} aria-hidden /> Players on your network can connect
+        {directUrl ? <> at <code>{directUrl.replace(/^https?:\/\//, '')}</code></> : ''}. No Pocketme sign-in — the
+        game has its own optional password.
+      </p>
+    ) : (
+      <p className="svc-net-note warn" role="note">
+        <ShieldCheck size={14} aria-hidden /> Private — reachable only from this computer. Turn on Public Access for
+        players to join.
+      </p>
+    );
+  }
   if (publicAccess) {
     return (
       <p className="svc-net-note warn" role="note">

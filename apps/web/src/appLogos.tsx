@@ -1,5 +1,6 @@
 import forgejoLogo from './assets/forgejo.png';
 import jellyfinLogo from './assets/jellyfin.png';
+import terrariaLogo from './assets/terraria.png';
 
 /**
  * Logótipos reais das apps do módulo Services (empacotados pelo Vite). Sem
@@ -9,6 +10,7 @@ import jellyfinLogo from './assets/jellyfin.png';
 export const APP_LOGOS: Record<string, string> = {
   forgejo: forgejoLogo,
   jellyfin: jellyfinLogo,
+  terraria: terrariaLogo,
 };
 
 /** Ícone de uma app: o logótipo real quando existe, senão um monograma. Usa as
