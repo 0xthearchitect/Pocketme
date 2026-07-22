@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import multipart from '@fastify/multipart';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hasPermission, requirePermission, resolveToken } from '../core/auth.js';
@@ -16,12 +18,6 @@ import { listServiceShares, resolveServiceShare } from './services.js';
  * pastas na mesma árvore (parent_id), Trash por soft-delete como o resto do
  * core — ver migrations/0008_files.sql para o porquê de cada decisão.
  */
-
-/** Teto por ficheiro, independente da quota de disco (core/storage.ts). Também
- * é o que limita o "ultrapassar a quota" de um upload em curso: a verificação
- * de quota é um instantâneo antes do upload começar e não sabe o tamanho que
- * vem a caminho, por isso o estrago máximo fica limitado a este valor. */
-export const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 
 const RECENT_LIMIT = 50;
 const LARGE_FILE_BYTES = 100 * 1024 * 1024;
@@ -336,11 +332,13 @@ function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; s
   return out;
 }
 
-const MULTIPART_TYPE = /^multipart\/form-data/;
-
-const stringField = (form: FormData, name: string): string | undefined => {
-  const v = form.get(name);
-  return typeof v === 'string' ? v : undefined;
+/** Lê um campo de texto do multipart (@fastify/multipart) — os campos que
+ *  chegam antes do ficheiro ficam em `parts.fields`. Ignora arrays (campo
+ *  repetido) e partes que não sejam de texto. */
+const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: string): string | undefined => {
+  const f = fields[name];
+  if (!f || Array.isArray(f) || f.type !== 'field') return undefined;
+  return typeof f.value === 'string' ? f.value : undefined;
 };
 
 export const filesModule: AtlasModule = {
@@ -350,24 +348,24 @@ export const filesModule: AtlasModule = {
     description: 'The storage center: files and folders for every app',
     permissions: ['files:read', 'files:write', 'files:manage'],
   },
-  register(app) {
+  async register(app) {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
-    // Corpo multipart guardado em bruto e interpretado de uma vez com a
-    // FormData/Request nativas (que o Node 18+ e o Bun implementam de raiz),
-    // em vez do parser incremental do busboy/@fastify/multipart.
+    // Upload por streaming: o corpo multipart flui do socket para o disco em
+    // pedaços (`part.file.pipe`), sem nunca ter o ficheiro inteiro em memória.
+    // É o que permite não ter teto por ficheiro (só a quota de disco trava) sem
+    // arriscar OOM — um ficheiro de vários GB usa uns KB de RAM, não vários GB.
     //
-    // Contexto histórico: no sidecar compilado (bun --compile) um upload a
-    // sério (via curl, não fabricado em memória) travava o processo inteiro —
-    // CPU a 100%, nenhum pedido aceite depois — de forma não determinística,
-    // tanto com o busboy como com este caminho nativo. A bisecção da altura
-    // apontou à camada de leitura de corpo do node:http do próprio Bun, não a
-    // este código. Re-verificado a 2026-07-22 no Bun 1.3.14: já NÃO reproduz
-    // (40+ uploads reais via curl, 24 B → 100 MB, lentos e chunked, todos 201).
-    // Era um bug do Bun, corrigido a montante. Ver a nota em CLAUDE.md.
-    app.addContentTypeParser(MULTIPART_TYPE, { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES }, (_req, body, done) => {
-      done(null, body);
-    });
+    // Foi o busboy/@fastify/multipart que, no sidecar `bun --compile`, chegou a
+    // travar o processo inteiro num upload real; a bisecção apontou à camada de
+    // leitura de corpo do node:http do Bun, não a este código, e no Bun 1.3.14
+    // já não reproduz (bug corrigido a montante — ver CLAUDE.md). Daí voltar ao
+    // streaming, a via correta que o bug tinha afastado.
+    //
+    // throwFileSizeLimit:false → ao bater no teto de bytes o busboy TRUNCA e põe
+    // `part.file.truncated`, em vez de atirar um erro; assim apagamos o parcial
+    // e devolvemos 413 (teto por ficheiro) ou 507 (quota) conforme o que bateu.
+    await app.register(multipart, { throwFileSizeLimit: false });
 
     /** Rotas de streaming (download/preview): <img>/<iframe>/<a> não conseguem
      * mandar Authorization, por isso aceitam o token na query — o mesmo truque
@@ -545,35 +543,13 @@ export const filesModule: AtlasModule = {
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
-        const contentType = req.headers['content-type'];
-        if (!contentType || !MULTIPART_TYPE.test(contentType) || !Buffer.isBuffer(req.body)) {
-          return reply.code(400).send({ error: 'Expected multipart/form-data' });
-        }
-        const form = await new Request('http://upload', {
-          method: 'POST',
-          headers: { 'content-type': contentType },
-          body: req.body,
-        }).formData();
-
-        const file = form.get('file');
-        if (!(file instanceof File)) return reply.code(400).send({ error: 'No file provided' });
-
-        const parentId = stringField(form, 'parent_id') ?? null;
-        if (parentId !== null && (!parentExists(app.db, parentId) || !canSeeFile(app.db, req.user!, parentId))) {
-          return reply.code(404).send({ error: 'Destination folder not found' });
-        }
-
-        const bytes = Buffer.from(await file.arrayBuffer());
-
-        // Limites por utilizador (secção de Segurança), verificados antes de
-        // gravar no disco: teto por ficheiro (413) e quota pessoal acumulada
-        // (507, como a quota global da máquina). A quota é um instantâneo do já
-        // ocupado por este dono — não bloqueia uploads concorrentes ao byte.
+        // Teto de bytes deste upload = o menor entre o limite por-ficheiro e o
+        // que resta da quota pessoal. Ambos podem ser null (ilimitado) — nesse
+        // caso só a quota de disco global (o preHandler 507 em core/storage.ts)
+        // trava. A quota pessoal é um instantâneo do já ocupado por este dono.
         const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
-        if (maxFile !== null && bytes.length > maxFile) {
-          return reply.code(413).send({ error: 'File exceeds the maximum allowed size.' });
-        }
         const quota = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.quota_bytes');
+        let remaining = Infinity;
         if (quota !== null) {
           const used = (
             app.db
@@ -582,27 +558,59 @@ export const filesModule: AtlasModule = {
               )
               .get(req.user!.id) as { n: number }
           ).n;
-          if (used + bytes.length > quota) {
-            return reply.code(507).send({ error: 'Your personal storage quota is full.' });
+          remaining = quota - used;
+          if (remaining <= 0) return reply.code(507).send({ error: 'Your personal storage quota is full.' });
+        }
+        // `fileSize` é SEMPRE explícito (Infinity = sem teto): omiti-lo faria o
+        // @fastify/multipart cair no bodyLimit global do Fastify (1 MB) e truncar
+        // tudo o que passasse disso.
+        const cap = Math.min(maxFile ?? Infinity, remaining);
+
+        let data: import('@fastify/multipart').MultipartFile | undefined;
+        try {
+          data = await req.file({ limits: { fileSize: cap } });
+        } catch (err) {
+          if ((err as { code?: string }).code === 'FST_INVALID_MULTIPART_CONTENT_TYPE') {
+            return reply.code(400).send({ error: 'Expected multipart/form-data' });
           }
+          throw err;
+        }
+        if (!data) return reply.code(400).send({ error: 'No file provided' });
+
+        const parentId = fieldValue(data.fields, 'parent_id') ?? null;
+        if (parentId !== null && (!parentExists(app.db, parentId) || !canSeeFile(app.db, req.user!, parentId))) {
+          data.file.resume(); // drena o corpo para a ligação não pendurar
+          return reply.code(404).send({ error: 'Destination folder not found' });
         }
 
         const dir = filesRoot(app.config.dbPath);
         fs.mkdirSync(dir, { recursive: true });
         const diskName = newId();
         const dest = path.join(dir, diskName);
-        fs.writeFileSync(dest, bytes);
 
-        const name = uniqueName(app.db, parentId, file.name);
+        // Streaming socket→disco. Se o teto for ultrapassado o busboy trunca
+        // (throwFileSizeLimit:false) e marca `truncated` — apagamos o parcial e
+        // distinguimos 413 (teto por ficheiro) de 507 (quota) pelo que bateu.
+        await pipeline(data.file, fs.createWriteStream(dest));
+        if (data.file.truncated) {
+          await fs.promises.unlink(dest).catch(() => {});
+          const byFile = maxFile !== null && maxFile <= remaining;
+          return reply
+            .code(byFile ? 413 : 507)
+            .send({ error: byFile ? 'File exceeds the maximum allowed size.' : 'Your personal storage quota is full.' });
+        }
+        const size = fs.statSync(dest).size;
+
+        const name = uniqueName(app.db, parentId, data.filename || 'file');
         const id = newId();
         app.db
           .prepare(
             `INSERT INTO files (id, parent_id, kind, name, mime, size, disk_name, owner_id)
              VALUES (?, ?, 'file', ?, ?, ?, ?, ?)`,
           )
-          .run(id, parentId, name, file.type || null, bytes.length, diskName, req.user!.id);
+          .run(id, parentId, name, data.mimetype || null, size, diskName, req.user!.id);
 
-        const created = { id, parent_id: parentId, name, mime: file.type || null, size: bytes.length, owner_id: req.user!.id };
+        const created = { id, parent_id: parentId, name, mime: data.mimetype || null, size, owner_id: req.user!.id };
         app.events.publish({ type: 'files.file.created', permission: 'files:read', data: created, visibilityItemId: id });
         return reply.code(201).send(created);
       },
@@ -1118,33 +1126,44 @@ export const filesModule: AtlasModule = {
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
-        const contentType = req.headers['content-type'];
-        if (!contentType || !MULTIPART_TYPE.test(contentType) || !Buffer.isBuffer(req.body)) {
-          return reply.code(400).send({ error: 'Expected multipart/form-data' });
-        }
         const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
         if (!share) return reply.code(404).send({ error: 'Service share not found' });
 
-        const form = await new Request('http://upload', {
-          method: 'POST',
-          headers: { 'content-type': contentType },
-          body: req.body,
-        }).formData();
-        const file = form.get('file');
-        if (!(file instanceof File)) return reply.code(400).send({ error: 'No file provided' });
-
-        const subPath = stringField(form, 'path') ?? '';
-        const parent = safeJoin(share.dir, subPath);
-        const target = parent && safeJoin(parent, path.basename(file.name));
-        if (!parent || !target) return reply.code(400).send({ error: 'Invalid path' });
-
-        const bytes = Buffer.from(await file.arrayBuffer());
+        // A pasta partilhada não é seguida na tabela `files`, por isso só o teto
+        // por ficheiro se aplica aqui (a quota de disco global continua no
+        // preHandler). null = ilimitado.
         const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
-        if (maxFile !== null && bytes.length > maxFile) {
+        // fileSize sempre explícito (Infinity = sem teto) — ver a nota no
+        // /files/upload: omiti-lo cairia no bodyLimit de 1 MB do Fastify.
+        const cap = maxFile ?? Infinity;
+
+        let data: import('@fastify/multipart').MultipartFile | undefined;
+        try {
+          data = await req.file({ limits: { fileSize: cap } });
+        } catch (err) {
+          if ((err as { code?: string }).code === 'FST_INVALID_MULTIPART_CONTENT_TYPE') {
+            return reply.code(400).send({ error: 'Expected multipart/form-data' });
+          }
+          throw err;
+        }
+        if (!data) return reply.code(400).send({ error: 'No file provided' });
+
+        const subPath = fieldValue(data.fields, 'path') ?? '';
+        const parent = safeJoin(share.dir, subPath);
+        const target = parent && safeJoin(parent, path.basename(data.filename || 'file'));
+        if (!parent || !target) {
+          data.file.resume();
+          return reply.code(400).send({ error: 'Invalid path' });
+        }
+
+        fs.mkdirSync(parent, { recursive: true });
+        await pipeline(data.file, fs.createWriteStream(target));
+        if (data.file.truncated) {
+          await fs.promises.unlink(target).catch(() => {});
           return reply.code(413).send({ error: 'File exceeds the maximum allowed size.' });
         }
-        fs.mkdirSync(parent, { recursive: true });
-        fs.writeFileSync(target, bytes);
+        const size = fs.statSync(target).size;
+
         // owner_id = quem fez o upload: é o que faz useAtlasSession não se
         // auto-notificar (o mesmo truque do /files/upload normal), mesmo sem
         // um "dono" a sério para este ficheiro (é uma pasta partilhada).
@@ -1153,7 +1172,7 @@ export const filesModule: AtlasModule = {
           permission: 'files:read',
           data: { id: `${share.id}:${subPath}`, name: path.basename(target), owner_id: req.user!.id },
         });
-        return reply.code(201).send({ name: path.basename(target), size: bytes.length });
+        return reply.code(201).send({ name: path.basename(target), size });
       },
     );
 

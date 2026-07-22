@@ -33,8 +33,10 @@ function dosDateTime(date: Date): { time: number; date: number } {
  * parsing/streaming próprio a comportar-se de forma diferente sob o binário
  * sidecar compilado (bun --compile) do que sob Node. Usa só `node:zlib`
  * (deflateRawSync), que os dois runtimes implementam de raiz. Sem Zip64 —
- * suficiente até 4 GiB por entrada/arquivo, bem acima do MAX_UPLOAD_BYTES
- * por ficheiro já imposto ao upload. */
+ * limitado a 4 GiB por entrada e por arquivo. Desde que o upload deixou de ter
+ * teto fixo (só a quota de disco trava), isto passou a ser um limite real: uma
+ * pasta com um ficheiro acima de 4 GiB, ou cujo total passe 4 GiB, não zipa
+ * corretamente aqui — falta Zip64 para lá desse tamanho. */
 export function buildZip(entries: ZipEntry[]): Buffer {
   const { time, date } = dosDateTime(new Date());
   const localParts: Buffer[] = [];
