@@ -260,6 +260,11 @@ export function FilesView(): JSX.Element {
   const [selected, setSelected] = useState<FileItem | null>(null);
   const [propsOpen, setPropsOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Ponto de ancoragem do menu `⋮` de uma linha/tile, em coordenadas de ecrã.
+  // O menu é `position: fixed` para escapar ao overflow do explorador — de outro
+  // modo, numa tile na coluna mais à esquerda (modo Icons) crescia para fora e o
+  // `.files-grid` (overflow-y:auto → corta também no x) cortava-o.
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const [shareFor, setShareFor] = useState<FileItem | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -610,16 +615,42 @@ export function FilesView(): JSX.Element {
       event.stopPropagation();
       setSelected(item);
       setBgMenu(null);
+      setMenuAt({ x: event.clientX, y: event.clientY });
       setMenuFor(item.id);
     },
   });
+
+  // Abre/fecha o menu `⋮` de um item, ancorado ao botão que o disparou (canto
+  // inferior direito) — as coordenadas alimentam o posicionamento fixed do menu.
+  const toggleMenu = (item: FileItem, event: ReactMouseEvent): void => {
+    event.stopPropagation();
+    if (menuFor === item.id) {
+      setMenuFor(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuAt({ x: rect.right, y: rect.bottom });
+    setMenuFor(item.id);
+  };
 
   // O menu `⋮` de um item — o mesmo em qualquer modo de vista (por isso é um
   // helper, não JSX duplicado). Favoritos/privado/partilha/Lixo continuam aqui
   // porque estes SÃO ficheiros da tabela `files` (ao contrário da vista
   // Services, que é uma pasta real).
-  const rowMenu = (item: FileItem): JSX.Element => (
-    <div className="files-menu" onClick={(event) => event.stopPropagation()}>
+  const rowMenu = (item: FileItem): JSX.Element => {
+    // Fixed + preso ao ecrã: alinha a margem direita do menu à âncora e nunca
+    // deixa transbordar a janela (o menu tem ~190px e vai até ~264px de altura).
+    const MENU_W = 190;
+    const MENU_H = 264;
+    const a = menuAt ?? { x: 0, y: 0 };
+    const left = Math.max(8, Math.min(a.x - MENU_W, window.innerWidth - MENU_W - 8));
+    const top = Math.max(8, Math.min(a.y, window.innerHeight - MENU_H - 8));
+    return (
+    <div
+      className="files-menu"
+      style={{ position: 'fixed', left, top, right: 'auto', zIndex: 45 }}
+      onClick={(event) => event.stopPropagation()}
+    >
       {!item.deleted_at && (item.kind === 'file' || item.size > 0) && (
         <a className="files-menu-item" href={fileUrl(`/files/${item.id}/download`)} download onClick={() => setMenuFor(null)}>
           <Download size={14} /> Download{item.kind === 'folder' ? ' (.zip)' : ''}
@@ -659,7 +690,8 @@ export function FilesView(): JSX.Element {
         </>
       )}
     </div>
-  );
+    );
+  };
 
   return (
     <div className="files">
@@ -889,7 +921,7 @@ export function FilesView(): JSX.Element {
                   type="button"
                   className="btn ghost icon files-tile-menu-btn files-row-actions"
                   aria-label="More actions"
-                  onClick={(event) => { event.stopPropagation(); setMenuFor((c) => (c === item.id ? null : item.id)); }}
+                  onClick={(event) => toggleMenu(item, event)}
                 >
                   <MoreVertical size={15} />
                 </button>
@@ -933,7 +965,7 @@ export function FilesView(): JSX.Element {
                       type="button"
                       className="btn ghost icon"
                       aria-label="More actions"
-                      onClick={(event) => { event.stopPropagation(); setMenuFor((current) => (current === item.id ? null : item.id)); }}
+                      onClick={(event) => toggleMenu(item, event)}
                     >
                       <MoreVertical size={15} />
                     </button>
@@ -1095,6 +1127,9 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Âncora do menu `⋮` em coordenadas de ecrã (fixed) — ver a nota no explorador
+  // normal: sem isto o menu era cortado pelo overflow numa tile à esquerda.
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState<ServiceShareEntry | null>(null);
   const [propsOpen, setPropsOpen] = useState(false);
@@ -1315,8 +1350,18 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
         }
       : {};
 
-  const entryMenu = (entry: ServiceShareEntry): JSX.Element => (
-    <div className="files-menu" onClick={(e) => e.stopPropagation()}>
+  const entryMenu = (entry: ServiceShareEntry): JSX.Element => {
+    const MENU_W = 190;
+    const MENU_H = 180;
+    const a = menuAt ?? { x: 0, y: 0 };
+    const left = Math.max(8, Math.min(a.x - MENU_W, window.innerWidth - MENU_W - 8));
+    const top = Math.max(8, Math.min(a.y, window.innerHeight - MENU_H - 8));
+    return (
+    <div
+      className="files-menu"
+      style={{ position: 'fixed', left, top, right: 'auto', zIndex: 45 }}
+      onClick={(e) => e.stopPropagation()}
+    >
       <a className="files-menu-item" href={dlUrl(entry.name)} download onClick={() => setMenuFor(null)}>
         <Download size={14} /> Download{entry.kind === 'folder' ? ' (.zip)' : ''}
       </a>
@@ -1331,7 +1376,20 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
         </>
       )}
     </div>
-  );
+    );
+  };
+
+  // Abre/fecha o menu `⋮` de uma entrada, ancorado ao botão (canto inf. direito).
+  const toggleMenu = (entry: ServiceShareEntry, event: ReactMouseEvent): void => {
+    event.stopPropagation();
+    if (menuFor === entry.name) {
+      setMenuFor(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuAt({ x: rect.right, y: rect.bottom });
+    setMenuFor(entry.name);
+  };
 
   const entryHandlers = (entry: ServiceShareEntry): Record<string, unknown> => ({
     onClick: () => openEntryProps(entry),
@@ -1341,6 +1399,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
       e.stopPropagation();
       setSelected(entry);
       setBgMenu(null);
+      setMenuAt({ x: e.clientX, y: e.clientY });
       setMenuFor(entry.name);
     },
   });
@@ -1495,7 +1554,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
                   type="button"
                   className="btn ghost icon files-tile-menu-btn files-row-actions"
                   aria-label="More actions"
-                  onClick={(e) => { e.stopPropagation(); setMenuFor((c) => (c === entry.name ? null : entry.name)); }}
+                  onClick={(e) => toggleMenu(entry, e)}
                 >
                   <MoreVertical size={15} />
                 </button>
@@ -1535,7 +1594,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
                       type="button"
                       className="btn ghost icon"
                       aria-label="More actions"
-                      onClick={(event) => { event.stopPropagation(); setMenuFor((current) => (current === entry.name ? null : entry.name)); }}
+                      onClick={(event) => toggleMenu(entry, event)}
                     >
                       <MoreVertical size={15} />
                     </button>
