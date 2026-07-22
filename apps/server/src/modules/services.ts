@@ -398,7 +398,7 @@ async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
 
 // ── Módulo ───────────────────────────────────────────────────────────────────
 
-const ACTIONS = ['start', 'stop', 'restart', 'update'] as const;
+const ACTIONS = ['start', 'stop', 'restart', 'update', 'repair'] as const;
 
 export const servicesModule: AtlasModule = {
   manifest: {
@@ -726,6 +726,31 @@ export const servicesModule: AtlasModule = {
             db.prepare('UPDATE services SET status = ?, version = ?, installed_at = ?, updated_at = ? WHERE id = ?').run(
               'running', latest, ts, ts, row.id,
             );
+          }
+        } else if (action === 'repair') {
+          // Recriar o container na MESMA versão, mantendo o volume de dados —
+          // para um container corrompido (rede/porta perdidas, p.ex. quando a
+          // porta de loopback foi ocupada por outro processo à hora do `run`) ou
+          // apagado por fora. Ao contrário do 'start', recria SEMPRE, mesmo que
+          // o container ainda exista mas esteja partido; ao contrário do
+          // 'update', não muda de versão. provision faz removeContainer (só o
+          // container, nunca o volume) + pull + run, por isso o setup sobrevive.
+          if (real) {
+            setStatus(row.id, 'updating');
+            const cfg = parseConfig(row.config);
+            const hostPort = cfg.hostPort ?? appMeta!.docker!.port;
+            void (async () => {
+              try {
+                await provision(row, row.version, hostPort);
+                setStatus(row.id, 'running');
+              } catch (err) {
+                app.log.error({ err, id: row.id }, 'services: reparação falhou');
+                setStatus(row.id, 'error');
+              }
+              publish('services.changed', await view(getRow(row.id)!));
+            })();
+          } else {
+            setStatus(row.id, 'running');
           }
         } else if (action === 'stop') {
           if (real) await stopContainer(containerName(row)).catch(() => {});

@@ -537,7 +537,7 @@ function InstalledCard({
   const transitional = svc.status === 'installing' || svc.status === 'updating';
   const url = serviceProxyUrl(svc.openPath);
 
-  const act = async (action: 'start' | 'stop' | 'restart' | 'update'): Promise<void> => {
+  const act = async (action: 'start' | 'stop' | 'restart' | 'update' | 'repair'): Promise<void> => {
     setBusy(true);
     try {
       await api('POST', `/services/${svc.id}/action`, { action });
@@ -597,6 +597,17 @@ function InstalledCard({
         {canWrite && (
           <button type="button" className="btn sm ghost" disabled={busy || transitional} onClick={() => void act('restart')}>
             <RotateCw size={13} aria-hidden /> Restart
+          </button>
+        )}
+        {canWrite && svc.status === 'error' && (
+          <button
+            type="button"
+            className="btn sm ghost"
+            disabled={busy}
+            title="Recreate the container at the same version, keeping your data"
+            onClick={() => void act('repair')}
+          >
+            <Wrench size={13} aria-hidden /> Repair
           </button>
         )}
         {canWrite && !transitional && svc.updateAvailable && (
@@ -807,7 +818,7 @@ function ServiceDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transitional]);
 
-  const act = async (action: 'start' | 'stop' | 'restart' | 'update'): Promise<void> => {
+  const act = async (action: 'start' | 'stop' | 'restart' | 'update' | 'repair'): Promise<void> => {
     setBusy(true);
     setError('');
     try {
@@ -964,6 +975,17 @@ function ServiceDetail({
               ))}
             {canWrite && (
               <button type="button" className="btn ghost" disabled={busy || transitional} onClick={() => void act('restart')}><RotateCw size={14} aria-hidden /> Restart</button>
+            )}
+            {canWrite && (
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={busy || transitional}
+                title="Recreate the container at the same version, keeping your data — for a broken or unreachable app"
+                onClick={() => void act('repair')}
+              >
+                <Wrench size={14} aria-hidden /> Repair
+              </button>
             )}
             {canManage && (
               <button type="button" className="btn ghost danger" disabled={busy || transitional} onClick={() => void uninstall()} style={{ marginLeft: 'auto' }}>

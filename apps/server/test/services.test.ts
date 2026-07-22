@@ -109,6 +109,28 @@ describe('Services — centro de aplicações', () => {
     expect(gone.statusCode).toBe(404);
   });
 
+  it('repair recoloca uma instância parada em running (no modelo, sem Docker)', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const install = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'forgejo', name: 'Forgejo' },
+    });
+    const svc = install.json();
+
+    await app.inject({ method: 'POST', url: `/services/${svc.id}/action`, headers: auth(token), payload: { action: 'stop' } });
+    const repair = await app.inject({
+      method: 'POST',
+      url: `/services/${svc.id}/action`,
+      headers: auth(token),
+      payload: { action: 'repair' },
+    });
+    expect(repair.statusCode).toBe(200);
+    expect(repair.json().status).toBe('running');
+  });
+
   it('rejeita nome duplicado e slug fora do catálogo', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
