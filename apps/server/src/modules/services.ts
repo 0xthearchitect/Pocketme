@@ -15,6 +15,7 @@ import {
   removeVolume,
   restartContainer,
   runContainer,
+  runInVolume,
   startContainer,
   stopContainer,
   volumeSize,
@@ -351,6 +352,50 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
 const containerName = (row: { slug: string }): string => `pocketme-${row.slug}`;
 const volumeName = (row: { slug: string }): string => `pocketme_${row.slug}_data`;
 
+/**
+ * O Jellyfin não tem um equivalente ao ROOT_URL do Forgejo (nenhuma env var
+ * define o sub-path que o proxy usa) — só um ficheiro dentro do próprio volume
+ * de dados, config/network.xml, com um elemento <BaseUrl>. Sem isto a app
+ * carrega (os assets são relativos, por isso funcionam por si) mas o cliente
+ * JS não sabe que está atrás de um sub-path: a app fica presa no ecrã
+ * "Selecionar Servidor" a tentar ligar-se a si própria e falha sempre, porque
+ * o único caminho até ela é o proxy e o Jellyfin não sabe que existe.
+ * Referência: https://jellyfin.org/docs/general/post-install/networking/
+ *
+ * Corre-se em CADA provision() (instalação e atualização), não só na
+ * primeira: é preciso escrever o ficheiro ANTES do Jellyfin arrancar a
+ * primeira vez (senão ele próprio cria um network.xml sem BaseUrl), mas
+ * também corrigir instâncias já instaladas antes desta função existir — daí
+ * os dois ramos do script: cria do zero se o ficheiro não existe, ou
+ * corrige só a linha do BaseUrl se já existe mas está errada/vazia. Nunca
+ * mexe no resto do ficheiro (definições de rede feitas à mão sobrevivem).
+ * Falha aqui não pode impedir a instalação — só faz o sub-path não
+ * funcionar, o resto do Jellyfin continua bom — por isso quem chama isto
+ * trata a rejeição como best-effort.
+ */
+async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
+  const basePath = `/services/${id}/app`;
+  const xml =
+    '<?xml version="1.0" encoding="utf-8"?>\n' +
+    '<NetworkConfiguration>\n' +
+    `  <BaseUrl>${basePath}</BaseUrl>\n` +
+    '</NetworkConfiguration>\n';
+  const script = [
+    'set -e',
+    'f=/config/config/network.xml',
+    'mkdir -p /config/config',
+    'if [ ! -f "$f" ]; then',
+    "  cat > \"$f\" <<'POCKETME_EOF'",
+    xml.trimEnd(),
+    'POCKETME_EOF',
+    `elif ! grep -qF '<BaseUrl>${basePath}</BaseUrl>' "$f"; then`,
+    `  sed -i -E 's#<BaseUrl>[^<]*</BaseUrl>#<BaseUrl>${basePath}</BaseUrl>#' "$f"`,
+    `  grep -qF '<BaseUrl>' "$f" || sed -i "s#<NetworkConfiguration>#<NetworkConfiguration><BaseUrl>${basePath}</BaseUrl>#" "$f"`,
+    'fi',
+  ].join('\n');
+  await runInVolume(volume, '/config', script);
+}
+
 // ── Módulo ───────────────────────────────────────────────────────────────────
 
 const ACTIONS = ['start', 'stop', 'restart', 'update'] as const;
@@ -439,6 +484,17 @@ export const servicesModule: AtlasModule = {
         const share = serviceShareDir(app.config.dbPath, row.id);
         fs.mkdirSync(share, { recursive: true });
         volumes.push([share, appMeta.filesMount.containerPath]);
+      }
+
+      // Ver seedJellyfinBaseUrl: tem de correr ANTES do container arrancar (a
+      // primeira vez que o Jellyfin arranca sem isto, cria o próprio
+      // network.xml sem BaseUrl e a função já não o consegue prevenir, só
+      // corrigir na chamada seguinte). Best-effort: não pode impedir a
+      // instalação/atualização de um Jellyfin que, de resto, funciona bem.
+      if (row.slug === 'jellyfin') {
+        await seedJellyfinBaseUrl(volumeName(row), row.id).catch((err) =>
+          app.log.error({ err, id: row.id }, 'services: seed do network.xml do Jellyfin falhou'),
+        );
       }
 
       await runContainer({

@@ -87,6 +87,20 @@ export async function removeVolume(name: string): Promise<void> {
   }
 }
 
+/**
+ * Corre um script `sh` num container Alpine descartável com um volume nomeado
+ * montado — a única forma de preparar/corrigir um ficheiro dentro de um volume
+ * Docker a partir daqui, já que (ao contrário de uma bind mount) não há um
+ * caminho no filesystem do host para lhe mexer diretamente com `fs`. Usado
+ * para semear config que uma app não aceita por env var (ver
+ * seedJellyfinBaseUrl em services.ts).
+ */
+export async function runInVolume(volume: string, mountPath: string, script: string): Promise<void> {
+  await exec('docker', ['run', '--rm', '-v', `${volume}:${mountPath}`, 'alpine', 'sh', '-c', script], {
+    timeout: CMD_TIMEOUT,
+  });
+}
+
 export interface Inspect {
   exists: boolean;
   running: boolean;
