@@ -101,17 +101,15 @@ export interface CatalogApp {
   changelog?: string;
 }
 
-const INTEGRATIONS_ALL = [
-  'files',
-  'ai',
-  'search',
-  'dashboard',
-  'backups',
-  'notifications',
-  'reverse-proxy',
-  'public-access',
-  'mobile',
-];
+/**
+ * As integrações reais — cada uma muda mesmo alguma coisa no código (ver
+ * isProxied/isPublic/isFilesShared acima, e o filtro por 'dashboard' em
+ * DashboardView.tsx). Chegou a haver mais (ai/search/backups/notifications/
+ * mobile): eram só checkboxes decorativos, sem nenhum código a lê-los — foram
+ * removidas para a UI não prometer o que não faz. Uma integração nova só entra
+ * aqui quando tiver efeito real, não antes.
+ */
+const INTEGRATIONS_ALL = ['files', 'dashboard', 'reverse-proxy', 'public-access'];
 
 /** Catálogo de apps oficiais. Emoji em vez de logótipos para a loja ser 100%
  *  offline (sem pedidos a hosts externos, como o resto do cliente). */
@@ -143,7 +141,7 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     tags: ['git', 'code', 'ci', 'forge'],
     // Sem 'files': o Forgejo não tem uma pasta de ficheiros do utilizador para
     // partilhar — os dados dele são git/BD internos (não declara filesMount).
-    integrations: ['dashboard', 'notifications', 'backups', 'reverse-proxy'],
+    integrations: ['dashboard', 'reverse-proxy'],
     addsPage: { label: 'Git', icon: '💻' },
     changelog: 'Security fixes, improvements to the code editor and CI actions.',
   },

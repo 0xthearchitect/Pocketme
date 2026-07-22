@@ -124,16 +124,15 @@ interface Runtime {
 
 type Tab = 'store' | 'installed' | 'updates' | 'categories' | 'runtime';
 
+// Só as integrações reais — cada uma tem efeito de verdade no código (ver o
+// comentário de INTEGRATIONS_ALL no servidor). As decorativas (AI, Search,
+// Backups, Notifications, Mobile) foram removidas: eram checkboxes sem
+// nenhum código a lê-los.
 const INTEGRATION_LABELS: Record<string, string> = {
   files: 'Files',
-  ai: 'AI',
-  search: 'Search',
   dashboard: 'Dashboard',
-  backups: 'Backups',
-  notifications: 'Notifications',
   'reverse-proxy': 'Reverse Proxy',
   'public-access': 'Public Access',
-  mobile: 'Mobile',
 };
 
 // ── Ícones de categoria (sem emojis — ícones lucide) ──────────────────────────
@@ -1010,21 +1009,29 @@ function ServiceDetail({
             </section>
           )}
 
-          <section className="svc-detail-section">
-            <h3>Integrations</h3>
-            <div className="svc-integrations">
-              {Object.entries(INTEGRATION_LABELS)
-                .filter(([key]) => key !== 'reverse-proxy' && key !== 'public-access' && !(key === 'files' && svc.supportsFilesShare))
-                .map(([key, label]) => {
-                  const on = svc.integrations.includes(key);
-                  return (
-                    <span key={key} className={`svc-integ ${on ? 'on' : ''}`}>
-                      <span className="svc-integ-box" aria-hidden>{on && <Check size={12} strokeWidth={3} />}</span> {label}
+          {(() => {
+            // Files/Reverse Proxy/Public Access já têm secção própria com
+            // toggle (a de Files só quando a app a suporta) — não faz sentido
+            // repeti-las aqui como badge cinzento e sem ação. O que sobra
+            // (Dashboard) mostra-se só se a instância a tiver, para a secção
+            // não aparecer vazia numa app sem nenhuma integração genérica.
+            const generic = Object.entries(INTEGRATION_LABELS).filter(
+              ([key]) => key !== 'files' && key !== 'reverse-proxy' && key !== 'public-access' && svc.integrations.includes(key),
+            );
+            if (generic.length === 0) return null;
+            return (
+              <section className="svc-detail-section">
+                <h3>Integrations</h3>
+                <div className="svc-integrations">
+                  {generic.map(([key, label]) => (
+                    <span key={key} className="svc-integ on">
+                      <span className="svc-integ-box" aria-hidden><Check size={12} strokeWidth={3} /></span> {label}
                     </span>
-                  );
-                })}
-            </div>
-          </section>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
 
           {svc.addsPage && (
             <p className="svc-detail-adds">
