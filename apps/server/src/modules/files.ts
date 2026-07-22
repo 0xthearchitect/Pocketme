@@ -353,15 +353,18 @@ export const filesModule: AtlasModule = {
   register(app) {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
-    // @fastify/multipart (busboy) foi tentado aqui primeiro: no binário
-    // sidecar compilado (bun --compile), um upload a sério (via curl, não
-    // fabricado em memória) trava o processo inteiro — CPU a 100%, e nenhum
-    // outro pedido volta a ser sequer aceite depois. Trocar o parser
-    // incremental do busboy por isto (guardar o corpo em bruto e interpretar
-    // de uma vez com a FormData/Request nativas, que o Node 18+ e o Bun
-    // implementam os dois de raiz) não resolveu — o mesmo travamento
-    // reproduz-se na mesma, de forma não determinística. Fica por resolver:
-    // ver a nota "upload trava o sidecar Bun" deixada para a próxima sessão.
+    // Corpo multipart guardado em bruto e interpretado de uma vez com a
+    // FormData/Request nativas (que o Node 18+ e o Bun implementam de raiz),
+    // em vez do parser incremental do busboy/@fastify/multipart.
+    //
+    // Contexto histórico: no sidecar compilado (bun --compile) um upload a
+    // sério (via curl, não fabricado em memória) travava o processo inteiro —
+    // CPU a 100%, nenhum pedido aceite depois — de forma não determinística,
+    // tanto com o busboy como com este caminho nativo. A bisecção da altura
+    // apontou à camada de leitura de corpo do node:http do próprio Bun, não a
+    // este código. Re-verificado a 2026-07-22 no Bun 1.3.14: já NÃO reproduz
+    // (40+ uploads reais via curl, 24 B → 100 MB, lentos e chunked, todos 201).
+    // Era um bug do Bun, corrigido a montante. Ver a nota em CLAUDE.md.
     app.addContentTypeParser(MULTIPART_TYPE, { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES }, (_req, body, done) => {
       done(null, body);
     });
