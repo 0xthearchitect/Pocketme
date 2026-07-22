@@ -68,5 +68,4 @@ Modelo de dados, Interface, Segurança, Roadmap e Melhorias futuras. Nem todas a
 secções se aplicam a todos os componentes; as não aplicáveis são marcadas como
 *N/A*.
 
-Ver também [../Projeto_Pocketme_Plano_Mestre.md](../Projeto_Pocketme_Plano_Mestre.md)
-e os [diagramas](../diagrams/README.md).
+Ver também os [diagramas](../diagrams/README.md).
