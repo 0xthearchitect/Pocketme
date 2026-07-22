@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import { legacyGetsReverseProxy, SERVICE_CATALOG } from '../src/modules/services.js';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
 describe('Services — centro de aplicações', () => {
@@ -51,6 +52,20 @@ describe('Services — centro de aplicações', () => {
     // Sem reverse-proxy: não há caminho HTTP "Open" (openPath) para um jogo TCP.
     expect(svc.reverseProxy).toBe(false);
     expect(svc.openPath).toBeNull();
+  });
+
+  it('a migração de integrações de rede legadas nunca dá reverse-proxy a uma app de jogo', () => {
+    // Regressão: instalar o Terraria e reiniciar o servidor (em modo Docker)
+    // fazia a migração "instâncias antigas eram sempre loopback+proxy" apanhar
+    // a instância nova por engano — o botão "Open" HTTP reaparecia sozinho
+    // numa app TCP que nunca teve acesso pelo proxy. A migração só corre com
+    // Docker ligado (useDocker), que os testes Node nunca ligam — por isso
+    // testamos a decisão em si (legacyGetsReverseProxy), não o fluxo completo.
+    const terraria = SERVICE_CATALOG.find((a) => a.slug === 'terraria')!;
+    const forgejo = SERVICE_CATALOG.find((a) => a.slug === 'forgejo')!;
+    expect(legacyGetsReverseProxy(terraria)).toBe(false);
+    expect(legacyGetsReverseProxy(forgejo)).toBe(true);
+    expect(legacyGetsReverseProxy(undefined)).toBe(false);
   });
 
   it('arranca sem instâncias — a loja abre limpa', async () => {

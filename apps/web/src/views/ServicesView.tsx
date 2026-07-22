@@ -580,7 +580,7 @@ function InstalledCard({
       )}
 
       <div className="svc-inst-actions">
-        {url && (
+        {url && svc.network !== 'game' && (
           <button
             type="button"
             className="btn sm primary"
@@ -967,7 +967,7 @@ function ServiceDetail({
           )}
 
           <div className="svc-detail-actions">
-            {url && (
+            {url && !isGame && (
               <button
                 type="button"
                 className="btn primary"

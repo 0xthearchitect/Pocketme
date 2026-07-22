@@ -284,6 +284,19 @@ const isFilesShared = (cfg: InstanceConfig): boolean => (cfg.integrations ?? [])
 const bindAddressFor = (cfg: InstanceConfig): string => (isPublic(cfg) ? '0.0.0.0' : '127.0.0.1');
 
 /**
+ * Verdade quando a migração de integrações de rede legadas (ver register())
+ * deve dar reverse-proxy de graça a uma instância. Só apps 'web' (com docker):
+ * antes das integrações de rede existirem, um container web era SEMPRE
+ * loopback + proxy, por isso preservamos esse acesso ao introduzir o toggle.
+ * Uma app 'game' nunca teve esse acesso implícito (o proxy é HTTP, o jogo é
+ * TCP) — extraído à parte para se poder testar sem precisar de Docker real
+ * (a migração só corre com useDocker, que os testes Node nunca ligam).
+ */
+export function legacyGetsReverseProxy(appMeta: Pick<CatalogApp, 'docker' | 'network'> | undefined): boolean {
+  return !!appMeta?.docker && appMeta.network !== 'game';
+}
+
+/**
  * Pasta partilhada de uma instância com o módulo Files. Vive em
  * data/services/<id> — fora de data/files/ de propósito (é um espaço à parte,
  * montado no container, não a árvore do Files), mas ainda debaixo de data/, por
@@ -632,10 +645,15 @@ export const servicesModule: AtlasModule = {
     };
 
     // Migração das integrações de rede (uma vez por instância): antes destas
-    // integrações, um container era SEMPRE loopback + proxy. Marca-se essas
+    // integrações, um container WEB era SEMPRE loopback + proxy. Marca-se essas
     // instâncias legadas com 'reverse-proxy' para o toggle refletir o que já
     // tinham, e com netMigrated para não voltar a mexer (senão desligar o
-    // reverse-proxy seria desfeito no arranque seguinte).
+    // reverse-proxy seria desfeito no arranque seguinte). Só se aplica a apps
+    // 'web' (por omissão) — uma app 'game' NUNCA teve acesso implícito pelo
+    // proxy (é HTTP, o jogo é TCP), por isso nunca lhe acrescentamos
+    // reverse-proxy aqui; senão qualquer instalação nova de um jogo apanhava a
+    // integração por engano no arranque seguinte do servidor (aconteceu com o
+    // Terraria — o botão "Open" HTTP reaparecia sozinho).
     if (useDocker) {
       const rows = db.prepare('SELECT id, slug, config FROM services').all() as {
         id: string;
@@ -645,7 +663,8 @@ export const servicesModule: AtlasModule = {
       for (const r of rows) {
         const cfg = parseConfig(r.config);
         if (cfg.netMigrated) continue;
-        if (BY_SLUG.get(r.slug)?.docker) {
+        const meta = BY_SLUG.get(r.slug);
+        if (legacyGetsReverseProxy(meta)) {
           const ints = new Set(cfg.integrations ?? []);
           ints.add('reverse-proxy');
           cfg.integrations = [...ints];
