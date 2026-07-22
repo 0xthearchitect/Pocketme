@@ -77,32 +77,16 @@ interface InstalledLite {
   name: string;
   status: string;
 }
-interface CatalogLite {
-  apps: { slug: string; name: string }[];
-}
 
-/** Sub-itens do acordeão do Services na sidebar: instaladas + disponíveis. */
+/** Sub-itens do acordeão do Services na sidebar: só as instâncias instaladas —
+ *  o catálogo da loja (apps por instalar) vive só na vista Store, não aqui. */
 async function loadServiceSubItems(): Promise<NavSubItem[]> {
-  const [installed, catalog] = await Promise.all([
-    api<InstalledLite[]>('GET', '/services'),
-    api<CatalogLite>('GET', '/services/catalog'),
-  ]);
-  const installedSlugs = new Set(installed.map((s) => s.slug));
-  const installedItems: NavSubItem[] = installed.map((s) => ({
+  const installed = await api<InstalledLite[]>('GET', '/services');
+  return installed.map((s) => ({
     id: s.id,
     label: s.name,
     slug: s.slug,
     status: s.status,
     onSelect: () => requestNavigate({ view: 'services', focusId: s.id }),
   }));
-  const availableItems: NavSubItem[] = catalog.apps
-    .filter((a) => !installedSlugs.has(a.slug))
-    .map((a) => ({
-      id: `store:${a.slug}`,
-      label: a.name,
-      slug: a.slug,
-      available: true,
-      onSelect: () => requestNavigate({ view: 'services', focusId: `store:${a.slug}` }),
-    }));
-  return [...installedItems, ...availableItems];
 }

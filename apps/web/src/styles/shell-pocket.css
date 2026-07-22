@@ -168,7 +168,6 @@
 .pocket-subitem.muted { color: var(--text-dim); cursor: default; font-size: var(--fs-sm); }
 .pocket-subitem.muted:hover { background: transparent; }
 .pocket-subitem-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pocket-subitem-tag { font-size: var(--fs-xs); color: var(--text-dim); flex-shrink: 0; }
 .pocket-subitem-dot {
   flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%;
   background: var(--text-dim);

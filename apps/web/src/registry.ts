@@ -47,8 +47,6 @@ export interface NavSubItem {
   slug?: string;
   /** Estado, para o ponto de cor. 'running' fica verde; ausente/parado, apagado. */
   status?: string;
-  /** Ainda não instalado — mostra-se como "disponível" (apagado). */
-  available?: boolean;
   onSelect: () => void;
 }
 

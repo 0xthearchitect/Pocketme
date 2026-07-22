@@ -114,11 +114,7 @@ function PocketMenuItem({
               <button type="button" className="pocket-subitem" onClick={item.onSelect}>
                 {item.slug && <AppLogo slug={item.slug} name={item.label} size="sm" />}
                 <span className="pocket-subitem-label">{item.label}</span>
-                {item.available ? (
-                  <span className="pocket-subitem-tag">available</span>
-                ) : (
-                  <span className={`pocket-subitem-dot ${item.status === 'running' ? 'on' : ''}`} aria-hidden />
-                )}
+                <span className={`pocket-subitem-dot ${item.status === 'running' ? 'on' : ''}`} aria-hidden />
               </button>
             </li>
           ))}
