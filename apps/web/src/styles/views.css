@@ -154,26 +154,42 @@
 .files-storage-counts { margin: var(--space-1) 0 0; color: var(--text-dim); font-size: var(--fs-xs); }
 
 .files-explorer {
-  flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: var(--space-2);
+  flex: 1; min-width: 240px; container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-2);
   background: var(--surface-1);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-lg);
   padding: 14px;
   overflow: hidden;
 }
-/* View "Services": grelha de cartões, um por serviço com pasta partilhada. */
+/* View "Services": grelha de cartões, um por serviço com pasta partilhada.
+ * Colunas de largura FIXA (não 1fr): com poucos itens, um grid de 1fr
+ * esticava o único cartão para ocupar a linha toda — feio e inconsistente
+ * com o resto da app (AppCard/InstalledCard em ServicesView, sempre no
+ * mesmo tamanho independente de quantos existem). */
 .svc-share-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-3); padding-top: var(--space-2);
+  display: grid; grid-template-columns: repeat(auto-fill, 128px);
+  justify-content: start; gap: var(--space-3); padding-top: var(--space-2);
 }
 .svc-share-card {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 20px 12px; border-radius: var(--radius-lg);
-  border: 1px solid var(--stroke-soft); background: var(--surface-2, var(--surface-1));
+  padding: 16px 10px; border-radius: var(--radius-lg);
+  border: 1px solid var(--stroke-soft); background: var(--surface-1);
   color: var(--text); cursor: pointer; font-size: var(--fs-sm); font-weight: 600;
+  text-align: center;
 }
 .svc-share-card:hover { background: var(--surface-hover); border-color: var(--accent); }
-.svc-share-card svg { color: var(--accent); }
+/* Nome do serviço: quebra em várias linhas em vez de cortar com reticências —
+ * "Jellyfin" cabe numa linha, mas um nome de instância mais comprido (dado
+ * pelo utilizador no wizard) não fica ilegível a meio. */
+.svc-share-card span { white-space: normal; word-break: break-word; max-width: 100%; line-height: 1.3; }
+
+/* Formulário inline de "New folder" — partilhado pelo explorador normal e
+ * pela view "Services". Faltava por inteiro: sem isto o input/botão caíam no
+ * estilo cru do browser, empilhados em vez de lado a lado. */
+.files-newfolder {
+  display: flex; align-items: center; gap: var(--space-2);
+}
+.files-newfolder .input { flex: 1; }
 
 .files-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .files-breadcrumb { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: var(--fs-sm); min-width: 0; }
@@ -198,8 +214,100 @@
 .files-table { flex: 1; overflow-y: auto; display: block; }
 .files-table tbody tr { cursor: pointer; }
 .files-table tr.active td { background: var(--surface-active); }
-.files-name-cell { display: flex; align-items: center; gap: 8px; }
+
+/* Drag-and-drop: a pasta sob o rato (alvo de largada) fica realçada com um
+   fundo limpo na linha inteira. SEM box-shadow por célula — isso desenhava um
+   contorno à volta de cada <td> (Name/Owner/Size/…), um efeito de caixas
+   desnecessário. Só o fundo dá uma barra de realce contínua. */
+.files-table tr.drop-target td { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* Chip usado como imagem de arrasto (setDragImage): só o nome, fora do ecrã.
+   Renderizado mas invisível na página — o browser tira-lhe um snapshot. */
+.files-drag-ghost {
+  position: fixed; top: -1000px; left: -1000px; z-index: -1;
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 6px 12px; border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--navy-950, #0b0e1a);
+  font-size: var(--fs-sm); font-weight: 600;
+  box-shadow: var(--shadow-pop);
+}
+.files-tile.drop-target { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.files-crumb-btn.drop-target { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--text); }
+/* Item a ser arrastado: o cursor de "mover" nas linhas/tiles arrastáveis. */
+.files-table tr[draggable='true'], .files-tile[draggable='true'] { -webkit-user-select: none; user-select: none; }
+/* Resize gracioso: quando o explorador estreita (janela pequena), a tabela
+   Details larga as colunas menos essenciais em vez de as cortar / forçar
+   scroll horizontal. Só afeta a tabela normal (as colunas têm classes
+   próprias); a tabela dos Services não as tem, fica intacta. */
+@container (max-width: 520px) {
+  .files-col-modified { display: none; }
+}
+@container (max-width: 420px) {
+  .files-col-owner { display: none; }
+}
+
+/* Seletor de modo de vista (Icons/Compact/Details) na toolbar. */
+.files-layout-toggle { display: inline-flex; gap: 2px; }
+.files-layout-toggle .btn.active { background: var(--surface-active); color: var(--text); }
+
+/* Modo Icons: grelha de tiles (ícone grande + nome por baixo). */
+.files-grid {
+  flex: 1; overflow-y: auto; align-content: start;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--space-2); padding-top: var(--space-1);
+}
+.files-tile {
+  position: relative; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px 8px 12px; border-radius: var(--radius-md);
+  border: 1px solid transparent;
+}
+.files-tile:hover { background: var(--surface-hover); }
+.files-tile.active { background: var(--surface-active); border-color: var(--stroke-soft); }
+.files-tile-icon svg { width: 40px; height: 40px; color: var(--text-dim); }
+.files-tile-name {
+  font-size: var(--fs-sm); text-align: center; width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.files-tile-mark { position: absolute; top: 10px; left: 10px; }
+/* O `⋮` do tile, no canto superior direito, só aparece ao passar o rato.
+   Selector com `.files-tile` à frente de propósito: o botão também tem a classe
+   `.files-row-actions` (position: relative, para o fecho-ao-clicar-fora), que
+   vem depois no ficheiro — sem esta especificidade extra ela ganhava e o botão
+   caía para o fundo do tile, em fluxo normal, por baixo do nome. */
+.files-tile .files-tile-menu-btn { position: absolute; top: 4px; right: 4px; opacity: 0; }
+.files-tile:hover .files-tile-menu-btn { opacity: 1; }
+/* Nome do ficheiro: uma linha só, cortado com reticências — não linhas extra
+ * a esticar a altura da tabela toda por causa de um nome comprido.
+ *
+ * .files-table tem `display: block` (mais abaixo) para caber no flex column +
+ * overflow-y:auto do explorador — mas isso faz o browser IGNORAR por completo
+ * table-layout e larguras de coluna (só valem para display:table/inline-table;
+ * ver spec). Foi por isto que as duas tentativas anteriores não se comportaram
+ * como uma tabela normal: a primeira (max-width:0) colapsou o nome numa letra;
+ * a segunda (table-layout:fixed + larguras) foi simplesmente ignorada pelo
+ * browser, e o nome cresceu à vontade (scroll horizontal, headers a desalinhar).
+ *
+ * A correção que não depende do algoritmo de tabela: um max-width a sério (não
+ * zero) diretamente no <td> do Nome — um teto que qualquer caixa respeita,
+ * tabela ou não.
+ *
+ * Em cqw (largura do container `.files-explorer`), não em % nem px nem vw.
+ * Testado (Chromium headless): % não tem efeito aqui (uma célula resolve % via
+ * o algoritmo de layout da tabela, que o display:block desliga). vw funcionava
+ * mas mede a JANELA toda, não este painel — num painel estreito o nome
+ * transbordava e empurrava a coluna Size para fora (scroll horizontal). cqw
+ * resolve contra o painel (agora que `.files-explorer` é container-type:
+ * inline-size): o nome cresce e encolhe com o painel — logo com a janela, já
+ * que o painel é flex:1 — e nunca transborda. */
+.files-table td:first-child { max-width: 55cqw; }
+.files-name-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .files-name-cell svg { flex-shrink: 0; color: var(--text-dim); }
+.files-name-cell span:last-of-type,
+.files-name-cell .files-crumb-btn {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; display: block;
+}
 .files-favorite-mark { color: var(--warn); fill: var(--warn); }
 .files-private-mark { color: var(--text-dim); }
 .files-row-actions { position: relative; text-align: right; }

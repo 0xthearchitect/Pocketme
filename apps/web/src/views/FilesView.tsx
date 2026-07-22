@@ -1,16 +1,21 @@
 import {
   Boxes,
   ChevronRight,
+  Clock,
   Download,
   File,
   FileCode,
   FileImage,
+  FileStack,
   FileText,
   Folder,
   FolderOpen,
   FolderPlus,
+  Grid2x2,
   HardDrive,
+  List,
   Lock,
+  type LucideIcon,
   MoreVertical,
   RotateCcw,
   Search,
@@ -20,8 +25,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { api, apiUpload, can, fileUrl, type Me } from '../api';
+import { AppLogo } from '../appLogos';
 import { getWindowSize, setWindowSize } from '../desktop/tauri';
 import { formatBytes } from '../format';
 import { realtime } from '../ws';
@@ -72,11 +78,19 @@ interface Crumb {
   name: string;
 }
 
-const QUICK_ACCESS: { key: ViewMode; label: string }[] = [
-  { key: 'recent', label: 'Recent' },
-  { key: 'favorites', label: 'Favorites' },
-  { key: 'large', label: 'Large Files' },
-  { key: 'trash', label: 'Trash' },
+const QUICK_ACCESS: { key: ViewMode; label: string; icon: LucideIcon }[] = [
+  { key: 'recent', label: 'Recent', icon: Clock },
+  { key: 'favorites', label: 'Favorites', icon: Star },
+  { key: 'large', label: 'Large Files', icon: FileStack },
+  { key: 'trash', label: 'Trash', icon: Trash2 },
+];
+
+/** Modo de apresentação da lista de ficheiros — persistido em localStorage. */
+type Layout = 'details' | 'icons';
+const LAYOUT_KEY = 'pocketme_files_layout';
+const LAYOUTS: { key: Layout; label: string; icon: LucideIcon }[] = [
+  { key: 'icons', label: 'Icons', icon: Grid2x2 },
+  { key: 'details', label: 'Details', icon: List },
 ];
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
@@ -252,8 +266,22 @@ export function FilesView(): JSX.Element {
   const [newFolderName, setNewFolderName] = useState('');
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<FileItem[] | null>(null);
+  const [layout, setLayout] = useState<Layout>(() => {
+    // Só 'icons'/'details' são válidos — um valor antigo ('compact', removido)
+    // cai para 'details' em vez de deixar a tabela num estado inválido.
+    const saved = localStorage.getItem(LAYOUT_KEY);
+    return saved === 'icons' ? 'icons' : 'details';
+  });
+  const changeLayout = (next: Layout): void => {
+    setLayout(next);
+    localStorage.setItem(LAYOUT_KEY, next);
+  };
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Drag-and-drop: o item a ser arrastado (ref, para não re-renderizar a cada
+  // dragstart) e o alvo destacado (state, para o realce da pasta sob o rato).
+  const dragItem = useRef<FileItem | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const parentId = crumbs[crumbs.length - 1]?.id ?? null;
   const write = me ? can(me, 'files:write') : false;
@@ -496,6 +524,143 @@ export function FilesView(): JSX.Element {
   const listed = searchResults ?? items;
   const viewLabel = QUICK_ACCESS.find((q) => q.key === view)?.label;
 
+  // Mover um item para dentro de uma pasta (ou para a raiz, parent=null). O
+  // backend valida ciclos, colisão de nome, visibilidade e permissões.
+  const moveItem = async (item: FileItem, targetParentId: string | null): Promise<void> => {
+    if (item.parent_id === targetParentId) return; // já lá está
+    setError('');
+    try {
+      await api('PATCH', `/files/${item.id}`, { parent_id: targetParentId });
+      await loadItems();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  // Props de drag-and-drop de um item. Só no explorador normal (browse, sem
+  // pesquisa): nas vistas computadas (Recent/Favorites/…) mover não faz sentido.
+  //
+  // Arrastável para quem tem files:write (não a verificação per-item de dono):
+  // se gatássemos em canTouch(item) e a linha não fosse dono, ela ficava SEM
+  // draggable e o browser fazia um arrasto NATIVO do texto (fantasma só com o
+  // nome, e cursor 🚫) em vez do nosso. O servidor valida a permissão real do
+  // move (403 se não puder), por isso não se perde segurança.
+  const dnd = view === 'browse' && searchResults === null && write;
+  const dndSource = (item: FileItem): Record<string, unknown> =>
+    dnd
+      ? {
+          draggable: true,
+          onDragStart: (e: ReactDragEvent) => {
+            dragItem.current = item;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', item.name);
+            // Imagem de arrasto: um chip só com o nome, em vez da linha inteira
+            // (que arrastava owner/size/data/⋮ todos juntos). Cria-se um
+            // elemento fora do ecrã, tira-se o snapshot, e remove-se num tick
+            // (removê-lo já apagava o snapshot em alguns browsers).
+            const ghost = document.createElement('div');
+            ghost.className = 'files-drag-ghost';
+            ghost.textContent = item.name;
+            document.body.appendChild(ghost);
+            e.dataTransfer.setDragImage(ghost, 14, 14);
+            setTimeout(() => ghost.remove(), 0);
+          },
+          onDragEnd: () => {
+            dragItem.current = null;
+            setDropTarget(null);
+          },
+        }
+      : {};
+  const dndFolderTarget = (item: FileItem): Record<string, unknown> =>
+    dnd && item.kind === 'folder'
+      ? {
+          onDragOver: (e: ReactDragEvent) => {
+            const d = dragItem.current;
+            if (d && d.id !== item.id && d.parent_id !== item.id) {
+              // preventDefault autoriza a largada; dropEffect dá o cursor de
+              // "mover" (sem ele, o Chromium mostra 🚫 mesmo com preventDefault).
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              setDropTarget(item.id);
+            }
+          },
+          onDragLeave: () => setDropTarget((c) => (c === item.id ? null : c)),
+          onDrop: (e: ReactDragEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const d = dragItem.current;
+            setDropTarget(null);
+            if (d && d.id !== item.id) void moveItem(d, item.id);
+          },
+        }
+      : {};
+
+  // Interações partilhadas por todos os modos de vista (tabela ou grelha):
+  // clicar abre as propriedades, duplo-clique entra numa pasta, e o clique
+  // direito abre o menu de ações da linha.
+  const itemHandlers = (item: FileItem): {
+    onClick: () => void;
+    onDoubleClick: () => void;
+    onContextMenu: (event: ReactMouseEvent) => void;
+  } => ({
+    onClick: () => openProps(item),
+    onDoubleClick: () => item.kind === 'folder' && openFolder(item),
+    onContextMenu: (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setSelected(item);
+      setBgMenu(null);
+      setMenuFor(item.id);
+    },
+  });
+
+  // O menu `⋮` de um item — o mesmo em qualquer modo de vista (por isso é um
+  // helper, não JSX duplicado). Favoritos/privado/partilha/Lixo continuam aqui
+  // porque estes SÃO ficheiros da tabela `files` (ao contrário da vista
+  // Services, que é uma pasta real).
+  const rowMenu = (item: FileItem): JSX.Element => (
+    <div className="files-menu" onClick={(event) => event.stopPropagation()}>
+      {!item.deleted_at && (item.kind === 'file' || item.size > 0) && (
+        <a className="files-menu-item" href={fileUrl(`/files/${item.id}/download`)} download onClick={() => setMenuFor(null)}>
+          <Download size={14} /> Download{item.kind === 'folder' ? ' (.zip)' : ''}
+        </a>
+      )}
+      {!item.deleted_at && canTouch(item) && (
+        <>
+          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void renameItem(item); }}>
+            <FileText size={14} /> Rename
+          </button>
+          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void toggleFavorite(item); }}>
+            <Star size={14} /> {item.favorite === 1 ? 'Unfavorite' : 'Favorite'}
+          </button>
+          {item.kind === 'folder' && (
+            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void togglePrivate(item); }}>
+              <Lock size={14} /> {item.private === 1 ? 'Make public' : 'Make private'}
+            </button>
+          )}
+          {item.kind === 'folder' && item.private === 1 && (
+            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); setShareFor(item); }}>
+              <Share2 size={14} /> Share…
+            </button>
+          )}
+          <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void trashItem(item); }}>
+            <Trash2 size={14} /> Move to Trash
+          </button>
+        </>
+      )}
+      {item.deleted_at && canTouch(item) && (
+        <>
+          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void restoreItem(item); }}>
+            <RotateCcw size={14} /> Restore
+          </button>
+          <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void purgeItem(item); }}>
+            <Trash2 size={14} /> Delete permanently
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="files">
       <div className="files-rail">
@@ -520,7 +685,7 @@ export function FilesView(): JSX.Element {
             className={`nav-item ${!servicesMode && view === entry.key ? 'active' : ''}`}
             onClick={() => openQuickAccess(entry.key)}
           >
-            {entry.key === 'trash' ? <Trash2 size={15} aria-hidden /> : <Star size={15} aria-hidden />}
+            <entry.icon size={15} aria-hidden />
             <span>{entry.label}</span>
           </button>
         ))}
@@ -571,7 +736,7 @@ export function FilesView(): JSX.Element {
       </div>
 
       {servicesMode ? (
-        <ServicesFiles write={write} />
+        <ServicesFiles write={write} layout={layout} changeLayout={changeLayout} />
       ) : (
       <>
       <div
@@ -600,7 +765,25 @@ export function FilesView(): JSX.Element {
               crumbs.map((crumb, index) => (
                 <span key={crumb.id ?? 'home'} className="files-crumb">
                   {index > 0 && <ChevronRight size={13} aria-hidden />}
-                  <button type="button" className="files-crumb-btn" onClick={() => goToCrumb(index)}>
+                  <button
+                    type="button"
+                    className={`files-crumb-btn ${dropTarget === `crumb:${crumb.id}` ? 'drop-target' : ''}`}
+                    onClick={() => goToCrumb(index)}
+                    // Largar um item num crumb move-o para essa pasta (ex.: um
+                    // crumb-pai = "tirar para fora"). Só nos crumbs que NÃO são o
+                    // atual (índice != último) — mover para onde já se está é no-op.
+                    onDragOver={dnd && index < crumbs.length - 1 ? (e) => {
+                      const d = dragItem.current;
+                      if (d && d.parent_id !== crumb.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropTarget(`crumb:${crumb.id}`); }
+                    } : undefined}
+                    onDragLeave={dnd ? () => setDropTarget((c) => (c === `crumb:${crumb.id}` ? null : c)) : undefined}
+                    onDrop={dnd && index < crumbs.length - 1 ? (e) => {
+                      e.preventDefault();
+                      const d = dragItem.current;
+                      setDropTarget(null);
+                      if (d) void moveItem(d, crumb.id);
+                    } : undefined}
+                  >
                     {crumb.name}
                   </button>
                 </span>
@@ -628,12 +811,27 @@ export function FilesView(): JSX.Element {
                 <input ref={fileInputRef} type="file" hidden onChange={(event) => void onPickFile(event)} />
               </>
             )}
+            <div className="files-layout-toggle" role="group" aria-label="View">
+              {LAYOUTS.map((l) => (
+                <button
+                  key={l.key}
+                  type="button"
+                  className={`btn ghost icon ${layout === l.key ? 'active' : ''}`}
+                  aria-label={l.label}
+                  aria-pressed={layout === l.key}
+                  title={l.label}
+                  onClick={() => changeLayout(l.key)}
+                >
+                  <l.icon size={16} />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {creatingFolder && (
           <form
-            className="row"
+            className="files-newfolder"
             onSubmit={(event) => {
               event.preventDefault();
               void createFolder();
@@ -644,10 +842,25 @@ export function FilesView(): JSX.Element {
               placeholder="Folder name"
               value={newFolderName}
               onChange={(event) => setNewFolderName(event.target.value)}
+              onKeyDown={(event) => {
+                // Escape cancela — senão o form ficava aberto até sair e voltar.
+                if (event.key === 'Escape') {
+                  setCreatingFolder(false);
+                  setNewFolderName('');
+                }
+              }}
               autoFocus
             />
-            <button type="submit" className="btn primary">
-              Create
+            <button type="submit" className="btn primary">Create</button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setCreatingFolder(false);
+                setNewFolderName('');
+              }}
+            >
+              Cancel
             </button>
           </form>
         )}
@@ -658,105 +871,79 @@ export function FilesView(): JSX.Element {
           </p>
         )}
 
-        <table className="table files-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Owner</th>
-              <th className="num">Size</th>
-              <th>Modified</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
+        {layout === 'icons' ? (
+          <div className="files-grid">
             {listed.map((item) => (
-              <tr
+              <div
                 key={item.id}
-                onClick={() => openProps(item)}
-                onDoubleClick={() => item.kind === 'folder' && openFolder(item)}
-                onContextMenu={(event) => {
-                  // Clique direito abre o menu de ações da app em vez do menu
-                  // nativo do WebView (Back/Forward/Reload) — preventDefault
-                  // suprime esse. stopPropagation evita que o menu de fundo do
-                  // explorador (espaço vazio) também dispare.
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setSelected(item);
-                  setBgMenu(null);
-                  setMenuFor(item.id);
-                }}
-                className={selected?.id === item.id ? 'active' : ''}
+                className={`files-tile ${selected?.id === item.id ? 'active' : ''} ${dropTarget === item.id ? 'drop-target' : ''}`}
+                {...itemHandlers(item)}
+                {...dndSource(item)}
+                {...dndFolderTarget(item)}
               >
-                <td>
-                  <span className="files-name-cell">
-                    <RowIcon item={item} />
-                    <span>{item.name}</span>
-                    {item.private === 1 && <Lock size={12} className="files-private-mark" aria-label="Private" />}
-                    {item.favorite === 1 && <Star size={12} className="files-favorite-mark" aria-label="Favorite" />}
-                  </span>
-                </td>
-                <td>{item.owner_name ?? '—'}</td>
-                <td className="num">{item.kind === 'file' || item.size > 0 ? formatBytes(item.size) : '—'}</td>
-                <td>{dateLabel(item.updated_at)}</td>
-                <td className="files-row-actions">
-                  <button
-                    type="button"
-                    className="btn ghost icon"
-                    aria-label="More actions"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setMenuFor((current) => (current === item.id ? null : item.id));
-                    }}
-                  >
-                    <MoreVertical size={15} />
-                  </button>
-                  {menuFor === item.id && (
-                    <div className="files-menu" onClick={(event) => event.stopPropagation()}>
-                      {!item.deleted_at && (item.kind === 'file' || item.size > 0) && (
-                        <a className="files-menu-item" href={fileUrl(`/files/${item.id}/download`)} download>
-                          <Download size={14} /> Download{item.kind === 'folder' ? ' (.zip)' : ''}
-                        </a>
-                      )}
-                      {!item.deleted_at && canTouch(item) && (
-                        <>
-                          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void renameItem(item); }}>
-                            <FileText size={14} /> Rename
-                          </button>
-                          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void toggleFavorite(item); }}>
-                            <Star size={14} /> {item.favorite === 1 ? 'Unfavorite' : 'Favorite'}
-                          </button>
-                          {item.kind === 'folder' && (
-                            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void togglePrivate(item); }}>
-                              <Lock size={14} /> {item.private === 1 ? 'Make public' : 'Make private'}
-                            </button>
-                          )}
-                          {item.kind === 'folder' && item.private === 1 && (
-                            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); setShareFor(item); }}>
-                              <Share2 size={14} /> Share…
-                            </button>
-                          )}
-                          <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void trashItem(item); }}>
-                            <Trash2 size={14} /> Move to Trash
-                          </button>
-                        </>
-                      )}
-                      {item.deleted_at && canTouch(item) && (
-                        <>
-                          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void restoreItem(item); }}>
-                            <RotateCcw size={14} /> Restore
-                          </button>
-                          <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void purgeItem(item); }}>
-                            <Trash2 size={14} /> Delete permanently
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </td>
-              </tr>
+                <span className="files-tile-icon"><RowIcon item={item} /></span>
+                <span className="files-tile-name" title={item.name}>{item.name}</span>
+                {item.private === 1 && <Lock size={11} className="files-private-mark files-tile-mark" aria-label="Private" />}
+                {item.favorite === 1 && <Star size={11} className="files-favorite-mark files-tile-mark" aria-label="Favorite" />}
+                <button
+                  type="button"
+                  className="btn ghost icon files-tile-menu-btn files-row-actions"
+                  aria-label="More actions"
+                  onClick={(event) => { event.stopPropagation(); setMenuFor((c) => (c === item.id ? null : item.id)); }}
+                >
+                  <MoreVertical size={15} />
+                </button>
+                {menuFor === item.id && rowMenu(item)}
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        ) : (
+          <table className="table files-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th className="files-col-owner">Owner</th>
+                <th className="num">Size</th>
+                <th className="files-col-modified">Modified</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {listed.map((item) => (
+                <tr
+                  key={item.id}
+                  {...itemHandlers(item)}
+                  {...dndSource(item)}
+                  {...dndFolderTarget(item)}
+                  className={`${selected?.id === item.id ? 'active' : ''} ${dropTarget === item.id ? 'drop-target' : ''}`}
+                >
+                  <td>
+                    <span className="files-name-cell">
+                      <RowIcon item={item} />
+                      <span>{item.name}</span>
+                      {item.private === 1 && <Lock size={12} className="files-private-mark" aria-label="Private" />}
+                      {item.favorite === 1 && <Star size={12} className="files-favorite-mark" aria-label="Favorite" />}
+                    </span>
+                  </td>
+                  <td className="files-col-owner">{item.owner_name ?? '—'}</td>
+                  <td className="num">{item.kind === 'file' || item.size > 0 ? formatBytes(item.size) : '—'}</td>
+                  <td className="files-col-modified">{dateLabel(item.updated_at)}</td>
+                  <td className="files-row-actions">
+                    <button
+                      type="button"
+                      className="btn ghost icon"
+                      aria-label="More actions"
+                      onClick={(event) => { event.stopPropagation(); setMenuFor((current) => (current === item.id ? null : item.id)); }}
+                    >
+                      <MoreVertical size={15} />
+                    </button>
+                    {menuFor === item.id && rowMenu(item)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         {listed.length === 0 && <p className="empty-state">{searchResults !== null ? 'No matches.' : 'Empty.'}</p>}
       </div>
 
@@ -898,7 +1085,7 @@ interface ServiceShareEntry {
   modified: string;
 }
 
-function ServicesFiles({ write }: { write: boolean }): JSX.Element {
+function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout: Layout; changeLayout: (l: Layout) => void }): JSX.Element {
   const [shares, setShares] = useState<{ id: string; name: string; slug: string }[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [serviceName, setServiceName] = useState('');
@@ -907,9 +1094,47 @@ function ServicesFiles({ write }: { write: boolean }): JSX.Element {
   const [error, setError] = useState('');
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
+  const [selected, setSelected] = useState<ServiceShareEntry | null>(null);
+  const [propsOpen, setPropsOpen] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const dragItem = useRef<{ name: string; path: string; kind: 'file' | 'folder' } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentPath = pathStack.join('/');
+  const entryPath = (name: string): string => (currentPath ? `${currentPath}/${name}` : name);
+  const dlUrl = (name: string): string =>
+    fileUrl(`/files/services/${activeId}/download?path=${encodeURIComponent(entryPath(name))}`);
+
+  // A janela cresce enquanto o painel de propriedades está aberto (mesmo padrão
+  // do explorador normal) e volta a encolher ao fechar ou desmontar.
+  useEffect(() => {
+    if (!propsOpen) return;
+    void growWindow(PROPS_PANEL_DELTA);
+    return () => void growWindow(-PROPS_PANEL_DELTA);
+  }, [propsOpen]);
+
+  // Fecha o menu de ações da linha ao clicar fora — o mesmo padrão do
+  // explorador normal (cada menu é dono do seu próprio estado, ver CLAUDE.md).
+  useEffect(() => {
+    if (!menuFor) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!(event.target as HTMLElement).closest('.files-menu, .files-row-actions')) setMenuFor(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuFor]);
+
+  // O mesmo para o menu de contexto do fundo (clique direito no espaço vazio).
+  useEffect(() => {
+    if (!bgMenu) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!(event.target as HTMLElement).closest('.files-context-menu')) setBgMenu(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [bgMenu]);
 
   const loadShares = async (): Promise<void> => {
     try {
@@ -986,7 +1211,8 @@ function ServicesFiles({ write }: { write: boolean }): JSX.Element {
   };
   const remove = async (name: string): Promise<void> => {
     if (!activeId) return;
-    if (!confirm(`Delete "${name}" from this service's folder?`)) return;
+    // Apagar é definitivo aqui (não há Lixo numa pasta real) — daí o aviso.
+    if (!confirm(`Delete "${name}" from this service's folder? This can't be undone.`)) return;
     const p = currentPath ? `${currentPath}/${name}` : name;
     try {
       await api('DELETE', `/files/services/${activeId}?path=${encodeURIComponent(p)}`);
@@ -994,6 +1220,139 @@ function ServicesFiles({ write }: { write: boolean }): JSX.Element {
     } catch (err) {
       setError((err as Error).message);
     }
+  };
+  const rename = async (name: string): Promise<void> => {
+    if (!activeId) return;
+    const next = prompt('New name', name);
+    if (next === null || !next.trim() || next.trim() === name) return;
+    const p = currentPath ? `${currentPath}/${name}` : name;
+    try {
+      await api('PATCH', `/files/services/${activeId}/rename`, { path: p, name: next.trim() });
+      await loadEntries(activeId, pathStack);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const moveEntry = async (sourcePath: string, destDir: string): Promise<void> => {
+    if (!activeId) return;
+    setError('');
+    try {
+      await api('PATCH', `/files/services/${activeId}/move`, { path: sourcePath, dir: destDir });
+      await loadEntries(activeId, pathStack);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const openEntryProps = (entry: ServiceShareEntry): void => {
+    setSelected(entry);
+    setPropsOpen(true);
+  };
+
+  // Drag-and-drop dentro da partilha (mover para subpastas / para trás pelos
+  // breadcrumbs). Só com files:write; o servidor valida o resto.
+  const dndSource = (entry: ServiceShareEntry): Record<string, unknown> =>
+    write
+      ? {
+          draggable: true,
+          onDragStart: (e: ReactDragEvent) => {
+            dragItem.current = { name: entry.name, path: entryPath(entry.name), kind: entry.kind };
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', entry.name);
+            const ghost = document.createElement('div');
+            ghost.className = 'files-drag-ghost';
+            ghost.textContent = entry.name;
+            document.body.appendChild(ghost);
+            e.dataTransfer.setDragImage(ghost, 14, 14);
+            setTimeout(() => ghost.remove(), 0);
+          },
+          onDragEnd: () => {
+            dragItem.current = null;
+            setDropTarget(null);
+          },
+        }
+      : {};
+  const dndFolderTarget = (entry: ServiceShareEntry): Record<string, unknown> => {
+    if (!write || entry.kind !== 'folder') return {};
+    const targetDir = entryPath(entry.name);
+    return {
+      onDragOver: (e: ReactDragEvent) => {
+        const d = dragItem.current;
+        // não largar sobre o próprio, nem onde já está
+        if (d && d.path !== targetDir && d.path !== `${targetDir}/${d.name}`) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          setDropTarget(entry.name);
+        }
+      },
+      onDragLeave: () => setDropTarget((c) => (c === entry.name ? null : c)),
+      onDrop: (e: ReactDragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const d = dragItem.current;
+        setDropTarget(null);
+        if (d && d.path !== targetDir) void moveEntry(d.path, targetDir);
+      },
+    };
+  };
+  // Largar num crumb move o item para essa pasta ancestral (ex.: "tirar para
+  // fora"). depth: -1 = raiz da partilha (crumb do nome do serviço).
+  const crumbDrop = (destDir: string, key: string): Record<string, unknown> =>
+    write
+      ? {
+          onDragOver: (e: ReactDragEvent) => {
+            const d = dragItem.current;
+            const parentDir = d ? d.path.split('/').slice(0, -1).join('/') : null;
+            if (d && parentDir !== destDir) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropTarget(key); }
+          },
+          onDragLeave: () => setDropTarget((c) => (c === key ? null : c)),
+          onDrop: (e: ReactDragEvent) => {
+            e.preventDefault();
+            const d = dragItem.current;
+            setDropTarget(null);
+            if (d) void moveEntry(d.path, destDir);
+          },
+        }
+      : {};
+
+  const entryMenu = (entry: ServiceShareEntry): JSX.Element => (
+    <div className="files-menu" onClick={(e) => e.stopPropagation()}>
+      <a className="files-menu-item" href={dlUrl(entry.name)} download onClick={() => setMenuFor(null)}>
+        <Download size={14} /> Download{entry.kind === 'folder' ? ' (.zip)' : ''}
+      </a>
+      {write && (
+        <>
+          <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); void rename(entry.name); }}>
+            <FileText size={14} /> Rename
+          </button>
+          <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void remove(entry.name); }}>
+            <Trash2 size={14} /> Delete
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  const entryHandlers = (entry: ServiceShareEntry): Record<string, unknown> => ({
+    onClick: () => openEntryProps(entry),
+    onDoubleClick: () => entry.kind === 'folder' && openFolder(entry.name),
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelected(entry);
+      setBgMenu(null);
+      setMenuFor(entry.name);
+    },
+  });
+
+  // Ícone por tipo (tamanho 16; a grelha Icons amplia-o via CSS, como no normal).
+  const entryIcon = (entry: ServiceShareEntry): JSX.Element => {
+    if (entry.kind === 'folder') return <Folder size={16} aria-hidden />;
+    const ext = extOf(entry.name);
+    if (IMAGE_EXT.has(ext)) return <FileImage size={16} aria-hidden />;
+    if (TEXT_EXT.has(ext)) return <FileText size={16} aria-hidden />;
+    if (CODE_EXT.has(ext)) return <FileCode size={16} aria-hidden />;
+    return <File size={16} aria-hidden />;
   };
 
   // Lista de serviços (nível de topo da view).
@@ -1015,7 +1374,7 @@ function ServicesFiles({ write }: { write: boolean }): JSX.Element {
           <div className="svc-share-grid">
             {shares.map((s) => (
               <button key={s.id} type="button" className="svc-share-card" onClick={() => openService(s.id)}>
-                <Boxes size={22} aria-hidden />
+                <AppLogo slug={s.slug} name={s.name} size="lg" />
                 <span>{s.name}</span>
               </button>
             ))}
@@ -1025,103 +1384,224 @@ function ServicesFiles({ write }: { write: boolean }): JSX.Element {
     );
   }
 
-  // Dentro de um serviço: browser da pasta real.
+  // Dentro de um serviço: browser da pasta real. Fragmento (explorador + painel
+  // de propriedades), como o explorador normal.
+  const selectedIsImage = selected ? IMAGE_EXT.has(extOf(selected.name)) : false;
   return (
-    <div className="files-explorer">
-      <div className="files-toolbar">
-        <div className="files-breadcrumb">
-          <span className="files-crumb">
-            <button type="button" className="files-crumb-btn" onClick={backToServices}>Services</button>
-          </span>
-          <span className="files-crumb">
-            <ChevronRight size={13} aria-hidden />
-            <button type="button" className="files-crumb-btn" onClick={() => goToDepth(0)}>{serviceName}</button>
-          </span>
-          {pathStack.map((seg, i) => (
-            <span key={`${seg}-${i}`} className="files-crumb">
-              <ChevronRight size={13} aria-hidden />
-              <button type="button" className="files-crumb-btn" onClick={() => goToDepth(i + 1)}>{seg}</button>
+    <>
+      <div
+        className="files-explorer"
+        onContextMenu={(event) => {
+          if ((event.target as HTMLElement).closest('input, textarea')) return;
+          event.preventDefault();
+          if (!write) {
+            setBgMenu(null);
+            return;
+          }
+          setMenuFor(null);
+          setBgMenu({ x: event.clientX, y: event.clientY });
+        }}
+      >
+        <div className="files-toolbar">
+          <div className="files-breadcrumb">
+            <span className="files-crumb">
+              <button type="button" className="files-crumb-btn" onClick={backToServices}>Services</button>
             </span>
-          ))}
-        </div>
-        {write && (
+            <span className="files-crumb">
+              <ChevronRight size={13} aria-hidden />
+              <button
+                type="button"
+                className={`files-crumb-btn ${dropTarget === 'crumb:root' ? 'drop-target' : ''}`}
+                onClick={() => goToDepth(0)}
+                {...crumbDrop('', 'crumb:root')}
+              >
+                {serviceName}
+              </button>
+            </span>
+            {pathStack.map((seg, i) => (
+              <span key={`${seg}-${i}`} className="files-crumb">
+                <ChevronRight size={13} aria-hidden />
+                <button
+                  type="button"
+                  className={`files-crumb-btn ${dropTarget === `crumb:${i}` ? 'drop-target' : ''}`}
+                  onClick={() => goToDepth(i + 1)}
+                  {...(i < pathStack.length - 1 ? crumbDrop(pathStack.slice(0, i + 1).join('/'), `crumb:${i}`) : {})}
+                >
+                  {seg}
+                </button>
+              </span>
+            ))}
+          </div>
           <div className="row">
-            <button type="button" className="btn ghost icon" aria-label="New folder" onClick={() => setCreatingFolder((v) => !v)}>
-              <FolderPlus size={16} />
+            {write && (
+              <>
+                <button type="button" className="btn ghost icon" aria-label="New folder" onClick={() => setCreatingFolder((v) => !v)}>
+                  <FolderPlus size={16} />
+                </button>
+                <button type="button" className="btn ghost icon" aria-label="Upload" onClick={() => fileInputRef.current?.click()}>
+                  <Upload size={16} />
+                </button>
+                <input ref={fileInputRef} type="file" hidden onChange={(e) => void onPickFile(e)} />
+              </>
+            )}
+            <div className="files-layout-toggle" role="group" aria-label="View">
+              {LAYOUTS.map((l) => (
+                <button
+                  key={l.key}
+                  type="button"
+                  className={`btn ghost icon ${layout === l.key ? 'active' : ''}`}
+                  aria-label={l.label}
+                  aria-pressed={layout === l.key}
+                  title={l.label}
+                  onClick={() => changeLayout(l.key)}
+                >
+                  <l.icon size={16} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {creatingFolder && (
+          <form className="files-newfolder" onSubmit={(event) => { event.preventDefault(); void createFolder(); }}>
+            <input
+              className="input"
+              placeholder="Folder name"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { setCreatingFolder(false); setNewFolderName(''); } }}
+              autoFocus
+            />
+            <button type="submit" className="btn primary">Create</button>
+            <button type="button" className="btn ghost" onClick={() => { setCreatingFolder(false); setNewFolderName(''); }}>Cancel</button>
+          </form>
+        )}
+
+        {error && <p className="error-text" role="alert">{error}</p>}
+
+        {layout === 'icons' ? (
+          <div className="files-grid">
+            {entries.map((entry) => (
+              <div
+                key={entry.name}
+                className={`files-tile ${selected?.name === entry.name ? 'active' : ''} ${dropTarget === entry.name ? 'drop-target' : ''}`}
+                {...entryHandlers(entry)}
+                {...dndSource(entry)}
+                {...dndFolderTarget(entry)}
+              >
+                <span className="files-tile-icon">{entryIcon(entry)}</span>
+                <span className="files-tile-name" title={entry.name}>{entry.name}</span>
+                <button
+                  type="button"
+                  className="btn ghost icon files-tile-menu-btn files-row-actions"
+                  aria-label="More actions"
+                  onClick={(e) => { e.stopPropagation(); setMenuFor((c) => (c === entry.name ? null : entry.name)); }}
+                >
+                  <MoreVertical size={15} />
+                </button>
+                {menuFor === entry.name && entryMenu(entry)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <table className="table files-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th className="num">Size</th>
+                <th>Modified</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr
+                  key={entry.name}
+                  {...entryHandlers(entry)}
+                  {...dndSource(entry)}
+                  {...dndFolderTarget(entry)}
+                  className={`${selected?.name === entry.name ? 'active' : ''} ${dropTarget === entry.name ? 'drop-target' : ''}`}
+                >
+                  <td>
+                    <span className="files-name-cell">
+                      {entryIcon(entry)}
+                      <span>{entry.name}</span>
+                    </span>
+                  </td>
+                  <td className="num">{entry.kind === 'file' || entry.size > 0 ? formatBytes(entry.size) : '—'}</td>
+                  <td>{dateLabel(entry.modified)}</td>
+                  <td className="files-row-actions">
+                    <button
+                      type="button"
+                      className="btn ghost icon"
+                      aria-label="More actions"
+                      onClick={(event) => { event.stopPropagation(); setMenuFor((current) => (current === entry.name ? null : entry.name)); }}
+                    >
+                      <MoreVertical size={15} />
+                    </button>
+                    {menuFor === entry.name && entryMenu(entry)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {entries.length === 0 && (
+          <p className="empty-state" style={{ textAlign: 'left' }}>
+            This folder is empty. Upload files here and <strong>{serviceName}</strong> will see them.
+          </p>
+        )}
+
+        {bgMenu && (
+          <div
+            className="files-menu files-context-menu"
+            style={{ top: bgMenu.y, left: bgMenu.x }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" className="files-menu-item" onClick={() => { setBgMenu(null); setCreatingFolder(true); }}>
+              <FolderPlus size={14} /> New folder
             </button>
-            <button type="button" className="btn ghost icon" aria-label="Upload" onClick={() => fileInputRef.current?.click()}>
-              <Upload size={16} />
+            <button type="button" className="files-menu-item" onClick={() => { setBgMenu(null); fileInputRef.current?.click(); }}>
+              <Upload size={14} /> Upload file
             </button>
-            <input ref={fileInputRef} type="file" hidden onChange={(e) => void onPickFile(e)} />
           </div>
         )}
       </div>
 
-      {creatingFolder && (
-        <form
-          className="files-newfolder"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void createFolder();
-          }}
-        >
-          <input className="input" placeholder="Folder name" value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} autoFocus />
-          <button type="submit" className="btn primary">Create</button>
-        </form>
+      {propsOpen && selected && (
+        <div className="files-props">
+          <div className="files-props-head">
+            <h3>Properties</h3>
+            <button type="button" className="btn ghost icon" aria-label="Close" onClick={() => setPropsOpen(false)}>
+              <X size={15} />
+            </button>
+          </div>
+          {selectedIsImage && <img className="files-preview-image" src={dlUrl(selected.name)} alt={selected.name} />}
+          <div className="files-props-list">
+            <div className="files-props-row"><span>Name</span><strong>{selected.name}</strong></div>
+            <div className="files-props-row"><span>Type</span><strong>{selected.kind === 'folder' ? 'Folder' : (extOf(selected.name).toUpperCase() || 'File')}</strong></div>
+            {(selected.kind === 'file' || selected.size > 0) && (
+              <div className="files-props-row"><span>Size</span><strong>{formatBytes(selected.size)}</strong></div>
+            )}
+            <div className="files-props-row"><span>Modified</span><strong>{dateLabel(selected.modified)}</strong></div>
+          </div>
+          <div className="files-props-actions">
+            <a className="btn ghost" href={dlUrl(selected.name)} download>
+              <Download size={14} /> Download{selected.kind === 'folder' ? ' (.zip)' : ''}
+            </a>
+            {write && (
+              <>
+                <button type="button" className="btn ghost" onClick={() => void rename(selected.name)}>
+                  <FileText size={14} /> Rename
+                </button>
+                <button type="button" className="btn danger" onClick={() => void remove(selected.name)}>
+                  <Trash2 size={14} /> Delete
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
-
-      {error && <p className="error-text" role="alert">{error}</p>}
-
-      <table className="table files-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th className="num">Size</th>
-            <th>Modified</th>
-            <th aria-label="Actions" />
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((entry) => (
-            <tr key={entry.name} onDoubleClick={() => entry.kind === 'folder' && openFolder(entry.name)}>
-              <td>
-                <span className="files-name-cell">
-                  {entry.kind === 'folder' ? <Folder size={16} className="files-icon folder" /> : <File size={16} className="files-icon" />}
-                  {entry.kind === 'folder' ? (
-                    <button type="button" className="files-crumb-btn" onClick={() => openFolder(entry.name)}>{entry.name}</button>
-                  ) : (
-                    <span>{entry.name}</span>
-                  )}
-                </span>
-              </td>
-              <td className="num">{entry.kind === 'file' ? formatBytes(entry.size) : '—'}</td>
-              <td>{dateLabel(entry.modified)}</td>
-              <td className="files-row-actions">
-                {entry.kind === 'file' && (
-                  <a
-                    className="btn ghost icon"
-                    aria-label="Download"
-                    href={fileUrl(`/files/services/${activeId}/download?path=${encodeURIComponent(currentPath ? `${currentPath}/${entry.name}` : entry.name)}`)}
-                    download
-                  >
-                    <Download size={15} />
-                  </a>
-                )}
-                {write && (
-                  <button type="button" className="btn ghost icon danger" aria-label="Delete" onClick={() => void remove(entry.name)}>
-                    <Trash2 size={15} />
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {entries.length === 0 && (
-        <p className="empty-state" style={{ textAlign: 'left' }}>
-          This folder is empty. Upload files here and <strong>{serviceName}</strong> will see them.
-        </p>
-      )}
-    </div>
+    </>
   );
 }

@@ -263,6 +263,51 @@ function safeJoin(root: string, rel: string): string | null {
 }
 
 /** Lista uma pasta real (a view "Services"): pastas primeiro, depois por nome. */
+/** Soma recursiva do conteúdo de uma pasta — como dataSize()/dirSize() em
+ *  core/system.ts, mas local (não vale a pena partilhar por uma função tão
+ *  pequena). Usada só para o tamanho apresentado; falhas silenciam para 0. */
+function folderSize(dir: string): number {
+  let total = 0;
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const d of entries) {
+    const full = path.join(dir, d.name);
+    if (d.isDirectory()) total += folderSize(full);
+    else {
+      try {
+        total += fs.statSync(full).size;
+      } catch {
+        /* corrida: sumiu entre o readdir e o stat — ignora */
+      }
+    }
+  }
+  return total;
+}
+
+/** Percorre uma pasta real e junta todos os ficheiros (com o caminho relativo
+ *  para o .zip). Espelha collectFolderFiles(), mas para o filesystem em vez da
+ *  tabela `files` — usado no download de uma pasta de serviço em .zip. */
+function collectDirFiles(dir: string, prefix: string): { relPath: string; absPath: string }[] {
+  const out: { relPath: string; absPath: string }[] = [];
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const d of entries) {
+    const abs = path.join(dir, d.name);
+    const rel = prefix ? `${prefix}/${d.name}` : d.name;
+    if (d.isDirectory()) out.push(...collectDirFiles(abs, rel));
+    else out.push({ relPath: rel, absPath: abs });
+  }
+  return out;
+}
+
 function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; size: number; modified: string }[] {
   let entries: fs.Dirent[];
   try {
@@ -272,12 +317,15 @@ function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; s
   }
   const out: { name: string; kind: 'file' | 'folder'; size: number; modified: string }[] = [];
   for (const d of entries) {
+    const full = path.join(dir, d.name);
     try {
-      const st = fs.statSync(path.join(dir, d.name));
+      const st = fs.statSync(full);
       out.push({
         name: d.name,
         kind: d.isDirectory() ? 'folder' : 'file',
-        size: d.isDirectory() ? 0 : st.size,
+        // Pastas: soma recursiva do conteúdo (como o resto do Files) — sem
+        // isto toda a pasta mostrava sempre "—", mesmo cheia lá dentro.
+        size: d.isDirectory() ? folderSize(full) : st.size,
         modified: st.mtime.toISOString(),
       });
     } catch {
@@ -926,9 +974,40 @@ export const filesModule: AtlasModule = {
         const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
         if (!share) return reply.code(404).send({ error: 'Service share not found' });
         const target = safeJoin(share.dir, req.query.path);
-        if (!target || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
-          return reply.code(404).send({ error: 'File not found' });
+        if (!target || !fs.existsSync(target)) return reply.code(404).send({ error: 'Not found' });
+        const stat = fs.statSync(target);
+
+        // Evento igual ao download normal. Sem visibilityItemId (não há linha na
+        // tabela `files`; já gated por files:read) e owner_id null (a pasta
+        // partilhada não tem dono único) → só o "Download complete" dispara.
+        const publishDownloaded = (name: string): void => {
+          app.events.publish({
+            type: 'files.file.downloaded',
+            permission: 'files:read',
+            data: {
+              id: `${share.id}:${req.query.path}`,
+              name,
+              owner_id: null,
+              downloaded_by: req.user!.id,
+              downloaded_by_name: req.user!.displayName,
+            },
+          });
+        };
+
+        // Uma pasta desce compactada em .zip, como no explorador normal.
+        if (stat.isDirectory()) {
+          const files = collectDirFiles(target, '');
+          if (files.length === 0) return reply.code(400).send({ error: 'Folder is empty' });
+          const zip = buildZip(files.map((f) => ({ path: f.relPath, data: fs.readFileSync(f.absPath) })));
+          const name = path.basename(target);
+          publishDownloaded(`${name}.zip`);
+          reply.header('content-type', 'application/zip');
+          reply.header('content-disposition', contentDisposition('attachment', `${name}.zip`));
+          reply.header('content-length', String(zip.length));
+          return reply.send(zip);
         }
+
+        publishDownloaded(path.basename(target));
         return sendFile(reply, target, null, 'attachment', path.basename(target), req.headers.range);
       },
     );
@@ -959,6 +1038,76 @@ export const filesModule: AtlasModule = {
       },
     );
 
+    r.patch(
+      '/files/services/:id/rename',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Rename a file/folder in a service\'s shared folder',
+          params: z.object({ id: z.string() }),
+          body: z.object({ path: z.string().min(1), name: z.string().min(1).max(255) }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+        const name = req.body.name.trim();
+        if (!name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+          return reply.code(400).send({ error: 'Invalid name' });
+        }
+        const source = safeJoin(share.dir, req.body.path);
+        if (!source || source === path.resolve(share.dir) || !fs.existsSync(source)) {
+          return reply.code(404).send({ error: 'Not found' });
+        }
+        // O novo nome fica na MESMA pasta do original (renomear, não mover).
+        const dest = safeJoin(path.dirname(source), name);
+        if (!dest) return reply.code(400).send({ error: 'Invalid name' });
+        if (fs.existsSync(dest)) return reply.code(409).send({ error: 'A file with that name already exists' });
+        fs.renameSync(source, dest);
+        return { ok: true, name };
+      },
+    );
+
+    r.patch(
+      '/files/services/:id/move',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Move a file/folder into another folder in a service\'s shared folder',
+          params: z.object({ id: z.string() }),
+          // `path` = item a mover (relativo à raiz da partilha); `dir` = pasta
+          // destino (vazio = raiz). O nome do item mantém-se.
+          body: z.object({ path: z.string().min(1), dir: z.string().default('') }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
+        if (!share) return reply.code(404).send({ error: 'Service share not found' });
+        const source = safeJoin(share.dir, req.body.path);
+        if (!source || source === path.resolve(share.dir) || !fs.existsSync(source)) {
+          return reply.code(404).send({ error: 'Not found' });
+        }
+        const destDir = safeJoin(share.dir, req.body.dir);
+        if (!destDir || (fs.existsSync(destDir) && !fs.statSync(destDir).isDirectory())) {
+          return reply.code(400).send({ error: 'Destination folder not found' });
+        }
+        // Ciclo: não mover uma pasta para dentro de si mesma ou de uma subpasta
+        // sua. Compara os caminhos resolvidos.
+        if (fs.statSync(source).isDirectory() && (destDir === source || destDir.startsWith(source + path.sep))) {
+          return reply.code(400).send({ error: "Can't move a folder into itself" });
+        }
+        const dest = safeJoin(destDir, path.basename(source));
+        if (!dest) return reply.code(400).send({ error: 'Invalid path' });
+        if (path.dirname(source) === destDir) return { ok: true }; // já lá está
+        if (fs.existsSync(dest)) return reply.code(409).send({ error: 'An item with that name already exists there' });
+        fs.mkdirSync(destDir, { recursive: true });
+        fs.renameSync(source, dest);
+        return { ok: true };
+      },
+    );
+
     r.post(
       '/files/services/:id/upload',
       {
@@ -981,7 +1130,8 @@ export const filesModule: AtlasModule = {
         const file = form.get('file');
         if (!(file instanceof File)) return reply.code(400).send({ error: 'No file provided' });
 
-        const parent = safeJoin(share.dir, stringField(form, 'path') ?? '');
+        const subPath = stringField(form, 'path') ?? '';
+        const parent = safeJoin(share.dir, subPath);
         const target = parent && safeJoin(parent, path.basename(file.name));
         if (!parent || !target) return reply.code(400).send({ error: 'Invalid path' });
 
@@ -992,6 +1142,14 @@ export const filesModule: AtlasModule = {
         }
         fs.mkdirSync(parent, { recursive: true });
         fs.writeFileSync(target, bytes);
+        // owner_id = quem fez o upload: é o que faz useAtlasSession não se
+        // auto-notificar (o mesmo truque do /files/upload normal), mesmo sem
+        // um "dono" a sério para este ficheiro (é uma pasta partilhada).
+        app.events.publish({
+          type: 'files.file.created',
+          permission: 'files:read',
+          data: { id: `${share.id}:${subPath}`, name: path.basename(target), owner_id: req.user!.id },
+        });
         return reply.code(201).send({ name: path.basename(target), size: bytes.length });
       },
     );
