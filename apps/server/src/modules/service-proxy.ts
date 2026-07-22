@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import WebSocket from 'ws';
 import { hasPermission, resolveToken } from '../core/auth.js';
 
 /**
@@ -181,10 +182,110 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
       }
     };
 
-    const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
-    // Duas rotas: a raiz da app (`/app`) e tudo por baixo (`/app/*`).
-    scope.route({ method: [...methods], url: `${PREFIX}/:id/app`, handler });
-    scope.route({ method: [...methods], url: `${PREFIX}/:id/app/*`, handler });
+    /**
+     * Ponte WebSocket. Sem isto o proxy só falava HTTP e um pedido de upgrade
+     * (o Jellyfin abre um `/socket` para estado em tempo real) morria — o
+     * `@fastify/websocket` aceitava-o e fechava-o logo. Aqui ele completa o
+     * handshake do lado do cliente e entrega-nos um socket já aberto; nós
+     * abrimos um WebSocket para o upstream em loopback e ligamos os dois.
+     *
+     * Ao contrário de um proxy cru (TCP byte-a-byte), a ligação é RE-originada:
+     * cada salto é um WebSocket próprio, por isso subprotocolos e
+     * permessage-deflate negoceiam-se em cada ponta pela lib `ws`, não se
+     * repassam tal e qual. Chega para o JSON simples do Jellyfin; o dia em que
+     * uma app precise de negociar um subprotocolo específico ponta-a-ponta, é
+     * aqui que se acrescenta.
+     */
+    const wsHandler = (client: WebSocket, req: FastifyRequest): void => {
+      const id = (req.params as { id: string }).id;
+
+      // Mesma autenticação do caminho HTTP: token na query (primeiro acesso) ou
+      // cookie de âmbito — o browser envia-o no handshake do WS tal como num GET
+      // normal para o mesmo caminho. Sem Bearer (o browser não o manda no WS).
+      const q = (req.query as { token?: string }).token;
+      const cookies = parseCookies(req.headers.cookie);
+      const token = (typeof q === 'string' && q) || cookies[cookieName(id)] || null;
+      const user = req.user ?? (token ? resolveToken(app.db, token) : null);
+      if (!user || !hasPermission(user, 'services:read')) {
+        client.close(4401, 'Sign in required');
+        return;
+      }
+
+      const port = deps.targetPort(id);
+      if (port == null) {
+        client.close(4404, 'Service not available');
+        return;
+      }
+
+      const wildcard = (req.params as Record<string, string>)['*'] ?? '';
+      const search = stripToken(req.raw.url ?? '');
+      const target = `ws://127.0.0.1:${port}/${wildcard}${search}`;
+
+      // Cabeçalhos repassados ao handshake do upstream: os mesmos critérios do
+      // HTTP (fora host/hop-by-hop e o nosso cookie de auth). Os sec-websocket-*
+      // são postos pela própria lib `ws` — não lhos damos nós.
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        const lk = k.toLowerCase();
+        if (lk === 'host' || HOP.has(lk) || lk.startsWith('sec-websocket-') || v === undefined) continue;
+        if (lk === 'cookie') {
+          const forwarded = stripAuthCookie(String(v), cookieName(id));
+          if (forwarded) headers[k] = forwarded;
+          continue;
+        }
+        headers[k] = Array.isArray(v) ? v.join(', ') : String(v);
+      }
+      headers['x-forwarded-host'] = String(req.headers.host ?? '');
+      headers['x-forwarded-proto'] = 'http';
+      headers['x-forwarded-for'] = req.ip;
+
+      const upstream = new WebSocket(target, { headers });
+
+      // Mensagens do cliente antes de o upstream abrir ficam em fila — enviar
+      // num ws antes do 'open' rebenta.
+      const pending: Array<{ data: WebSocket.RawData; binary: boolean }> = [];
+      let upstreamOpen = false;
+      client.on('message', (data, isBinary) => {
+        if (upstreamOpen) upstream.send(data, { binary: isBinary });
+        else pending.push({ data, binary: isBinary });
+      });
+      upstream.on('open', () => {
+        upstreamOpen = true;
+        for (const m of pending) upstream.send(m.data, { binary: m.binary });
+        pending.length = 0;
+      });
+      upstream.on('message', (data, isBinary) => {
+        if (client.readyState === WebSocket.OPEN) client.send(data, { binary: isBinary });
+      });
+
+      // Fecho propagado nos dois sentidos. Códigos fora da gama que o protocolo
+      // deixa reenviar (1005 sem código, 1006 anormal) viram 1000 normal.
+      const relayCode = (code: number): number =>
+        code >= 1000 && code !== 1005 && code !== 1006 && code <= 4999 ? code : 1000;
+      client.on('close', (code, reason) => upstream.close(relayCode(code), reason));
+      upstream.on('close', (code, reason) => {
+        if (client.readyState === WebSocket.OPEN) client.close(relayCode(code), reason);
+      });
+      const teardown = (): void => {
+        try { upstream.terminate(); } catch { /* já fechado */ }
+        try { client.terminate(); } catch { /* já fechado */ }
+      };
+      client.on('error', teardown);
+      upstream.on('error', (err) => {
+        app.log.error({ err, id, target }, 'service-proxy: upstream WS inalcançável');
+        teardown();
+      });
+    };
+
+    // O GET vai à parte dos outros métodos porque o @fastify/websocket só aceita
+    // `wsHandler` numa rota GET: um upgrade WebSocket para o caminho é entregue
+    // ao wsHandler, um GET normal ao handler HTTP. O HEAD é auto-exposto a par
+    // do GET. Duas famílias de rota: a raiz da app (`/app`) e tudo por baixo.
+    const otherMethods = ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
+    scope.route({ method: 'GET', url: `${PREFIX}/:id/app`, handler, wsHandler });
+    scope.route({ method: 'GET', url: `${PREFIX}/:id/app/*`, handler, wsHandler });
+    scope.route({ method: [...otherMethods], url: `${PREFIX}/:id/app`, handler });
+    scope.route({ method: [...otherMethods], url: `${PREFIX}/:id/app/*`, handler });
   });
 }
 
