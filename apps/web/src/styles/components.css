@@ -124,6 +124,10 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
   box-shadow: var(--shadow-pop);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
+  /* Sem isto, o fundo do :hover na última linha de uma tabela (.table
+     tr:hover td) sai reto por cima do canto arredondado do card — um
+     artefacto pontiagudo visível no canto (visto no Users com padding:0). */
+  overflow: hidden;
 }
 .row { display: flex; gap: var(--space-2); align-items: center; }
 
