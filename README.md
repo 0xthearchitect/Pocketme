@@ -128,18 +128,38 @@ as regras. Para confirmar/criar à mão, num `cmd` de administrador:
 netsh advfirewall firewall show rule name="Pocketme Server"
 ```
 
-**Cliente Linux → resolver `.local` (nss-mdns).** No Linux, ter o Avahi a correr
-**não chega** para as apps resolverem `.local`: o `avahi-resolve -n x.local`
-funciona (fala com o Avahi diretamente), mas as apps normais — incluindo a
-janela do Pocketme — resolvem nomes pelo **NSS** (`getaddrinfo`), e o NSS só
-chega ao Avahi com o **`nss-mdns`** instalado *e* ligado no `nsswitch.conf`.
-Passo a passo (Arch; adapta o gestor de pacotes à tua distro):
+**Por cliente — o que cada SO precisa (ou não) para resolver o nome:**
 
-1. Garante o Avahi a correr:
+- **Windows** — nada. Resolve o **nome simples** (`<nome>`) de fábrica, via
+  LLMNR. O `.local` já não (é preciso o Bonjour da Apple, não recomendado).
+- **macOS / iOS** — nada. Resolvem `<nome>.local` (mDNS/Bonjour) de fábrica.
+- **Android** — nada. Resolve `<nome>.local` (mDNS) nas versões recentes.
+- **Linux (qualquer distro)** — precisa do **`nss-mdns`** ligado (ver abaixo).
+  É o único cliente que exige um passo, e é uma vez só.
+
+**Cliente Linux → resolver `.local` (nss-mdns).** Vale para **todas as
+distribuições**, não só o Arch — só muda o gestor de pacotes. Ter o Avahi a
+correr **não chega**: `avahi-resolve -n x.local` funciona (fala com o Avahi
+diretamente), mas as apps normais — incluindo a janela do Pocketme — resolvem
+nomes pelo **NSS** (`getaddrinfo`), e o NSS só chega ao Avahi com o **`nss-mdns`**
+instalado *e* ligado no `/etc/nsswitch.conf`.
+
+1. Instala o Avahi + nss-mdns e garante o daemon a correr (escolhe a tua distro):
+
+   | Distro | Instalar |
+   |---|---|
+   | Arch / Manjaro | `sudo pacman -S avahi nss-mdns` |
+   | Debian / Ubuntu / Mint / Pop!_OS | `sudo apt install avahi-daemon libnss-mdns` |
+   | Fedora / RHEL / CentOS | `sudo dnf install avahi nss-mdns` |
+   | openSUSE | `sudo zypper install avahi nss-mdns` |
+   | Alpine | `sudo apk add avahi nss-mdns` |
+
    ```bash
-   sudo pacman -S avahi nss-mdns
    sudo systemctl enable --now avahi-daemon
    ```
+   Nota: em **Debian/Ubuntu** o `libnss-mdns` costuma editar o `nsswitch.conf`
+   sozinho no install — se o passo 3 já resolver, salta o passo 2.
+
 2. Edita `/etc/nsswitch.conf` e, na linha `hosts:`, mete `mdns4_minimal
    [NOTFOUND=return]` **antes** de `resolve`/`dns`:
    ```
@@ -153,8 +173,7 @@ Passo a passo (Arch; adapta o gestor de pacotes à tua distro):
    `nss-mdns` que falta ligar no passo 2.
 
 Depois disto, `<nome>.local` passa a ligar na app. **Sem** este setup, no Linux
-usa antes o **IP** (zero configuração) — macOS/iOS/Windows/Android resolvem
-`.local`/o nome simples de fábrica e não precisam de nada disto.
+usa antes o **IP** (zero configuração).
 
 **Nome verdadeiramente global (opcional, power-user).** Para *o mesmo* nome
 resolver em tudo, sem tocar em cada cliente, o caminho é um **registo DNS no
