@@ -72,6 +72,15 @@ No dispositivo que se quer ligar (outro PC com a app Pocketme):
    "Create and sign in" apenas quando o username indicado ainda não existe;
    com um username existente, autentica em vez de criar.
 
+Em vez do IP, o campo **Server** aceita um **nome** e um endereço "à mão":
+não precisas de escrever `http://` nem a porta — `casa-do-samu.local`,
+`rogerio` ou `192.168.1.70` chegam (assume-se `http://…:8722`). Os endereços
+por onde este servidor é alcançável estão em **Definições → This server**
+(nome simples para Windows, `<nome>.local` para Apple/telemóvel/Linux, e o
+IP para qualquer dispositivo), cada um com um botão **Copy**. O nome muda-se
+aí no campo **Network name**. Para o *quando* cada forma funciona, vê
+[Configuração de rede avançada](#configuração-de-rede-avançada-resolução-por-nome).
+
 Notas:
 - O IP costuma ser atribuído por DHCP e **pode mudar** ao reiniciar o
   router ou o host. Se um dia deixar de ligar, confirma o IP atual no
@@ -80,11 +89,79 @@ Notas:
 - "Server unreachable" / "Failed to fetch" a partir de outro dispositivo
   significa quase sempre que o servidor não está alcançável na rede: IP
   errado/mudou, host desligado, ou uma **firewall no host** a bloquear a
-  porta 8722 (o Pocketme em si já escuta em `0.0.0.0`, mas a firewall do SO
-  é uma camada à parte — no Windows, autoriza a app na Firewall do Windows
-  Defender; no Linux, `firewalld`/`ufw` se estiverem ativos).
+  porta 8722. No **Windows**, o instalador do Pocketme já abre as portas
+  necessárias na firewall automaticamente (ver a subsecção avançada) — mas
+  só se instalares pelo instalador (`…-setup.exe`), com o UAC, e não a
+  correr o `.exe` solto da pasta `target`. No **Linux**, `firewalld`/`ufw`
+  se estiverem ativos.
 - O acesso é protegido por login (password + token). Ainda assim, isto
   expõe o servidor a toda a rede local — usa-o em redes de confiança.
+
+### Configuração de rede avançada (resolução por nome)
+
+O IP funciona sempre, mas muda com o DHCP e é chato de ditar. O Pocketme
+tenta deixar-te ligar por um **nome** — mas na rede local **não existe um
+nome único que resolva em todos os SOs sem configuração**: cada sistema fala
+o seu próprio protocolo de descoberta, e eles não se entendem. Para o servidor
+ser encontrado pelo nome em cada dispositivo, o Pocketme responde em **duas
+vias ao mesmo tempo** (ambas arrancam sozinhas com o servidor):
+
+| Via | Cobre nativamente | Nome a escrever |
+|---|---|---|
+| **mDNS** (`.local`) | macOS, iOS, Android, Linux **com nss-mdns** | `<nome>.local` |
+| **LLMNR** | Windows (ligado por omissão) | `<nome>` (simples) |
+| — | qualquer dispositivo, sem depender de nada | o **IP** |
+
+O `<nome>` define-se em **Definições → This server → Network name** (default:
+o hostname da máquina). Os três endereços copiáveis estão nesse mesmo painel.
+
+**Firewall (Windows, automático).** O servidor corre como um processo-filho, e
+a Firewall do Windows bloqueia **silenciosamente** a entrada para processos de
+fundo — sem sequer mostrar o pop-up "Permitir acesso?". Por isso o **instalador
+NSIS** do Pocketme adiciona sozinho as regras de entrada para **TCP 8722** (o
+servidor), **UDP 5353** (mDNS) e **UDP 5355** (LLMNR), e remove-as ao
+desinstalar. Requisitos: instalar pelo **instalador** (`Pocketme_*-setup.exe`),
+escolhendo **"para todos os utilizadores"** (é o que corre com elevação e deixa
+criar as regras) — abrir o `.exe` solto da pasta `target/release` **não** aplica
+as regras. Para confirmar/criar à mão, num `cmd` de administrador:
+```cmd
+netsh advfirewall firewall show rule name="Pocketme Server"
+```
+
+**Cliente Linux → resolver `.local` (nss-mdns).** No Linux, ter o Avahi a correr
+**não chega** para as apps resolverem `.local`: o `avahi-resolve -n x.local`
+funciona (fala com o Avahi diretamente), mas as apps normais — incluindo a
+janela do Pocketme — resolvem nomes pelo **NSS** (`getaddrinfo`), e o NSS só
+chega ao Avahi com o **`nss-mdns`** instalado *e* ligado no `nsswitch.conf`.
+Passo a passo (Arch; adapta o gestor de pacotes à tua distro):
+
+1. Garante o Avahi a correr:
+   ```bash
+   sudo pacman -S avahi nss-mdns
+   sudo systemctl enable --now avahi-daemon
+   ```
+2. Edita `/etc/nsswitch.conf` e, na linha `hosts:`, mete `mdns4_minimal
+   [NOTFOUND=return]` **antes** de `resolve`/`dns`:
+   ```
+   hosts: mymachines mdns4_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns
+   ```
+3. Confirma (este comando usa o NSS, tal como a app):
+   ```bash
+   getent hosts <nome>.local     # deve devolver o IP do servidor
+   ```
+   Se `avahi-resolve` devolve o IP mas `getent hosts` não, é mesmo o
+   `nss-mdns` que falta ligar no passo 2.
+
+Depois disto, `<nome>.local` passa a ligar na app. **Sem** este setup, no Linux
+usa antes o **IP** (zero configuração) — macOS/iOS/Windows/Android resolvem
+`.local`/o nome simples de fábrica e não precisam de nada disto.
+
+**Nome verdadeiramente global (opcional, power-user).** Para *o mesmo* nome
+resolver em tudo, sem tocar em cada cliente, o caminho é um **registo DNS no
+router** (muitos routers, ou um Pi-hole/dnsmasq, deixam mapear `pocketme` → o
+IP do servidor) — a partir daí todos os dispositivos resolvem esse nome via o
+DNS da rede, sem `.local` nem dependência do SO. Para acesso *fora* da rede
+local, seria uma mesh tipo Tailscale/WireGuard — fora do âmbito desta secção.
 
 ## Windows — passo a passo
 

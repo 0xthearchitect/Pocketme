@@ -63,9 +63,24 @@ MVP (Personal, feito): widget pocket + sidecar + chat/tarefas/wiki em tempo
 real + quota de disco + notificações nativas. MVP (Business): back-office +
 POS. V1+: IA integrada e periféricos. Ver [16 — Roadmap](16_Roadmap.md).
 
+## Rede: ligar por nome, não por IP
+O sidecar escuta em `0.0.0.0:8722` (todas as interfaces), para outros
+dispositivos da LAN ligarem ao mesmo servidor. Além do IP, deixa-se encontrar
+por um **nome**: responde em **mDNS** (`<nome>.local`, para macOS/iOS/Android/
+Linux+Avahi — `core/mdns.ts`) e em **LLMNR** (nome simples, nativo do Windows —
+`core/llmnr.ts`) ao mesmo tempo, porque não existe um nome único que resolva em
+todos os SOs sem configuração de rede. O nome (default: hostname da máquina)
+edita-se em **Definições → This server**, que também mostra os três endereços
+copiáveis (nome simples, `.local`, IP). No Windows, o instalador abre as portas
+na firewall automaticamente (`firewall.nsh`); no cliente Linux, resolver `.local`
+exige `nss-mdns`. Guia passo a passo no **README → "Configuração de rede
+avançada"**; detalhe de arquitetura no `CLAUDE.md`.
+
 ## Melhorias futuras
 - Extensões/plugins locais via [Marketplace](13_Marketplace.md).
 - Modo multi-empresa.
+- Nome de rede global sem config por-cliente: registo DNS no router, ou mesh
+  tipo Tailscale/WireGuard para acesso fora da LAN.
 
 ## Notas
 Este documento faz parte da documentação mestre do Projeto Pocketme.
