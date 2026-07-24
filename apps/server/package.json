@@ -24,10 +24,12 @@
     "better-sqlite3": "^11.8.1",
     "fastify": "^5.2.1",
     "fastify-type-provider-zod": "^4.0.2",
+    "multicast-dns": "^7.2.5",
     "zod": "^3.24.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
+    "@types/multicast-dns": "^7.2.4",
     "@types/node": "^20.17.16",
     "@types/ws": "^8.18.1",
     "tsx": "^4.19.2",

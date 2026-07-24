@@ -21,6 +21,7 @@ import { registerAuthRoutes } from './core/routes/auth.js';
 import { registerWsRoute } from './core/routes/ws.js';
 import { registerMetaRoutes } from './core/routes/meta.js';
 import { registerSecurityRoutes } from './core/routes/security.js';
+import { registerSettingsRoutes } from './core/routes/settings.js';
 import { registerStorageRoutes } from './core/routes/storage.js';
 import { registerUserRoutes } from './core/routes/users.js';
 import { chatModule } from './modules/chat.js';
@@ -54,6 +55,9 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   app.decorate('config', config);
   app.decorate('db', db ?? (await openDb(config.dbPath, extraMigrations)));
   app.decorate('events', new EventBus());
+  // Holder do anúncio mDNS: null nos testes/buildApp; main.ts preenche-o com o
+  // respondedor a sério (só o servidor real abre sockets UDP).
+  app.decorate('mdns', { current: null });
   registerPresence(app);
   app.addHook('onClose', async () => {
     app.db.close();
@@ -100,6 +104,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   registerMetaRoutes(app);
   registerAuthRoutes(app);
   registerStorageRoutes(app);
+  registerSettingsRoutes(app);
   registerUserRoutes(app);
   registerSecurityRoutes(app);
   registerWsRoute(app);

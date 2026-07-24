@@ -505,4 +505,11 @@ describe('files: o centro de armazenamento', () => {
     const file = (await upload('x.txt', 'x')).json();
     expect((await quickShare(file.id, 5)).statusCode).toBe(400);
   });
+
+  it('o link usa o nome mDNS do servidor (<nome>.local), não o IP cru', async () => {
+    await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: 'casa-do-samu' } });
+    const file = (await upload('legivel.txt', 'x')).json();
+    const link = (await quickShare(file.id)).json();
+    expect(link.url).toMatch(/^http:\/\/casa-do-samu\.local:\d+\/s\/.+\/download$/);
+  });
 });

@@ -1,6 +1,6 @@
 import { Boxes } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, getServerUrl, needsServerUrl, setServerUrl, setToken } from '../api';
+import { api, getServerUrl, needsServerUrl, normalizeServerUrl, setServerUrl, setToken } from '../api';
 
 // Porta do servidor sidecar embutido na app desktop.
 const SIDECAR_URL = 'http://127.0.0.1:8722';
@@ -25,7 +25,7 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
     setProbe('checking');
     const check = async (): Promise<void> => {
       try {
-        const res = await fetch(`${server.replace(/\/+$/, '')}/health`);
+        const res = await fetch(`${normalizeServerUrl(server)}/health`);
         const health = (await res.json()) as { initialized: boolean };
         if (cancelled) return;
         setProbe('ok');
@@ -79,10 +79,14 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
             <span className="label-text">Server</span>
             <input
               className="input"
-              type="url"
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={server}
               onChange={(event) => setServer(event.target.value)}
-              placeholder={SIDECAR_URL}
+              placeholder="casa-do-samu.local"
               required
             />
             <span
@@ -93,6 +97,9 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
               {probe === 'checking' && 'Contacting server…'}
               {probe === 'ok' && (bootstrap ? "New server — let's create the administrator" : 'Server connected')}
               {probe === 'down' && 'Server unreachable — retrying…'}
+            </span>
+            <span className="label-text" style={{ marginTop: 2, opacity: 0.7 }}>
+              Name, IP or URL — port 8722 is assumed if you leave it out.
             </span>
           </label>
         )}

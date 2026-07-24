@@ -1,0 +1,42 @@
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { requirePermission } from '../auth.js';
+import { effectiveMdnsName, writeMdnsName } from '../mdns.js';
+
+/**
+ * Definições do servidor/máquina (chave/valor na tabela `settings`, já criada
+ * por 0006_settings.sql — sem migração nova). Como o teto de disco
+ * (core/routes/storage.ts), são do dono da máquina: pedem o tier de admin
+ * (storage:manage), que hoje só o admin tem pelo seu '*'.
+ */
+
+// Rótulo mDNS: 1–63 chars, [a-z0-9-], sem hífen nas bordas. Mesma regra que o
+// sanitizeName aplica — aqui recusa-se em vez de limpar, para o utilizador ver
+// que o nome não serve.
+const MDNS_NAME = z
+  .string()
+  .regex(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/, 'Use só letras minúsculas, números e hífens.');
+
+export function registerSettingsRoutes(app: FastifyInstance): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.put(
+    '/settings/mdns',
+    {
+      schema: {
+        tags: ['meta'],
+        summary: 'Set the name this server is announced as on the LAN (mDNS)',
+        // name null/vazio → volta ao default (hostname da máquina).
+        body: z.object({ name: MDNS_NAME.nullable() }),
+      },
+      preHandler: requirePermission('storage:manage'),
+    },
+    async (req) => {
+      writeMdnsName(app.db, req.body.name);
+      app.mdns.current?.announce();
+      app.audit(req, 'settings.mdns', 'settings', 'mdns.name', { name: req.body.name });
+      return { name: effectiveMdnsName(app.db) };
+    },
+  );
+}

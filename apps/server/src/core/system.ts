@@ -35,6 +35,8 @@ export interface SystemInfo {
   storage: Usage | null;
   network: {
     hostname: string;
+    /** O nome por onde o servidor se anuncia na LAN (mDNS): `<mdnsName>.local`. */
+    mdnsName: string;
     /** IPv4 por onde a máquina é alcançável (sem pontes de contentores). */
     interfaces: { name: string; address: string }[];
   };

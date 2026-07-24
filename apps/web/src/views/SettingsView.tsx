@@ -219,11 +219,141 @@ function StorageSection({ me }: { me: Me }): JSX.Element {
   );
 }
 
+interface NetworkInfo {
+  hostname: string;
+  mdnsName: string;
+  interfaces: { name: string; address: string }[];
+}
+
+/** Regra do nome mDNS, espelho do servidor (core/routes/settings.ts). */
+const MDNS_NAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * Como se chega a este servidor a partir de outro dispositivo. O nome mDNS
+ * (`<nome>.local`) evita ter de saber o IP; os IPs da LAN ficam como recurso
+ * para redes onde o mDNS não passa. Editar o nome é da máquina (storage:manage).
+ */
+function ServerAddressSection({ me }: { me: Me }): JSX.Element {
+  const [net, setNet] = useState<NetworkInfo | null>(null);
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState('');
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const sys = await api<{ network: NetworkInfo }>('GET', '/system');
+        setNet(sys.network);
+        setName(sys.network.mdnsName);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    })();
+  }, []);
+
+  const copy = (value: string): void => {
+    void navigator.clipboard?.writeText(value);
+    setCopied(value);
+  };
+
+  const saveName = async (): Promise<void> => {
+    if (!MDNS_NAME_RE.test(name)) {
+      setError('Use só letras minúsculas, números e hífens.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api<{ name: string }>('PUT', '/settings/mdns', { name });
+      setName(res.name);
+      setNet((prev) => (prev ? { ...prev, mdnsName: res.name } : prev));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!net) {
+    return (
+      <Section title="This server">
+        {error ? (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        ) : (
+          <p className="empty-state">Loading…</p>
+        )}
+      </Section>
+    );
+  }
+
+  const editable = can(me, 'storage:manage');
+  const addresses = [`${net.mdnsName}.local:8722`, ...net.interfaces.map((i) => `${i.address}:8722`)];
+
+  return (
+    <Section title="This server" hint="How other devices on your network reach this server. Type one of these in the Server field when signing in from another device.">
+      <div className="server-addr-list">
+        {addresses.map((addr) => (
+          <button
+            key={addr}
+            type="button"
+            className="server-addr"
+            title="Copy"
+            onClick={() => copy(addr)}
+          >
+            <code>{addr}</code>
+            <span className="server-addr-copy">{copied === addr ? 'Copied' : 'Copy'}</span>
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+
+      {editable ? (
+        <div className="field">
+          <label className="label-text" htmlFor="mdns-name">
+            Network name
+          </label>
+          <div className="storage-custom-row">
+            <input
+              id="mdns-name"
+              className="input"
+              value={name}
+              disabled={busy}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && void saveName()}
+            />
+            <span className="storage-unit">.local</span>
+            <button type="button" className="btn" disabled={busy} onClick={() => void saveName()}>
+              Save
+            </button>
+          </div>
+          <p className="settings-sub">The name this server announces on the local network (mDNS).</p>
+        </div>
+      ) : (
+        <p className="settings-sub">Only an admin can change the network name.</p>
+      )}
+    </Section>
+  );
+}
+
 export function SettingsView({ me }: { me: Me }): JSX.Element {
   return (
     <div className="settings">
       {/* O disco é da máquina, não da conta: quem não manda nele não vê a secção. */}
       {can(me, 'storage:read') && <StorageSection me={me} />}
+
+      {/* Endereços do servidor: quem configura outros dispositivos é o admin. */}
+      {can(me, 'dashboard:read') && <ServerAddressSection me={me} />}
 
       <Section title="About">
         <div className="settings-row">

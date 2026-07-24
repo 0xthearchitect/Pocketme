@@ -465,6 +465,20 @@
 .storage-custom-row { display: flex; align-items: center; gap: var(--space-2); }
 .storage-custom-row .input { flex: 1; min-width: 0; }
 .storage-unit { color: var(--text-dim); font-size: var(--fs-sm); }
+.server-addr-list { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.server-addr {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.server-addr:hover { background: var(--surface-hover); }
+.server-addr code { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
+.server-addr-copy { color: var(--text-dim); font-size: var(--fs-sm); flex-shrink: 0; }
 
 /* ---------- POS (overlay business) ---------- */
 .pos { display: grid; grid-template-columns: 1fr 320px; gap: 14px; align-items: start; }

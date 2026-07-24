@@ -14,9 +14,30 @@ export const setToken = (token: string | null): void => {
 export const getServerUrl = (): string =>
   (localStorage.getItem(SERVER_KEY) ?? '').replace(/\/+$/, '');
 export const setServerUrl = (url: string): void => {
-  const clean = url.trim().replace(/\/+$/, '');
+  const clean = normalizeServerUrl(url);
   if (clean) localStorage.setItem(SERVER_KEY, clean);
   else localStorage.removeItem(SERVER_KEY);
+};
+
+/**
+ * Aceita um endereço de servidor "à mão" e devolve um URL canónico — para o
+ * utilizador escrever um nome simples (`casa-do-samu.local`) ou um IP em vez do
+ * `http://…:8722` completo. Sem esquema → assume `http://`; sem porta num http →
+ * assume a 8722 (a porta fixa do sidecar, o caso comum da LAN). Um `https://…`
+ * fica intacto (443). `''` se vazio ou irreparável.
+ */
+export const normalizeServerUrl = (input: string): string => {
+  const raw = input.trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  const withScheme = /^\w+:\/\//.test(raw) ? raw : `http://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (!url.hostname) return '';
+    if (!url.port && url.protocol === 'http:') url.port = '8722';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
 };
 
 /**

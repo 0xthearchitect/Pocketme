@@ -12,7 +12,7 @@ import { newId, now, type DB } from '../core/db.js';
 import { canSeeFile, fileVisibility } from '../core/file-visibility.js';
 import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
-import { localInterfaces } from '../core/system.js';
+import { effectiveMdnsName } from '../core/mdns.js';
 import type { AuthUser } from '../core/types.js';
 import { buildZip } from '../core/zip.js';
 import { listServiceShares, resolveServiceShare } from './services.js';
@@ -350,14 +350,12 @@ const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: 
 
 /** Base do URL público de um quick-share, do ponto de vista de quem está NA
  * rede — não do dono. O dono chega ao servidor por 127.0.0.1:8722, logo o host
- * da sessão dele não serve para ninguém; usamos o primeiro IPv4 não-interno
- * (localInterfaces já filtra pontes Docker/VM) e a porta em que o servidor
- * escuta. Sem placa de rede visível (só loopback), cai no fallbackHost (o Host
- * do pedido) para pelo menos funcionar na própria máquina. */
-function shareBaseUrl(config: Config, fallbackHost?: string): string {
-  const ip = localInterfaces()[0]?.address;
-  const host = ip ? `${ip}:${config.port}` : (fallbackHost ?? `127.0.0.1:${config.port}`);
-  return `http://${host}`;
+ * da sessão dele não serve para ninguém. Usamos o nome mDNS (`<nome>.local`, o
+ * mesmo por onde se faz login), muito mais legível e ditável do que o IP cru —
+ * quem recebe o link só precisa de um dispositivo com resolução mDNS (a maioria
+ * tem nativa). A porta é a que o servidor escuta. */
+function shareBaseUrl(config: Config, db: DB): string {
+  return `http://${effectiveMdnsName(db)}.local:${config.port}`;
 }
 
 /** Serve o download de uma linha da tabela `files` — ficheiro (stream com Range)
@@ -991,7 +989,7 @@ export const filesModule: AtlasModule = {
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't share this item" });
         const link = activeLink(row.id);
         if (!link) return { token: null };
-        return { token: link.token, url: `${shareBaseUrl(app.config, req.headers.host)}/s/${link.token}/download`, expires_at: link.expires_at };
+        return { token: link.token, url: `${shareBaseUrl(app.config, app.db)}/s/${link.token}/download`, expires_at: link.expires_at };
       },
     );
 
@@ -1027,7 +1025,7 @@ export const filesModule: AtlasModule = {
             .run(token, row.id, req.user!.id, expiresAt);
         });
         replace();
-        return reply.code(201).send({ token, url: `${shareBaseUrl(app.config, req.headers.host)}/s/${token}/download`, expires_at: expiresAt });
+        return reply.code(201).send({ token, url: `${shareBaseUrl(app.config, app.db)}/s/${token}/download`, expires_at: expiresAt });
       },
     );
 

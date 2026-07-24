@@ -1,8 +1,16 @@
 import { buildApp } from './app.js';
 import { loadConfig } from './core/config.js';
+import { startMdns } from './core/mdns.js';
 
 const config = loadConfig();
 const app = await buildApp(config);
+
+// Anúncio mDNS (<nome>.local na LAN) — só aqui, no servidor a sério: buildApp()
+// (que os testes usam) nunca abre sockets UDP. Best-effort, não bloqueia o arranque.
+app.mdns.current = startMdns(app);
+app.addHook('onClose', async () => {
+  app.mdns.current?.stop();
+});
 
 // Modo sidecar: termina quando o processo pai (app desktop) morre, mesmo
 // que este não consiga fazer o kill (crash, SIGKILL, SIGTERM sem handler).
