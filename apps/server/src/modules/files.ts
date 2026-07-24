@@ -1,14 +1,18 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import multipart from '@fastify/multipart';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hasPermission, requirePermission, resolveToken } from '../core/auth.js';
+import type { Config } from '../core/config.js';
 import { newId, now, type DB } from '../core/db.js';
 import { canSeeFile, fileVisibility } from '../core/file-visibility.js';
 import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
+import { localInterfaces } from '../core/system.js';
 import type { AuthUser } from '../core/types.js';
 import { buildZip } from '../core/zip.js';
 import { listServiceShares, resolveServiceShare } from './services.js';
@@ -341,6 +345,64 @@ const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: 
   return typeof f.value === 'string' ? f.value : undefined;
 };
 
+// Prazos aceites para um link de quick-share, em horas: 1h / 1 dia / 7 dias /
+// 30 dias — validados na rota POST (z.union de literais). O UI só oferece estes.
+
+/** Base do URL público de um quick-share, do ponto de vista de quem está NA
+ * rede — não do dono. O dono chega ao servidor por 127.0.0.1:8722, logo o host
+ * da sessão dele não serve para ninguém; usamos o primeiro IPv4 não-interno
+ * (localInterfaces já filtra pontes Docker/VM) e a porta em que o servidor
+ * escuta. Sem placa de rede visível (só loopback), cai no fallbackHost (o Host
+ * do pedido) para pelo menos funcionar na própria máquina. */
+function shareBaseUrl(config: Config, fallbackHost?: string): string {
+  const ip = localInterfaces()[0]?.address;
+  const host = ip ? `${ip}:${config.port}` : (fallbackHost ?? `127.0.0.1:${config.port}`);
+  return `http://${host}`;
+}
+
+/** Serve o download de uma linha da tabela `files` — ficheiro (stream com Range)
+ * ou pasta (zip em memória) —, publicando o evento files.file.downloaded. É o
+ * corpo partilhado por /files/:id/download (autenticado) e /s/:token/download
+ * (público, por link): a única diferença é quem descarregou. */
+function serveDownload(
+  app: FastifyInstance,
+  reply: FastifyReply,
+  row: FileRow,
+  range: string | undefined,
+  downloadedBy: { id: string | null; name: string },
+): unknown {
+  const publishDownloaded = (): void =>
+    app.events.publish({
+      type: 'files.file.downloaded',
+      permission: 'files:read',
+      data: {
+        id: row.id,
+        name: row.name,
+        owner_id: row.owner_id,
+        downloaded_by: downloadedBy.id,
+        downloaded_by_name: downloadedBy.name,
+      },
+      visibilityItemId: row.id,
+    });
+
+  if (row.kind === 'folder') {
+    const entries = collectFolderFiles(app.db, row.id, row.name);
+    if (entries.length === 0) return reply.code(400).send({ error: 'Folder is empty' });
+    const dir = filesRoot(app.config.dbPath);
+    const zip = buildZip(entries.map((e) => ({ path: e.relPath, data: fs.readFileSync(path.join(dir, e.diskName)) })));
+    publishDownloaded();
+    reply.header('content-type', 'application/zip');
+    reply.header('content-disposition', contentDisposition('attachment', `${row.name}.zip`));
+    reply.header('content-length', String(zip.length));
+    return reply.send(zip);
+  }
+
+  if (!row.disk_name) return reply.code(404).send({ error: 'File not found' });
+  publishDownloaded();
+  const dest = path.join(filesRoot(app.config.dbPath), row.disk_name);
+  return sendFile(reply, dest, row.mime, 'attachment', row.name, range);
+}
+
 export const filesModule: AtlasModule = {
   manifest: {
     name: 'files',
@@ -633,44 +695,10 @@ export const filesModule: AtlasModule = {
         if (!row) return reply.code(404).send({ error: 'File not found' });
         if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
 
-        if (row.kind === 'folder') {
-          const entries = collectFolderFiles(app.db, row.id, row.name);
-          if (entries.length === 0) return reply.code(400).send({ error: 'Folder is empty' });
-          const dir = filesRoot(app.config.dbPath);
-          const zip = buildZip(entries.map((e) => ({ path: e.relPath, data: fs.readFileSync(path.join(dir, e.diskName)) })));
-          app.events.publish({
-            type: 'files.file.downloaded',
-            permission: 'files:read',
-            data: {
-              id: row.id,
-              name: row.name,
-              owner_id: row.owner_id,
-              downloaded_by: req.user!.id,
-              downloaded_by_name: req.user!.displayName,
-            },
-            visibilityItemId: row.id,
-          });
-          reply.header('content-type', 'application/zip');
-          reply.header('content-disposition', contentDisposition('attachment', `${row.name}.zip`));
-          reply.header('content-length', String(zip.length));
-          return reply.send(zip);
-        }
-
-        if (!row.disk_name) return reply.code(404).send({ error: 'File not found' });
-        app.events.publish({
-          type: 'files.file.downloaded',
-          permission: 'files:read',
-          data: {
-            id: row.id,
-            name: row.name,
-            owner_id: row.owner_id,
-            downloaded_by: req.user!.id,
-            downloaded_by_name: req.user!.displayName,
-          },
-          visibilityItemId: row.id,
+        return serveDownload(app, reply, row, req.headers.range, {
+          id: req.user!.id,
+          name: req.user!.displayName,
         });
-        const dest = path.join(filesRoot(app.config.dbPath), row.disk_name);
-        return sendFile(reply, dest, row.mime, 'attachment', row.name, req.headers.range);
       },
     );
 
@@ -930,6 +958,115 @@ export const filesModule: AtlasModule = {
         return { ok: true, users: userIds.length, roles: roleIds.length };
       },
     );
+
+    // ── Quick Share: link público para descarregar sem login ────────────────
+    //
+    // O dono gera um token que É a capacidade de acesso a ESTE item: quem tiver
+    // o link descarrega-o pela rota pública GET /s/:token/download, sem sessão.
+    // Gerir o link exige canModify (dono com files:write, ou files:manage) — a
+    // mesma barreira de renomear/apagar. O link ignora de propósito a
+    // privacidade da pasta: foi para isso que o dono o criou.
+
+    /** O link ativo (não expirado) de um item, se existir. */
+    const activeLink = (fileId: string): { token: string; expires_at: string } | undefined =>
+      app.db
+        .prepare('SELECT token, expires_at FROM file_share_links WHERE file_id = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1')
+        .get(fileId, now()) as { token: string; expires_at: string } | undefined;
+
+    r.get(
+      '/files/:id/quick-share',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'The active public download link for an item, if any',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as
+          | FileRow
+          | undefined;
+        if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't share this item" });
+        const link = activeLink(row.id);
+        if (!link) return { token: null };
+        return { token: link.token, url: `${shareBaseUrl(app.config, req.headers.host)}/s/${link.token}/download`, expires_at: link.expires_at };
+      },
+    );
+
+    r.post(
+      '/files/:id/quick-share',
+      {
+        schema: {
+          tags: ['files'],
+          summary: 'Create (replacing any previous) a public download link',
+          params: z.object({ id: z.string() }),
+          body: z.object({ ttl_hours: z.union([z.literal(1), z.literal(24), z.literal(168), z.literal(720)]) }),
+        },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as
+          | FileRow
+          | undefined;
+        if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't share this item" });
+        // Uma pasta só faz sentido partilhar se tem conteúdo (o zip seria vazio).
+        if (row.kind === 'folder' && collectFolderFiles(app.db, row.id, row.name).length === 0) {
+          return reply.code(400).send({ error: 'Folder is empty' });
+        }
+
+        const token = randomBytes(32).toString('base64url');
+        const expiresAt = new Date(Date.now() + req.body.ttl_hours * 3600_000).toISOString();
+        // Um item tem no máximo um link de cada vez: gerar um novo revoga o anterior.
+        const replace = app.db.transaction(() => {
+          app.db.prepare('DELETE FROM file_share_links WHERE file_id = ?').run(row.id);
+          app.db
+            .prepare('INSERT INTO file_share_links (token, file_id, created_by, expires_at) VALUES (?, ?, ?, ?)')
+            .run(token, row.id, req.user!.id, expiresAt);
+        });
+        replace();
+        return reply.code(201).send({ token, url: `${shareBaseUrl(app.config, req.headers.host)}/s/${token}/download`, expires_at: expiresAt });
+      },
+    );
+
+    r.delete(
+      '/files/:id/quick-share',
+      {
+        schema: { tags: ['files'], summary: 'Revoke the public download link(s) for an item', params: z.object({ id: z.string() }) },
+        preHandler: requirePermission('files:write'),
+      },
+      async (req, reply) => {
+        const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as
+          | FileRow
+          | undefined;
+        if (!row) return reply.code(404).send({ error: 'File not found' });
+        if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't share this item" });
+        app.db.prepare('DELETE FROM file_share_links WHERE file_id = ?').run(row.id);
+        return { ok: true };
+      },
+    );
+
+    // A rota PÚBLICA, sem preHandler de auth: o token na URL é a única
+    // credencial. Registada em `app` (não em `r`) — não precisa do type-provider
+    // Zod, e fica claro que não herda nenhuma barreira de RBAC.
+    app.get<{ Params: { token: string } }>('/s/:token/download', async (req, reply) => {
+      const link = app.db.prepare('SELECT file_id, expires_at FROM file_share_links WHERE token = ?').get(req.params.token) as
+        | { file_id: string; expires_at: string }
+        | undefined;
+      if (!link) return reply.code(404).send({ error: 'Link not found' });
+      if (link.expires_at <= now()) return reply.code(410).send({ error: 'This link has expired' });
+
+      const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(link.file_id) as
+        | FileRow
+        | undefined;
+      if (!row) return reply.code(404).send({ error: 'File not found' });
+
+      // Sem canSeeFile: o token dá acesso mesmo a pasta privada. O evento vai
+      // com downloaded_by null → o DONO recebe a notificação de download.
+      return serveDownload(app, reply, row, req.headers.range, { id: null, name: 'Link partilhado' });
+    });
 
     // ── View "Services": a pasta partilhada de cada serviço ──────────────────
     //

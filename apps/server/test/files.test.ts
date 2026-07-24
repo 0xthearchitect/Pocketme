@@ -415,4 +415,94 @@ describe('files: o centro de armazenamento', () => {
     const file = (await upload('solto.txt', 'x')).json();
     expect((await setPrivate(file.id, true)).statusCode).toBe(400);
   });
+
+  // ── Quick Share: link público para descarregar sem login ──────────────────
+
+  const quickShare = (id: string, ttl_hours = 24, as = token) =>
+    app.inject({ method: 'POST', url: `/files/${id}/quick-share`, headers: auth(as), payload: { ttl_hours } });
+
+  /** O token na URL do quick-share (…/s/<token>/download). */
+  const tokenOf = (url: string): string => url.replace(/^.*\/s\/([^/]+)\/download$/, '$1');
+
+  it('cria um link e descarrega o ficheiro SEM qualquer autenticação', async () => {
+    const file = (await upload('publico.txt', 'toda a gente')).json();
+    const res = await quickShare(file.id);
+    expect(res.statusCode).toBe(201);
+    const link = res.json();
+    expect(link.token).toBeTruthy();
+    expect(link.url).toMatch(/\/s\/.+\/download$/);
+    expect(link.expires_at).toBeTruthy();
+
+    // GET a seguir devolve o mesmo link ativo.
+    const got = (await app.inject({ method: 'GET', url: `/files/${file.id}/quick-share`, headers: auth(token) })).json();
+    expect(got.token).toBe(link.token);
+
+    // Download público: sem header Authorization nenhum.
+    const dl = await app.inject({ method: 'GET', url: `/s/${tokenOf(link.url)}/download` });
+    expect(dl.statusCode).toBe(200);
+    expect(dl.body).toBe('toda a gente');
+    expect(dl.headers['content-disposition']).toMatch(/publico\.txt/);
+  });
+
+  it('o link de uma pasta desce compactado em .zip, sem login', async () => {
+    const root = (await mkdir('bundle')).json();
+    await upload('um.txt', 'primeiro', { parent_id: root.id });
+    await upload('dois.txt', 'segundo', { parent_id: root.id });
+    const link = (await quickShare(root.id)).json();
+
+    const dl = await app.inject({ method: 'GET', url: `/s/${tokenOf(link.url)}/download` });
+    expect(dl.statusCode).toBe(200);
+    expect(dl.headers['content-type']).toBe('application/zip');
+    const entries = readZipEntries(dl.rawPayload);
+    expect(entries).toContainEqual({ path: 'bundle/um.txt', data: 'primeiro' });
+    expect(entries).toContainEqual({ path: 'bundle/dois.txt', data: 'segundo' });
+  });
+
+  it('o token ignora a privacidade — uma pasta privada descarrega na mesma', async () => {
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const folder = (await mkdir('cofre', null, ana)).json();
+    await upload('segredo.txt', 'shh', { parent_id: folder.id }, ana);
+    await setPrivate(folder.id, true, ana);
+    const link = (await quickShare(folder.id, 24, ana)).json();
+
+    const dl = await app.inject({ method: 'GET', url: `/s/${tokenOf(link.url)}/download` });
+    expect(dl.statusCode).toBe(200);
+    expect(dl.headers['content-type']).toBe('application/zip');
+  });
+
+  it('revogar mata o link (404); um link expirado dá 410; ficheiro no Lixo dá 404', async () => {
+    const file = (await upload('efemero.txt', 'x')).json();
+    const link = (await quickShare(file.id)).json();
+    const tk = tokenOf(link.url);
+
+    // Revogar → o download público passa a 404.
+    expect((await app.inject({ method: 'DELETE', url: `/files/${file.id}/quick-share`, headers: auth(token) })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: `/s/${tk}/download` })).statusCode).toBe(404);
+    // E o GET deixa de ter link ativo.
+    expect((await app.inject({ method: 'GET', url: `/files/${file.id}/quick-share`, headers: auth(token) })).json().token).toBeNull();
+
+    // Link com expiração no passado (metido à mão) → 410.
+    const past = new Date(Date.now() - 3600_000).toISOString();
+    app.db.prepare('INSERT INTO file_share_links (token, file_id, created_by, expires_at) VALUES (?, ?, ?, ?)').run('velho', file.id, null, past);
+    expect((await app.inject({ method: 'GET', url: '/s/velho/download' })).statusCode).toBe(410);
+
+    // Ficheiro no Lixo → 404 mesmo com um link ativo.
+    const link2 = (await quickShare(file.id)).json();
+    await app.inject({ method: 'DELETE', url: `/files/${file.id}`, headers: auth(token) });
+    expect((await app.inject({ method: 'GET', url: `/s/${tokenOf(link2.url)}/download` })).statusCode).toBe(404);
+  });
+
+  it('token inexistente dá 404; e um member que não é dono não cria link (403)', async () => {
+    expect((await app.inject({ method: 'GET', url: '/s/naoexiste/download' })).statusCode).toBe(404);
+
+    const ana = await createUserAs(app, token, 'ana', 'member');
+    const bob = await createUserAs(app, token, 'bob', 'member');
+    const mine = (await upload('meu.txt', 'x', {}, ana)).json();
+    expect((await quickShare(mine.id, 24, bob)).statusCode).toBe(403);
+  });
+
+  it('recusa um prazo fora dos valores permitidos', async () => {
+    const file = (await upload('x.txt', 'x')).json();
+    expect((await quickShare(file.id, 5)).statusCode).toBe(400);
+  });
 });

@@ -389,6 +389,30 @@
 }
 .files-share-item:hover { background: var(--surface-hover); }
 .files-share-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.files-quickshare-url { display: flex; align-items: center; gap: var(--space-1); }
+.files-quickshare-url input {
+  flex: 1; min-width: 0;
+  padding: 6px 8px;
+  font-size: var(--fs-sm);
+  font-family: var(--font-mono, monospace);
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+.files-quickshare-ttl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.files-quickshare-ttl .btn {
+  justify-content: center;
+  padding: 7px 4px;
+  font-size: var(--fs-sm);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+}
+.files-quickshare-ttl .btn.active {
+  background: var(--surface-active);
+  border-color: var(--accent, var(--stroke));
+  color: var(--text);
+}
 
 .files-preview-image { width: 100%; border-radius: var(--radius); object-fit: contain; max-height: 160px; }
 .files-preview-pdf { width: 100%; height: 160px; border: 1px solid var(--stroke-soft); border-radius: var(--radius); }

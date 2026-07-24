@@ -1,7 +1,9 @@
 import {
   Boxes,
+  Check,
   ChevronRight,
   Clock,
+  Copy,
   Download,
   File,
   FileCode,
@@ -13,6 +15,7 @@ import {
   FolderPlus,
   Grid2x2,
   HardDrive,
+  Link as LinkIcon,
   List,
   Lock,
   type LucideIcon,
@@ -248,6 +251,158 @@ function ShareDialog({ item, onClose }: { item: FileItem; onClose: () => void })
   );
 }
 
+interface QuickShareLink {
+  token: string;
+  url: string;
+  expires_at: string;
+}
+
+const SHARE_DURATIONS: { hours: 1 | 24 | 168 | 720; label: string }[] = [
+  { hours: 1, label: '1 hora' },
+  { hours: 24, label: '1 dia' },
+  { hours: 168, label: '7 dias' },
+  { hours: 720, label: '30 dias' },
+];
+
+/** Diálogo de "quick share": gera (ou revoga) um link público para descarregar
+ * este item sem login. Ao contrário de ShareDialog (partilha por utilizador/
+ * papel dentro do servidor), o link serve qualquer pessoa na rede — o token na
+ * URL é a credencial. O URL vem pronto do servidor (com o IP da LAN). */
+function QuickShareDialog({ item, onClose }: { item: FileItem; onClose: () => void }): JSX.Element {
+  const [link, setLink] = useState<QuickShareLink | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [ttl, setTtl] = useState<1 | 24 | 168 | 720>(24);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const cur = await api<{ token: string | null; url?: string; expires_at?: string }>('GET', `/files/${item.id}/quick-share`);
+        if (!alive) return;
+        setLink(cur.token && cur.url && cur.expires_at ? { token: cur.token, url: cur.url, expires_at: cur.expires_at } : null);
+      } catch (err) {
+        if (alive) setError((err as Error).message);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [item.id]);
+
+  const create = async (): Promise<void> => {
+    setBusy(true);
+    setError('');
+    try {
+      setLink(await api<QuickShareLink>('POST', `/files/${item.id}/quick-share`, { ttl_hours: ttl }));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revoke = async (): Promise<void> => {
+    setBusy(true);
+    setError('');
+    try {
+      await api('DELETE', `/files/${item.id}/quick-share`);
+      setLink(null);
+      setCopied(false);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = (): void => {
+    if (!link) return;
+    void navigator.clipboard?.writeText(link.url);
+    setCopied(true);
+  };
+
+  return (
+    <div className="files-share-overlay" onClick={onClose}>
+      <div className="files-share-dialog" onClick={(event) => event.stopPropagation()}>
+        <div className="files-share-head">
+          <h3>
+            <LinkIcon size={15} aria-hidden /> Quick share &ldquo;{item.name}&rdquo;
+          </h3>
+          <button type="button" className="btn ghost icon" aria-label="Close" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <p className="files-share-hint">
+          Qualquer pessoa na rede com este link descarrega {item.kind === 'folder' ? 'esta pasta (.zip)' : 'este ficheiro'}, sem
+          precisar de conta.
+        </p>
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
+        {loading ? (
+          <p className="empty-state">A carregar…</p>
+        ) : link ? (
+          <>
+            <div className="files-share-section">
+              <div className="files-quickshare-url">
+                <input type="text" readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} />
+                <button type="button" className={`btn ghost icon ${copied ? 'active' : ''}`} aria-label="Copiar link" onClick={copy}>
+                  {copied ? <Check size={15} /> : <Copy size={15} />}
+                </button>
+              </div>
+              <p className="files-share-hint">
+                {copied ? 'Copiado. ' : ''}Expira em {new Date(link.expires_at).toLocaleString()}.
+              </p>
+            </div>
+            <div className="files-share-foot">
+              <button type="button" className="btn ghost danger" onClick={() => void revoke()} disabled={busy}>
+                Revogar
+              </button>
+              <button type="button" className="btn primary" onClick={copy} disabled={busy}>
+                Copiar link
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="files-share-section">
+              <h4>Validade</h4>
+              <div className="files-quickshare-ttl" role="group" aria-label="Validade do link">
+                {SHARE_DURATIONS.map((d) => (
+                  <button
+                    key={d.hours}
+                    type="button"
+                    className={`btn ghost ${ttl === d.hours ? 'active' : ''}`}
+                    aria-pressed={ttl === d.hours}
+                    onClick={() => setTtl(d.hours)}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="files-share-foot">
+              <button type="button" className="btn ghost" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="button" className="btn primary" onClick={() => void create()} disabled={busy}>
+                Criar link
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function FilesView(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   const [view, setView] = useState<ViewMode>('browse');
@@ -267,6 +422,7 @@ export function FilesView(): JSX.Element {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const [shareFor, setShareFor] = useState<FileItem | null>(null);
+  const [quickShareFor, setQuickShareFor] = useState<FileItem | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [query, setQuery] = useState('');
@@ -641,7 +797,7 @@ export function FilesView(): JSX.Element {
     // Fixed + preso ao ecrã: alinha a margem direita do menu à âncora e nunca
     // deixa transbordar a janela (o menu tem ~190px e vai até ~264px de altura).
     const MENU_W = 190;
-    const MENU_H = 264;
+    const MENU_H = 300;
     const a = menuAt ?? { x: 0, y: 0 };
     const left = Math.max(8, Math.min(a.x - MENU_W, window.innerWidth - MENU_W - 8));
     const top = Math.max(8, Math.min(a.y, window.innerHeight - MENU_H - 8));
@@ -672,6 +828,11 @@ export function FilesView(): JSX.Element {
           {item.kind === 'folder' && item.private === 1 && (
             <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); setShareFor(item); }}>
               <Share2 size={14} /> Share…
+            </button>
+          )}
+          {(item.kind === 'file' || item.size > 0) && (
+            <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); setQuickShareFor(item); }}>
+              <LinkIcon size={14} /> Quick share…
             </button>
           )}
           <button type="button" className="files-menu-item danger" onClick={() => { setMenuFor(null); void trashItem(item); }}>
@@ -1069,6 +1230,8 @@ export function FilesView(): JSX.Element {
           }}
         />
       )}
+
+      {quickShareFor && <QuickShareDialog item={quickShareFor} onClose={() => setQuickShareFor(null)} />}
 
       {bgMenu && (
         <div
