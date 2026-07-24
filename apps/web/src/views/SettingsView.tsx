@@ -290,12 +290,19 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
   }
 
   const editable = can(me, 'storage:manage');
-  const addresses = [`${net.mdnsName}.local:8722`, ...net.interfaces.map((i) => `${i.address}:8722`)];
+  // Um endereço por via de resolução — não há um nome único para todos os SOs:
+  // Windows resolve o nome simples (LLMNR), Apple/telemóvel o `.local` (mDNS), e
+  // o IP funciona sempre. Cada dispositivo escolhe o que lhe serve.
+  const addresses: { addr: string; hint: string }[] = [
+    { addr: `${net.mdnsName}:8722`, hint: 'Windows' },
+    { addr: `${net.mdnsName}.local:8722`, hint: 'Apple · telemóvel · Linux' },
+    ...net.interfaces.map((i) => ({ addr: `${i.address}:8722`, hint: 'qualquer dispositivo' })),
+  ];
 
   return (
     <Section title="This server" hint="How other devices on your network reach this server. Type one of these in the Server field when signing in from another device.">
       <div className="server-addr-list">
-        {addresses.map((addr) => (
+        {addresses.map(({ addr, hint }) => (
           <button
             key={addr}
             type="button"
@@ -304,6 +311,7 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
             onClick={() => copy(addr)}
           >
             <code>{addr}</code>
+            <span className="server-addr-hint">{hint}</span>
             <span className="server-addr-copy">{copied === addr ? 'Copied' : 'Copy'}</span>
           </button>
         ))}
@@ -337,7 +345,7 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
               Save
             </button>
           </div>
-          <p className="settings-sub">The name this server announces on the local network (mDNS).</p>
+          <p className="settings-sub">O nome por onde este servidor é encontrado na rede local — como nome simples no Windows (LLMNR) e como <code>.local</code> em Apple/telemóvel (mDNS).</p>
         </div>
       ) : (
         <p className="settings-sub">Only an admin can change the network name.</p>

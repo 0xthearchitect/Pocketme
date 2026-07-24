@@ -478,6 +478,7 @@
 }
 .server-addr:hover { background: var(--surface-hover); }
 .server-addr code { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
+.server-addr-hint { margin-left: auto; color: var(--text-dim); font-size: var(--fs-xs, 0.72rem); opacity: 0.75; flex-shrink: 0; }
 .server-addr-copy { color: var(--text-dim); font-size: var(--fs-sm); flex-shrink: 0; }
 
 /* ---------- POS (overlay business) ---------- */

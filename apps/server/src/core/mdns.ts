@@ -69,7 +69,13 @@ export function startMdns(app: FastifyInstance): MdnsHandle {
   const address = (): string | null => localInterfaces()[0]?.address ?? null;
 
   try {
-    const mdns = makeMdns();
+    // `interface` fixa o socket à placa da LAN, em vez de deixar o multicast-dns
+    // escolher por omissão. É determinante em máquinas multi-placa (Windows com
+    // adaptadores virtuais de WSL/Hyper-V, ou este servidor com pontes Docker):
+    // por omissão o anúncio saía por uma NIC que não é a da LAN e nunca chegava
+    // aos outros dispositivos. Ligado a este IP, sai pela interface certa.
+    const bindIp = address();
+    const mdns = bindIp ? makeMdns({ interface: bindIp }) : makeMdns();
 
     const answersFor = (name: string): { name: string; type: 'A'; ttl: number; data: string }[] => {
       const ip = address();

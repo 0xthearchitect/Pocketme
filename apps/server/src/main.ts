@@ -1,15 +1,20 @@
 import { buildApp } from './app.js';
 import { loadConfig } from './core/config.js';
+import { startLlmnr } from './core/llmnr.js';
 import { startMdns } from './core/mdns.js';
 
 const config = loadConfig();
 const app = await buildApp(config);
 
-// Anúncio mDNS (<nome>.local na LAN) — só aqui, no servidor a sério: buildApp()
-// (que os testes usam) nunca abre sockets UDP. Best-effort, não bloqueia o arranque.
+// Resolução por nome na LAN — só aqui, no servidor a sério: buildApp() (que os
+// testes usam) nunca abre sockets UDP. Ambos best-effort, não bloqueiam o
+// arranque. mDNS: <nome>.local (Apple/telemóvel/Linux+Avahi). LLMNR: nome
+// simples (Windows nativo). Juntos cobrem cada SO pela sua via nativa.
 app.mdns.current = startMdns(app);
+const llmnr = startLlmnr(app);
 app.addHook('onClose', async () => {
   app.mdns.current?.stop();
+  llmnr.stop();
 });
 
 // Modo sidecar: termina quando o processo pai (app desktop) morre, mesmo
