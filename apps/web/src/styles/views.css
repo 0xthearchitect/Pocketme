@@ -195,30 +195,20 @@
 
 .chat-compose { position: relative; display: flex; gap: var(--space-2); }
 
-/* Menções: `@nome` é sempre um "pill", nunca só texto colorido — assim salta
-   à vista em qualquer bolha. A menção normal é discreta (chip de accent); a
-   que aponta para MIM é preenchida a accent (estão a chamar-me, tem de saltar). */
-.mention {
-  font-weight: 600; white-space: nowrap;
-  border-radius: var(--radius-sm); padding: 1px 5px;
-  color: #cfcfff; background: rgba(139, 139, 255, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(139, 139, 255, 0.45);
-}
-.mention.me { color: #fff; background: var(--accent); box-shadow: none; }
+/* Menções ao estilo WhatsApp: só texto a bold e colorido, sem pill nem fundo —
+   funde-se na frase em vez de saltar como um botão. A que aponta para MIM
+   ganha sublinhado (ainda sem caixa) para se distinguir sem deixar de ser
+   "só texto". Difusão (@channel/@here) usa uma cor diferente da de @pessoa. */
+.mention { font-weight: 700; color: var(--accent); }
+.mention.broadcast { color: #ffcf6b; }
+.mention.me { text-decoration: underline; text-underline-offset: 2px; }
 
-/* Difusão (@channel/@here/@everyone): chama toda a gente, por isso destaca-se
-   com um tom quente diferente do accent, para não se confundir com @pessoa. */
-.mention.broadcast {
-  color: #ffcf6b; background: rgba(255, 200, 90, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(255, 200, 90, 0.5);
-}
-
-/* Dentro das minhas bolhas (fundo accent roxo) um pill roxo desaparecia: por
-   isso inverte para um pill claro com texto violeta escuro, que contrasta. */
-.msg-group.mine .mention {
-  color: #4b3fd6; background: #fff; box-shadow: none;
-}
-.msg-group.mine .mention.me { color: #4b3fd6; background: #fff; box-shadow: inset 0 0 0 2px #4b3fd6; }
+/* Nas minhas bolhas o fundo já é o próprio accent e o texto normal é branco:
+   a mesma cor de accent desapareceria nele. Tal como o WhatsApp adapta o
+   verde da menção ao fundo da bolha, aqui troca-se para um tom escuro que
+   continua a ler-se sobre o roxo claro, sem precisar de caixa nenhuma. */
+.msg-group.mine .mention { color: #2b2470; }
+.msg-group.mine .mention.broadcast { color: #6b3f00; }
 
 /* Popup do autocomplete: assenta por cima da barra de escrita, sem tapar a
    conversa, e desce da mais provável para a menos. */
