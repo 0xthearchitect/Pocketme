@@ -1,3 +1,4 @@
+import { Check, Copy, Globe, Monitor, Smartphone, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, can, getServerUrl, type Me } from '../api';
 import { formatBytes, GIB } from '../format';
@@ -259,7 +260,7 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
 
   const saveName = async (): Promise<void> => {
     if (!MDNS_NAME_RE.test(name)) {
-      setError('Use só letras minúsculas, números e hífens.');
+      setError('Use only lowercase letters, numbers and hyphens.');
       return;
     }
     setBusy(true);
@@ -293,28 +294,38 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
   // Um endereço por via de resolução — não há um nome único para todos os SOs:
   // Windows resolve o nome simples (LLMNR), Apple/telemóvel o `.local` (mDNS), e
   // o IP funciona sempre. Cada dispositivo escolhe o que lhe serve.
-  const addresses: { addr: string; hint: string }[] = [
-    { addr: `${net.mdnsName}:8722`, hint: 'Windows' },
-    { addr: `${net.mdnsName}.local:8722`, hint: 'Apple · telemóvel · Linux' },
-    ...net.interfaces.map((i) => ({ addr: `${i.address}:8722`, hint: 'qualquer dispositivo' })),
+  // Sem `:8722`: o campo Server assume a porta do sidecar (normalizeServerUrl em
+  // api.ts). O painel serve para colar no login, por isso mostra só nome/IP.
+  const addresses: { addr: string; hint: string; icon: LucideIcon }[] = [
+    { addr: net.mdnsName, hint: 'Windows', icon: Monitor },
+    { addr: `${net.mdnsName}.local`, hint: 'Apple · mobile · Linux', icon: Smartphone },
+    ...net.interfaces.map((i) => ({ addr: i.address, hint: 'any device', icon: Globe })),
   ];
 
   return (
     <Section title="This server" hint="How other devices on your network reach this server. Type one of these in the Server field when signing in from another device.">
       <div className="server-addr-list">
-        {addresses.map(({ addr, hint }) => (
-          <button
-            key={addr}
-            type="button"
-            className="server-addr"
-            title="Copy"
-            onClick={() => copy(addr)}
-          >
-            <code>{addr}</code>
-            <span className="server-addr-hint">{hint}</span>
-            <span className="server-addr-copy">{copied === addr ? 'Copied' : 'Copy'}</span>
-          </button>
-        ))}
+        {addresses.map(({ addr, hint, icon: Icon }) => {
+          const isCopied = copied === addr;
+          return (
+            <button
+              key={addr}
+              type="button"
+              className={`server-addr${isCopied ? ' copied' : ''}`}
+              title={`Copy ${addr}`}
+              onClick={() => copy(addr)}
+            >
+              <Icon className="server-addr-icon" size={16} aria-hidden />
+              <div className="server-addr-main">
+                <code>{addr}</code>
+                <span className="server-addr-hint">{hint}</span>
+              </div>
+              <span className="server-addr-copy" aria-hidden>
+                {isCopied ? <Check size={15} /> : <Copy size={15} />}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {error && (
@@ -345,7 +356,7 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
               Save
             </button>
           </div>
-          <p className="settings-sub">O nome por onde este servidor é encontrado na rede local — como nome simples no Windows (LLMNR) e como <code>.local</code> em Apple/telemóvel (mDNS).</p>
+          <p className="settings-sub">The name this server is found by on your local network — as a plain name on Windows (LLMNR) and as <code>.local</code> on Apple/mobile (mDNS).</p>
         </div>
       ) : (
         <p className="settings-sub">Only an admin can change the network name.</p>

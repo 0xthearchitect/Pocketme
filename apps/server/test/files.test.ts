@@ -506,10 +506,11 @@ describe('files: o centro de armazenamento', () => {
     expect((await quickShare(file.id, 5)).statusCode).toBe(400);
   });
 
-  it('o link usa o nome mDNS do servidor (<nome>.local), não o IP cru', async () => {
-    await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: 'casa-do-samu' } });
+  it('o link usa o IP da LAN (não um nome .local — abre-se num browser qualquer)', async () => {
+    // De propósito o IP e não <nome>.local: um link de download abre-se no
+    // browser de quem recebe, e o .local não resolve em browsers de Windows.
     const file = (await upload('legivel.txt', 'x')).json();
     const link = (await quickShare(file.id)).json();
-    expect(link.url).toMatch(/^http:\/\/casa-do-samu\.local:\d+\/s\/.+\/download$/);
+    expect(link.url).toMatch(/^http:\/\/(\d{1,3}\.){3}\d{1,3}:\d+\/s\/.+\/download$/);
   });
 });

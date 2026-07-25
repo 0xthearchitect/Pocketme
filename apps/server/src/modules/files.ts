@@ -12,7 +12,7 @@ import { newId, now, type DB } from '../core/db.js';
 import { canSeeFile, fileVisibility } from '../core/file-visibility.js';
 import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
-import { effectiveMdnsName } from '../core/mdns.js';
+import { localInterfaces } from '../core/system.js';
 import type { AuthUser } from '../core/types.js';
 import { buildZip } from '../core/zip.js';
 import { listServiceShares, resolveServiceShare } from './services.js';
@@ -350,12 +350,15 @@ const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: 
 
 /** Base do URL público de um quick-share, do ponto de vista de quem está NA
  * rede — não do dono. O dono chega ao servidor por 127.0.0.1:8722, logo o host
- * da sessão dele não serve para ninguém. Usamos o nome mDNS (`<nome>.local`, o
- * mesmo por onde se faz login), muito mais legível e ditável do que o IP cru —
- * quem recebe o link só precisa de um dispositivo com resolução mDNS (a maioria
- * tem nativa). A porta é a que o servidor escuta. */
-function shareBaseUrl(config: Config, db: DB): string {
-  return `http://${effectiveMdnsName(db)}.local:${config.port}`;
+ * da sessão dele não serve para ninguém. Usamos o IP da LAN (o primeiro
+ * não-interno; localInterfaces já filtra pontes Docker/VM), NÃO o nome
+ * `<x>.local`: um link abre-se num browser qualquer de quem recebe, e o `.local`
+ * não resolve em browsers de Windows (esse resolve o nome simples via LLMNR, não
+ * mDNS). O IP é o único host que funciona em todos os browsers da LAN. A porta é
+ * sempre explícita — um browser vai à 80 se não a vir. */
+function shareBaseUrl(config: Config): string {
+  const ip = localInterfaces()[0]?.address ?? '127.0.0.1';
+  return `http://${ip}:${config.port}`;
 }
 
 /** Serve o download de uma linha da tabela `files` — ficheiro (stream com Range)
@@ -989,7 +992,7 @@ export const filesModule: AtlasModule = {
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't share this item" });
         const link = activeLink(row.id);
         if (!link) return { token: null };
-        return { token: link.token, url: `${shareBaseUrl(app.config, app.db)}/s/${link.token}/download`, expires_at: link.expires_at };
+        return { token: link.token, url: `${shareBaseUrl(app.config)}/s/${link.token}/download`, expires_at: link.expires_at };
       },
     );
 
@@ -1025,7 +1028,7 @@ export const filesModule: AtlasModule = {
             .run(token, row.id, req.user!.id, expiresAt);
         });
         replace();
-        return reply.code(201).send({ token, url: `${shareBaseUrl(app.config, app.db)}/s/${token}/download`, expires_at: expiresAt });
+        return reply.code(201).send({ token, url: `${shareBaseUrl(app.config)}/s/${token}/download`, expires_at: expiresAt });
       },
     );
 

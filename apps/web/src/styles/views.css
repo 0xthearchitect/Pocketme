@@ -465,21 +465,41 @@
 .storage-custom-row { display: flex; align-items: center; gap: var(--space-2); }
 .storage-custom-row .input { flex: 1; min-width: 0; }
 .storage-unit { color: var(--text-dim); font-size: var(--fs-sm); }
-.server-addr-list { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.server-addr-list { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
 .server-addr {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-  padding: 8px 10px;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  padding: 9px 10px 9px 11px;
   background: var(--surface-2);
   border: 1px solid var(--stroke);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md, 10px);
   color: var(--text);
   cursor: pointer;
   text-align: left;
+  transition: background 120ms ease, border-color 120ms ease;
 }
-.server-addr:hover { background: var(--surface-hover); }
-.server-addr code { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
-.server-addr-hint { margin-left: auto; color: var(--text-dim); font-size: var(--fs-xs, 0.72rem); opacity: 0.75; flex-shrink: 0; }
-.server-addr-copy { color: var(--text-dim); font-size: var(--fs-sm); flex-shrink: 0; }
+.server-addr:hover { background: var(--surface-hover); border-color: var(--stroke-strong, var(--stroke)); }
+.server-addr:active { transform: translateY(0.5px); }
+.server-addr-icon { color: var(--text-dim); flex-shrink: 0; }
+.server-addr-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.server-addr-main code {
+  font-family: var(--font-mono, monospace); font-size: var(--fs-sm);
+  color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.server-addr-hint {
+  color: var(--text-dim); font-size: var(--fs-xs, 0.7rem);
+  letter-spacing: 0.02em; opacity: 0.8;
+}
+.server-addr-copy {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; flex-shrink: 0;
+  border-radius: var(--radius-sm); color: var(--text-dim);
+}
+.server-addr:hover .server-addr-copy { color: var(--text); background: var(--surface-1); }
+.server-addr.copied { border-color: var(--accent, var(--stroke)); }
+.server-addr.copied .server-addr-icon,
+.server-addr.copied .server-addr-copy { color: var(--accent, var(--text)); }
 
 /* ---------- POS (overlay business) ---------- */
 .pos { display: grid; grid-template-columns: 1fr 320px; gap: 14px; align-items: start; }
