@@ -31,6 +31,7 @@
 .btn.primary:hover { background: var(--indigo-500); }
 .btn.danger { color: var(--danger); }
 .btn.icon { padding: 8px; min-width: 36px; justify-content: center; }
+.btn.sm { padding: 5px 12px; min-height: 28px; font-size: var(--fs-sm); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-dim); }
 .btn.ghost:hover { color: var(--text); background: var(--surface-hover); }
 

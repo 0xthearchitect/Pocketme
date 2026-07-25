@@ -6,11 +6,30 @@ import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
 import { allow } from '../core/ratelimit.js';
 
-/** Junta sempre o autor: uma mensagem sem nome nem avatar é só um id. */
+/** Junta sempre o autor: uma mensagem sem nome nem avatar é só um id. Junta
+    também a mensagem citada (reply_to), para o cliente desenhar a citação sem
+    uma segunda ida ao servidor. A estrela NÃO vem daqui — é privada e por
+    utilizador (ver `starredCol`). */
 const MESSAGE_COLUMNS = `
   m.id, m.channel_id, m.author_id, u.username AS author, u.display_name,
-  u.avatar_color, u.avatar_image, m.content, m.created_at, m.updated_at
+  u.avatar_color, u.avatar_image, m.content, m.created_at, m.updated_at,
+  m.reply_to,
+  rm.content AS reply_to_content,
+  ru.display_name AS reply_to_author,
+  ru.username AS reply_to_username
 `;
+
+/** O FROM que casa com MESSAGE_COLUMNS: autor + mensagem citada + autor dela. */
+const MESSAGE_FROM = `
+  FROM messages m
+  JOIN users u ON u.id = m.author_id
+  LEFT JOIN messages rm ON rm.id = m.reply_to
+  LEFT JOIN users ru ON ru.id = rm.author_id
+`;
+
+/** Coluna `starred` (0/1) do ponto de vista de um utilizador. O `?` que
+    injeta tem de ser o PRIMEIRO parâmetro da query (aparece no SELECT). */
+const starredCol = 'EXISTS(SELECT 1 FROM message_stars s WHERE s.message_id = m.id AND s.user_id = ?) AS starred';
 
 export const chatModule: AtlasModule = {
   manifest: {
@@ -25,12 +44,44 @@ export const chatModule: AtlasModule = {
     r.get(
       '/chat/channels',
       { schema: { tags: ['chat'], summary: 'List channels' }, preHandler: requirePermission('chat:read') },
-      async () =>
+      async (req) =>
+        // `unread`: mensagens de OUTROS, ainda vivas, chegadas depois da minha
+        // marca de leitura deste canal (created_at é ISO, ordenável como texto,
+        // por isso `> ''` conta tudo quando ainda não li o canal nenhuma vez).
         app.db
           .prepare(
-            'SELECT id, name, topic, created_by, created_at, updated_at FROM channels WHERE deleted_at IS NULL ORDER BY name',
+            `SELECT c.id, c.name, c.topic, c.created_by, c.created_at, c.updated_at,
+               (SELECT COUNT(*) FROM messages m
+                  WHERE m.channel_id = c.id AND m.deleted_at IS NULL AND m.author_id != ?
+                    AND m.created_at > COALESCE(
+                      (SELECT last_read_at FROM channel_reads r WHERE r.user_id = ? AND r.channel_id = c.id), '')
+               ) AS unread
+             FROM channels c
+             WHERE c.deleted_at IS NULL
+             ORDER BY c.name`,
           )
-          .all(),
+          .all(req.user!.id, req.user!.id),
+    );
+
+    r.put(
+      '/chat/channels/:id/read',
+      {
+        schema: {
+          tags: ['chat'],
+          summary: 'Mark a channel read up to now (clears its unread badge)',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('chat:read'),
+      },
+      async (req) => {
+        app.db
+          .prepare(
+            `INSERT INTO channel_reads (user_id, channel_id, last_read_at) VALUES (?, ?, ?)
+             ON CONFLICT(user_id, channel_id) DO UPDATE SET last_read_at = excluded.last_read_at`,
+          )
+          .run(req.user!.id, req.params.id, now());
+        return { ok: true };
+      },
     );
 
     r.post(
@@ -155,24 +206,25 @@ export const chatModule: AtlasModule = {
           .get(req.params.id);
         if (!channel) return reply.code(404).send({ error: 'Channel not found' });
         const { after, limit } = req.query;
+        const uid = req.user!.id;
         if (after) {
           return app.db
             .prepare(
-              `SELECT ${MESSAGE_COLUMNS} FROM messages m JOIN users u ON u.id = m.author_id
+              `SELECT ${MESSAGE_COLUMNS}, ${starredCol} ${MESSAGE_FROM}
                WHERE m.channel_id = ? AND m.deleted_at IS NULL AND m.created_at > ?
                ORDER BY m.created_at ASC LIMIT ?`,
             )
-            .all(req.params.id, after, limit);
+            .all(uid, req.params.id, after, limit);
         }
         return app.db
           .prepare(
             `SELECT * FROM (
-               SELECT ${MESSAGE_COLUMNS} FROM messages m JOIN users u ON u.id = m.author_id
+               SELECT ${MESSAGE_COLUMNS}, ${starredCol} ${MESSAGE_FROM}
                WHERE m.channel_id = ? AND m.deleted_at IS NULL
                ORDER BY m.created_at DESC LIMIT ?
              ) ORDER BY created_at ASC`,
           )
-          .all(req.params.id, limit);
+          .all(uid, req.params.id, limit);
       },
     );
 
@@ -183,7 +235,10 @@ export const chatModule: AtlasModule = {
           tags: ['chat'],
           summary: 'Send message',
           params: z.object({ id: z.string() }),
-          body: z.object({ content: z.string().min(1).max(10_000) }),
+          body: z.object({
+            content: z.string().min(1).max(10_000),
+            reply_to: z.string().optional(),
+          }),
         },
         preHandler: requirePermission('chat:write'),
       },
@@ -192,6 +247,15 @@ export const chatModule: AtlasModule = {
           .prepare('SELECT id FROM channels WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id);
         if (!channel) return reply.code(404).send({ error: 'Channel not found' });
+
+        // Só se pode responder a uma mensagem viva do mesmo canal — senão a
+        // citação apontava para o nada (ou para outra conversa).
+        if (req.body.reply_to) {
+          const target = app.db
+            .prepare('SELECT id FROM messages WHERE id = ? AND channel_id = ? AND deleted_at IS NULL')
+            .get(req.body.reply_to, req.params.id);
+          if (target == null) return reply.code(400).send({ error: 'Reply target not found' });
+        }
 
         // Limites do chat (secção de Segurança): tamanho da mensagem (413) e
         // anti-flood por janela deslizante (429). O max(10_000) do zod continua
@@ -207,10 +271,12 @@ export const chatModule: AtlasModule = {
 
         const id = newId();
         app.db
-          .prepare('INSERT INTO messages (id, channel_id, author_id, content) VALUES (?, ?, ?, ?)')
-          .run(id, req.params.id, req.user!.id, req.body.content);
+          .prepare('INSERT INTO messages (id, channel_id, author_id, content, reply_to) VALUES (?, ?, ?, ?, ?)')
+          .run(id, req.params.id, req.user!.id, req.body.content, req.body.reply_to ?? null);
+        // starred = 0 no evento: uma mensagem acabada de nascer não está na
+        // estrela de ninguém, logo o valor é o mesmo para todos os recetores.
         const message = app.db
-          .prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages m JOIN users u ON u.id = m.author_id WHERE m.id = ?`)
+          .prepare(`SELECT ${MESSAGE_COLUMNS}, 0 AS starred ${MESSAGE_FROM} WHERE m.id = ?`)
           .get(id);
         app.events.publish({ type: 'chat.message', permission: 'chat:read', data: message });
         return reply.code(201).send({ id });
@@ -242,7 +308,7 @@ export const chatModule: AtlasModule = {
           .prepare('UPDATE messages SET content = ?, updated_at = ? WHERE id = ?')
           .run(req.body.content, now(), message.id);
         const updated = app.db
-          .prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages m JOIN users u ON u.id = m.author_id WHERE m.id = ?`)
+          .prepare(`SELECT ${MESSAGE_COLUMNS}, 0 AS starred ${MESSAGE_FROM} WHERE m.id = ?`)
           .get(message.id);
         app.events.publish({ type: 'chat.message.updated', permission: 'chat:read', data: updated });
         return updated;
@@ -274,6 +340,49 @@ export const chatModule: AtlasModule = {
           data: { id: message.id, channel_id: message.channel_id },
         });
         return { ok: true };
+      },
+    );
+
+    // Estrela: privada, por utilizador. Basta ver a mensagem (chat:read) para
+    // a poder marcar — não altera nada de partilhado, por isso não há evento
+    // de realtime; o cliente que marca atualiza-se sozinho.
+    r.put(
+      '/chat/messages/:id/star',
+      {
+        schema: {
+          tags: ['chat'],
+          summary: 'Star a message (private to you)',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('chat:read'),
+      },
+      async (req, reply) => {
+        const message = app.db
+          .prepare('SELECT id FROM messages WHERE id = ? AND deleted_at IS NULL')
+          .get(req.params.id);
+        if (message == null) return reply.code(404).send({ error: 'Message not found' });
+        app.db
+          .prepare('INSERT OR IGNORE INTO message_stars (user_id, message_id) VALUES (?, ?)')
+          .run(req.user!.id, req.params.id);
+        return { starred: true };
+      },
+    );
+
+    r.delete(
+      '/chat/messages/:id/star',
+      {
+        schema: {
+          tags: ['chat'],
+          summary: 'Remove your star from a message',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('chat:read'),
+      },
+      async (req) => {
+        app.db
+          .prepare('DELETE FROM message_stars WHERE user_id = ? AND message_id = ?')
+          .run(req.user!.id, req.params.id);
+        return { starred: false };
       },
     );
   },

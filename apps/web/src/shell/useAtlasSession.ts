@@ -31,6 +31,18 @@ const PREVIEW_LENGTH = 120;
 const preview = (text: string): string =>
   text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text;
 
+/** Difusões (@channel/@here/@everyone) chamam toda a gente; @username chama uma
+    pessoa. Uma mensagem "menciona-me" se traz qualquer uma que me diga respeito. */
+const MENTION_RE = /@([a-z0-9_.-]+)/gi;
+const mentionsMe = (content: string, username?: string): boolean => {
+  for (const match of content.matchAll(MENTION_RE)) {
+    const token = (match[1] ?? '').toLowerCase();
+    if (token === 'channel' || token === 'here' || token === 'everyone') return true;
+    if (username && token === username) return true;
+  }
+  return false;
+};
+
 export interface Focus {
   view: string;
   id?: string;
@@ -115,7 +127,13 @@ export function useAtlasSession(): AtlasSession {
           // pocket escondido na bandeja nunca avisaria de nada.
           const looking = focus.view === 'chat' && document.hasFocus();
           if (!looking && message.author_id !== me?.id) {
-            void notify(message.display_name, preview(message.content));
+            // Se a mensagem me menciona (a mim ou a @channel/@here), a
+            // notificação diz-me isso — é mais urgente do que uma qualquer.
+            const mentioned = mentionsMe(message.content, me?.username.toLowerCase());
+            void notify(
+              mentioned ? `${message.display_name} mentioned you` : message.display_name,
+              preview(message.content),
+            );
           }
         }
         if (event.type === 'files.file.created') {

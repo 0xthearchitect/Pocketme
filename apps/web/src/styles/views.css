@@ -94,17 +94,84 @@
 }
 .msg-text { white-space: pre-wrap; word-break: break-word; }
 .msg-edited { color: var(--text-dim); font-size: var(--fs-xs); }
-.msg-actions {
-  position: absolute; top: -14px; right: 6px;
-  display: none; gap: 2px;
-  background: var(--surface-1); border: 1px solid var(--stroke); border-radius: var(--radius-sm);
-  padding: 2px;
-}
-.msg-bubble:hover .msg-actions { display: flex; }
-.msg-actions .btn { min-width: 22px; padding: 4px; }
 
-.msg-bubble.editing { background: transparent; padding: 0; max-width: 100%; width: 100%; gap: var(--space-2); }
-.msg-bubble.editing .input { min-height: 32px; padding: 6px var(--space-2); }
+/* Estrela: um pin discreto na mensagem marcada. Nas minhas bolhas (fundo
+   accent) fica branco; nas outras, cor de accent. */
+.msg-star { flex-shrink: 0; align-self: center; color: var(--accent); }
+.msg-group.mine .msg-star { color: #fff; }
+
+/* Menu de opções da mensagem, ao estilo do WhatsApp: uma setinha que só
+   aparece ao passar o rato (ou enquanto o menu está aberto) e abre um menu. */
+.msg-tools { position: absolute; top: 2px; right: 4px; display: none; }
+.msg-bubble:hover .msg-tools, .msg-tools.open { display: block; }
+.msg-menu-trigger {
+  display: grid; place-items: center;
+  width: 22px; height: 20px; padding: 0;
+  border: none; border-radius: var(--radius-sm);
+  color: inherit; cursor: pointer;
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+}
+.msg-menu-trigger:hover { background: var(--surface-1); }
+.msg-group.mine .msg-menu-trigger { background: rgba(0, 0, 0, 0.18); color: #fff; }
+.msg-group.mine .msg-menu-trigger:hover { background: rgba(0, 0, 0, 0.3); }
+
+.msg-menu {
+  /* Ancorado à bolha (não ao gatilho): abre PARA CIMA — a lista tem overflow e
+     as mensagens vivem no fundo, para baixo cortava nas mais recentes — e PARA
+     DENTRO do ecrã: as mensagens dos outros (à esquerda) abrem para a direita,
+     as minhas (à direita) para a esquerda. Assim os rótulos nunca saem fora. */
+  position: absolute; bottom: calc(100% + 2px); left: 0; right: auto;
+  min-width: 172px; width: max-content; z-index: 30;
+  display: flex; flex-direction: column;
+  background: var(--surface-1); border: 1px solid var(--stroke);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.28));
+  padding: var(--space-1);
+}
+.msg-group.mine .msg-menu { left: auto; right: 0; }
+.msg-menu button {
+  display: flex; align-items: center; gap: var(--space-2);
+  width: 100%; padding: 8px 10px;
+  border: none; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); text-align: left;
+  font-size: var(--fs-sm); cursor: pointer;
+}
+.msg-menu button:hover { background: var(--surface-hover); }
+.msg-menu button.danger { color: var(--danger); }
+
+/* Citação dentro de uma resposta: um cartão clicável que salta para a original. */
+.msg-quote {
+  display: flex; flex-direction: column; gap: 1px; width: 100%;
+  padding: 4px 8px; margin-bottom: 2px; text-align: left; cursor: pointer;
+  border: none; border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
+  background: rgba(139, 139, 255, 0.12);
+}
+.msg-quote-author { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
+.msg-quote-text {
+  font-size: var(--fs-sm); color: var(--text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px;
+}
+.msg-group.mine .msg-quote { border-left-color: #fff; background: rgba(255, 255, 255, 0.16); }
+.msg-group.mine .msg-quote-author { color: #fff; }
+.msg-group.mine .msg-quote-text { color: rgba(255, 255, 255, 0.85); }
+
+/* Pisca a mensagem para onde acabámos de saltar (ao clicar numa citação). */
+@keyframes msg-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 3px var(--accent); } }
+.msg-flash { animation: msg-flash 1.2s ease; }
+
+/* Edição de mensagem: uma caixa limpa (fundo neutro, contorno accent), nunca a
+   bolha accent cheia. Ocupa a largura de uma bolha e alinha como o grupo (as
+   minhas à direita, as outras à esquerda), via o align-items do .msg-col. */
+.msg-edit {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  width: min(80%, 460px);
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+.msg-edit .input { width: 100%; min-height: 34px; }
+.msg-edit-actions { display: flex; align-items: center; gap: var(--space-2); }
+.msg-edit-hint { margin-right: auto; font-size: var(--fs-xs); color: var(--text-dim); }
 
 /* As tuas mensagens: alinhadas à direita, sem repetir o teu próprio avatar. */
 .msg-group.mine { flex-direction: row-reverse; }
@@ -113,9 +180,86 @@
 .msg-group.mine .msg-meta { flex-direction: row-reverse; }
 .msg-group.mine .msg-bubble { background: var(--accent); color: #fff; align-self: flex-end; }
 .msg-group.mine .msg-edited { color: rgba(255, 255, 255, 0.75); }
-.msg-group.mine .msg-actions { right: auto; left: 6px; }
 
-.chat-compose { display: flex; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
+/* Barra de escrita, agora envolta num composer para a faixa de "a responder"
+   assentar por cima do input, dentro do mesmo separador. */
+.chat-composer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
+.chat-reply-bar {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 6px 10px; border-radius: var(--radius);
+  background: var(--surface-2); border-left: 3px solid var(--accent);
+}
+.chat-reply-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.chat-reply-author { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
+.chat-reply-text { font-size: var(--fs-sm); color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.chat-compose { position: relative; display: flex; gap: var(--space-2); }
+
+/* Menções: `@nome` é sempre um "pill", nunca só texto colorido — assim salta
+   à vista em qualquer bolha. A menção normal é discreta (chip de accent); a
+   que aponta para MIM é preenchida a accent (estão a chamar-me, tem de saltar). */
+.mention {
+  font-weight: 600; white-space: nowrap;
+  border-radius: var(--radius-sm); padding: 1px 5px;
+  color: #cfcfff; background: rgba(139, 139, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(139, 139, 255, 0.45);
+}
+.mention.me { color: #fff; background: var(--accent); box-shadow: none; }
+
+/* Difusão (@channel/@here/@everyone): chama toda a gente, por isso destaca-se
+   com um tom quente diferente do accent, para não se confundir com @pessoa. */
+.mention.broadcast {
+  color: #ffcf6b; background: rgba(255, 200, 90, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 200, 90, 0.5);
+}
+
+/* Dentro das minhas bolhas (fundo accent roxo) um pill roxo desaparecia: por
+   isso inverte para um pill claro com texto violeta escuro, que contrasta. */
+.msg-group.mine .mention {
+  color: #4b3fd6; background: #fff; box-shadow: none;
+}
+.msg-group.mine .mention.me { color: #4b3fd6; background: #fff; box-shadow: inset 0 0 0 2px #4b3fd6; }
+
+/* Popup do autocomplete: assenta por cima da barra de escrita, sem tapar a
+   conversa, e desce da mais provável para a menos. */
+.chat-mentions {
+  position: absolute; bottom: calc(100% + 6px); left: 0; right: 44px;
+  margin: 0; padding: var(--space-1); list-style: none;
+  max-height: 240px; overflow-y: auto;
+  background: var(--surface-1); border: 1px solid var(--stroke);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.28));
+  z-index: 20;
+}
+.chat-mention-item {
+  width: 100%; display: flex; align-items: center; gap: var(--space-2);
+  padding: 6px var(--space-2); border: none; border-radius: var(--radius-sm);
+  background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.chat-mention-item.active { background: var(--surface-hover); }
+.chat-mention-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-mention-user { color: var(--text-dim); font-size: var(--fs-sm); margin-left: auto; }
+/* Ícone das difusões no popup, no lugar do avatar de uma pessoa. */
+.chat-mention-broadcast {
+  width: 30px; height: 30px; flex-shrink: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  color: #ffcf6b; background: rgba(255, 200, 90, 0.16);
+}
+
+/* Não-lidas por canal: um badge à direita do nome, e o nome a bold enquanto
+   houver por ler — o sinal de que há novidade sem abrir o canal. */
+.chat-channel { position: relative; }
+.chat-channel.unread span:not(.chat-unread-badge) { font-weight: 700; }
+.chat-unread-badge {
+  /* flex: none — sem isto herdava o `flex: 1` de `.nav-item span` e esticava
+     num pílula enorme a atravessar a linha. É um contador compacto, não uma
+     barra. margin-left:auto encosta-o à direita, longe do nome. */
+  flex: none; margin-left: auto;
+  min-width: 20px; height: 20px; padding: 0 6px;
+  display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 700; line-height: 1;
+  color: #fff; background: var(--accent); border-radius: 999px;
+}
+.chat-channel.active .chat-unread-badge { background: rgba(255, 255, 255, 0.28); }
 
 /* Painel de informação do canal: tópico, e quem lá tem acesso. Terceira
    coluna do flex, tal como as outras — o pane já abre largo o suficiente
