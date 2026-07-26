@@ -64,6 +64,10 @@
   font-size: var(--fs-xs); color: var(--text-dim);
   padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-1);
 }
+/* Contagem de jogadores ao vivo — destaca-se (é informação "quente"). */
+.gs-chip.live { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+
+.gs-players { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .gs-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%;

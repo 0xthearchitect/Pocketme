@@ -194,6 +194,37 @@ describe('Services — centro de aplicações', () => {
     expect(denyReset.statusCode).toBe(403);
   });
 
+  it('players: sem Docker devolve indisponível, com o max da config', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const id = (
+      await app.inject({
+        method: 'POST',
+        url: '/services',
+        headers: auth(token),
+        payload: { slug: 'terraria', name: 'T', terraria: { worldSize: 2, difficulty: 0, worldName: 'W', maxPlayers: 12, password: '', motd: '' } },
+      })
+    ).json().id;
+
+    const res = await app.inject({ method: 'GET', url: `/services/${id}/players`, headers: auth(token) });
+    expect(res.statusCode).toBe(200);
+    // Sem Docker (modelo), não há REST para consultar: indisponível, mas o max
+    // vem da config para a UI poder mostrar "— / 12".
+    expect(res.json()).toEqual({ available: false, online: 0, max: 12, players: [] });
+  });
+
+  it('players: recusa apps não-jogo (400) e instância inexistente (404)', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const forgejoId = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'forgejo', name: 'F' } })
+    ).json().id;
+    const notGame = await app.inject({ method: 'GET', url: `/services/${forgejoId}/players`, headers: auth(token) });
+    expect(notGame.statusCode).toBe(400);
+    const missing = await app.inject({ method: 'GET', url: '/services/nope/players', headers: auth(token) });
+    expect(missing.statusCode).toBe(404);
+  });
+
   it('arranca sem instâncias — a loja abre limpa', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);

@@ -193,32 +193,36 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     // apresentação por endereço (host:porta) no frontend, em vez do "Open" HTTP.
     network: 'game',
     tagline: 'Host a world for your friends',
-    author: 'Re-Logic / ryshe',
+    author: 'Re-Logic / TShock / ryshe',
     license: 'Proprietary (server free to run)',
     // A `version` é a TAG da imagem. A imagem ryshe/terraria usa tags com
-    // prefixo (vanilla-/tshock-); esta é a última vanilla estável.
-    version: 'vanilla-1.4.5.6',
+    // prefixo (vanilla-/tshock-). Usamos a TShock: além do servidor, traz uma
+    // REST API (loopback, com token) de onde o Pocketme lê a contagem de
+    // jogadores ao vivo — o vanilla não tem forma de a consultar.
+    version: 'tshock-1.4.5.6-6.1.0',
     website: 'https://terraria.org',
     port: 7777,
     singleton: true,
     docker: {
       image: 'ryshe/terraria',
       port: 7777,
-      // Um único volume em /config guarda a config E o mundo (worldpath/world
-      // apontam para /config no serverconfig.txt semeado) — encaixa no modelo de
-      // um-volume do provision(). O bootstrap.sh da imagem corre sempre
-      // `TerrariaServer -config /config/serverconfig.txt`, por isso basta semear
-      // esse ficheiro (ver seedTerrariaConfig) — não é preciso passar comando.
-      volumePath: '/config',
+      // A variante TShock guarda o mundo E os seus ficheiros (config.json,
+      // motd.txt, tshock.sqlite) todos em /root/.local/share/Terraria/Worlds
+      // (hardcoded no tshock/bootstrap.sh, = CONFIGPATH). Montamos aí o volume,
+      // num modelo de um-volume só. O mundo carrega-se via env WORLD_FILENAME +
+      // flags -autocreate/-worldname/-difficulty (ver terrariaWorldArgs); a
+      // config do TShock (REST, slots, password) e o motd semeiam-se no volume
+      // (ver seedTShockFiles). NÃO usa serverconfig.txt (isso era a vanilla).
+      volumePath: '/root/.local/share/Terraria/Worlds',
     },
     // Sem 'files' (o mundo é estado interno, não uma pasta de ficheiros do
     // utilizador) e sem 'reverse-proxy' (o proxy é HTTP, o jogo é TCP). O
     // public-access é o que expõe a porta 7777 na LAN — sem ele, ninguém liga.
     integrations: ['dashboard', 'public-access'],
     description:
-      'Run a dedicated Terraria server for you and your friends — your own persistent world, always on. Turn on Public Access and share the connection address; players join from Multiplayer → Join via IP. The world lives on your server and survives restarts and updates.',
-    tags: ['game', 'multiplayer', 'sandbox'],
-    changelog: 'Vanilla dedicated server 1.4.5.6.',
+      'Run a dedicated Terraria server for you and your friends — your own persistent world, always on. Turn on Public Access and share the connection address; players join from Multiplayer → Join via IP. The world lives on your server and survives restarts and updates. Powered by TShock, so the Game Station shows who is online in real time.',
+    tags: ['game', 'multiplayer', 'sandbox', 'tshock'],
+    changelog: 'TShock server 1.4.5.6 (TShock 6.1.0) — adds live player count in the Game Station.',
   },
 ];
 
@@ -257,6 +261,14 @@ interface InstanceConfig {
   netMigrated?: boolean;
   /** Config do servidor de jogo, só para instâncias 'game' (Terraria). */
   terraria?: TerrariaConfig;
+  /**
+   * Porta do host (SEMPRE loopback) mapeada para a REST API do TShock (7878 no
+   * container) e o token que a protege. Só instâncias de Terraria as têm; são
+   * alocadas na primeira provisão (ver provision) e servem a contagem de
+   * jogadores ao vivo. A REST nunca vai para a LAN, mesmo com public-access.
+   */
+  restPort?: number;
+  restToken?: string;
 }
 
 // ── Config do servidor de Terraria (serviço de jogo) ─────────────────────────
@@ -332,22 +344,24 @@ function fillTerraria(t: PartialTerraria | undefined): TerrariaConfig {
   };
 }
 
-/** Serializa a config num serverconfig.txt completo. O ficheiro do MUNDO é
- *  sempre /config/Pocketme.wld (worldName só define o `worldname=` mostrado no
- *  jogo) — assim o caminho é fixo e o reset sabe sempre o que apagar. */
-function terrariaConfigFile(cfg: TerrariaConfig): string {
+/** Ficheiro do mundo (fixo) dentro do volume/CONFIGPATH do TShock. worldName só
+ *  define o nome mostrado no jogo (-worldname); o ficheiro é sempre este, para o
+ *  WORLD_FILENAME e o reset saberem sempre o que carregar/apagar. */
+const TERRARIA_WORLD_FILE = 'Pocketme.wld';
+
+/**
+ * Flags de linha de comando (CMD) do servidor de Terraria/TShock — a forma de
+ * criar o mundo sem cair no prompt interativo "Choose World". Só valem à
+ * CRIAÇÃO (`-autocreate` é ignorado quando o mundo já existe); num mundo já
+ * criado, o servidor carrega-o pelo WORLD_FILENAME e estas são inertes. O
+ * bootstrap acrescenta `-world <path>` por si; nós passamos o resto.
+ */
+function terrariaWorldArgs(cfg: TerrariaConfig): string[] {
   return [
-    'worldpath=/config',
-    'world=/config/Pocketme.wld',
-    `autocreate=${cfg.worldSize}`,
-    `worldname=${cfg.worldName}`,
-    `difficulty=${cfg.difficulty}`,
-    `maxplayers=${cfg.maxPlayers}`,
-    'port=7777',
-    `password=${cfg.password}`,
-    'secure=1',
-    `motd=${cfg.motd}`,
-  ].join('\n');
+    '-autocreate', String(cfg.worldSize),
+    '-worldname', cfg.worldName,
+    '-difficulty', String(cfg.difficulty),
+  ];
 }
 
 function parseConfig(raw: string): InstanceConfig {
@@ -557,41 +571,114 @@ async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
 }
 
 /**
- * O servidor de Terraria não se configura por env var: lê um serverconfig.txt.
- * O bootstrap.sh da imagem ryshe/terraria corre sempre
- * `TerrariaServer -config /config/serverconfig.txt` — se o ficheiro não existir,
- * copia um default que arranca em modo INTERATIVO (fica à espera de input no
- * stdin e nunca serve). Por isso semeamos um serverconfig.txt COMPLETO no volume
- * (/config), tal como o network.xml do Jellyfin, ANTES do primeiro arranque.
- *
- * Config e mundo vivem os dois no mesmo volume /config (worldpath/world apontam
- * para lá), para caber no modelo de um-volume do provision(). `autocreate` cria
- * o mundo na primeira vez; nas seguintes, `world` já existe e é carregado.
- *
- * Escreve SEMPRE (overwrite), a partir da config da instância (a BD é a fonte
- * da verdade — ver TerrariaConfig). Não é destrutivo para o mundo: o ficheiro
- * do mundo é outro (/config/Pocketme.wld) e nunca lhe toca; o `autocreate`
- * reescrito é ignorado quando o mundo já existe.
+ * Apaga o ficheiro do mundo (e os backups) do volume para forçar um mundo NOVO
+ * no arranque seguinte — sem o ficheiro, o `-autocreate` volta a disparar e gera
+ * um mundo com o tamanho/dificuldade/nome atuais. Destrutivo: o mundo atual
+ * perde-se. Quem chama deve remover/parar o container ANTES (um servidor a
+ * correr tem o mundo em memória e regrava-o na saída). `/data` = raiz do volume.
  */
-async function seedTerrariaConfig(volume: string, cfg: TerrariaConfig): Promise<void> {
-  const script = [
-    'set -e',
-    "cat > /config/serverconfig.txt <<'POCKETME_EOF'",
-    terrariaConfigFile(cfg),
-    'POCKETME_EOF',
-  ].join('\n');
-  await runInVolume(volume, '/config', script);
+async function resetTerrariaWorld(volume: string): Promise<void> {
+  await runInVolume(
+    volume,
+    '/data',
+    'rm -f /data/Pocketme.wld /data/Pocketme.wld.bak /data/Pocketme.wld.bak2',
+  );
+}
+
+// ── TShock: REST API para a contagem de jogadores ao vivo ────────────────────
+
+/** Porta da REST API do TShock DENTRO do container. Mapeamo-la para uma porta do
+ *  host em loopback (cfg.restPort) — nunca vai para a LAN. */
+const TSHOCK_REST_PORT = 7878;
+
+/**
+ * O config.json do TShock, lido pela imagem ryshe (CONFIGPATH=/config → o TShock
+ * carrega /config/config.json). Liga a REST API num token fixo (o `restToken` da
+ * instância) para o Pocketme poder consultar o estado do servidor. Espelha
+ * também MaxSlots/ServerPassword da TerrariaConfig para o TShock e o
+ * serverconfig.txt não divergirem. Schema TShock 5.x/6.x (envelope `Settings`);
+ * chaves desconhecidas são ignoradas, por isso é seguro incluir só o essencial.
+ */
+function tshockConfigFile(cfg: TerrariaConfig, token: string): string {
+  return JSON.stringify(
+    {
+      Settings: {
+        RestApiEnabled: true,
+        RestApiPort: TSHOCK_REST_PORT,
+        EnableTokenEndpointAuthentication: false,
+        LogRest: false,
+        ApplicationRestTokens: {
+          [token]: { Username: 'pocketme', UserGroupName: 'superadmin' },
+        },
+        MaxSlots: cfg.maxPlayers,
+        ServerPassword: cfg.password,
+      },
+    },
+    null,
+    2,
+  );
 }
 
 /**
- * Apaga o ficheiro do mundo (e o backup) para forçar um mundo NOVO no arranque
- * seguinte — o `autocreate` volta a disparar por não encontrar o mundo, gerando
- * um com o tamanho/dificuldade/nome atuais da config. Destrutivo: o mundo atual
- * perde-se. Quem chama deve parar o container ANTES (um servidor a correr tem o
- * mundo em memória e regrava-o na saída, ressuscitando o ficheiro).
+ * Semeia os ficheiros do TShock na raiz do volume (= CONFIGPATH da imagem):
+ * `config.json` (REST + MaxSlots + ServerPassword) e `motd.txt` (a mensagem do
+ * dia — no TShock é um ficheiro à parte, não vai no config.json). Escreve sempre
+ * (a BD é a fonte da verdade); o TShock lê o config.json ao arrancar, ativa a
+ * REST e re-expande o ficheiro com os defaults dos campos que não pomos,
+ * preservando os nossos. Best-effort para quem chama: sem isto o servidor joga
+ * na mesma, só sem contagem de jogadores / com os defaults do TShock.
  */
-async function resetTerrariaWorld(volume: string): Promise<void> {
-  await runInVolume(volume, '/config', 'rm -f /config/Pocketme.wld /config/Pocketme.wld.bak');
+async function seedTShockFiles(volume: string, cfg: TerrariaConfig, token: string): Promise<void> {
+  const script = [
+    'set -e',
+    "cat > /data/config.json <<'POCKETME_EOF'",
+    tshockConfigFile(cfg, token),
+    'POCKETME_EOF',
+    "cat > /data/motd.txt <<'POCKETME_EOF'",
+    cfg.motd,
+    'POCKETME_EOF',
+  ].join('\n');
+  await runInVolume(volume, '/data', script);
+}
+
+export interface PlayersInfo {
+  online: number;
+  max: number;
+  players: string[];
+}
+
+/**
+ * Consulta a REST API do TShock em 127.0.0.1:<restPort> pela contagem e nomes
+ * dos jogadores online. Best-effort: devolve null a qualquer falha (servidor a
+ * arrancar, REST ainda em baixo, token errado, timeout) — quem chama trata isso
+ * como "indisponível", nunca como erro. Timeout curto: é loopback, é rápido.
+ */
+async function terrariaPlayers(restPort: number, token: string): Promise<PlayersInfo | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2000);
+  try {
+    const url = `http://127.0.0.1:${restPort}/v2/server/status?players=true&token=${encodeURIComponent(token)}`;
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const body = (await res.json()) as {
+      status?: string;
+      playercount?: number | string;
+      maxplayers?: number | string;
+      players?: { nickname?: string; username?: string }[];
+    };
+    // O TShock devolve status '200' (string) no corpo quando o token serve.
+    if (body.status && String(body.status) !== '200') return null;
+    const online = Number(body.playercount ?? 0) || 0;
+    const max = Number(body.maxplayers ?? 0) || 0;
+    const players = (body.players ?? [])
+      .map((p) => p.nickname || p.username || '')
+      .filter((n) => n.length > 0);
+    return { online, max, players };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ── Módulo ───────────────────────────────────────────────────────────────────
@@ -695,43 +782,67 @@ export const servicesModule: AtlasModule = {
         );
       }
 
-      // O Terraria PRECISA do serverconfig.txt antes de arrancar (sem ele o
-      // servidor fica interativo à espera de input e nunca serve). Ao contrário
-      // do Jellyfin, uma falha aqui trava mesmo o arranque, por isso deixa
-      // rejeitar — o caller marca a instância como 'error'.
+      // Porta e token da REST API do TShock (contagem de jogadores). Alocados de
+      // forma preguiçosa na primeira provisão que precise deles — assim uma
+      // instância antiga (do tempo do vanilla, sem estes campos) ganha-os ao
+      // atualizar para o TShock, sem migração à parte. Persistem na config.
+      const portsLoopback: [number, number][] = [];
       if (row.slug === 'terraria') {
-        await seedTerrariaConfig(volumeName(row), cfg.terraria ?? TERRARIA_DEFAULTS);
+        let changed = false;
+        if (!cfg.restToken) {
+          cfg.restToken = newId();
+          changed = true;
+        }
+        if (!cfg.restPort) {
+          cfg.restPort = await findFreePort(TSHOCK_REST_PORT);
+          changed = true;
+        }
+        if (changed) {
+          db.prepare('UPDATE services SET config = ? WHERE id = ?').run(JSON.stringify(cfg), row.id);
+        }
+        portsLoopback.push([cfg.restPort, TSHOCK_REST_PORT]);
+      }
+
+      // Config do TShock (config.json + motd.txt) no volume, ANTES do arranque —
+      // o TShock lê-a ao arrancar. Best-effort: sem ela o servidor joga na
+      // mesma, só sem contagem de jogadores / com os defaults do TShock.
+      if (row.slug === 'terraria') {
+        await seedTShockFiles(volumeName(row), cfg.terraria ?? TERRARIA_DEFAULTS, cfg.restToken ?? '').catch(
+          (err) => app.log.error({ err, id: row.id }, 'services: seed dos ficheiros do TShock falhou'),
+        );
+      }
+
+      // O Forgejo corre atrás do reverse-proxy, num sub-path por instância. O
+      // ROOT_URL leva esse sub-path para gerar todos os links já prefixados
+      // (assets, redirects, clone); o proxy remove o prefixo antes de
+      // reencaminhar. A porta é a do servidor Pocketme, não a do container. O
+      // host é 127.0.0.1 (o do dono); é cosmético para quem liga por outro host.
+      const env: Record<string, string> = {
+        ...(d.env ?? {}),
+        GITEA__server__ROOT_URL: `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`,
+      };
+      // Terraria/TShock: WORLD_FILENAME diz-lhe qual mundo carregar/criar (sem
+      // isto cai no prompt interativo "Choose World" e nunca serve); as flags
+      // -autocreate/-worldname/-difficulty criam o mundo na primeira vez.
+      let command: string[] | undefined;
+      if (row.slug === 'terraria') {
+        env.WORLD_FILENAME = TERRARIA_WORLD_FILE;
+        command = terrariaWorldArgs(cfg.terraria ?? TERRARIA_DEFAULTS);
       }
 
       await runContainer({
         name: containerName(row),
         image,
         ports: [[hostPort, d.port]],
+        portsLoopback,
         volumes,
         // Bind do container: 127.0.0.1 (privado, só pelo proxy) por omissão, ou
         // 0.0.0.0 quando a integração public-access está ligada — aí a app fica
         // exposta na LAN por IP:porta, sem login. Baked no container, por isso
         // mudar o public-access obriga a recriá-lo (ver PATCH .../integrations).
         bindAddress: bindAddressFor(cfg),
-        env: {
-          ...(d.env ?? {}),
-          // A app corre ATRÁS do reverse-proxy, num sub-path por instância. O
-          // ROOT_URL leva esse sub-path para o Forgejo gerar todos os links já
-          // prefixados (assets, redirects, clone) — o proxy remove o prefixo
-          // antes de reencaminhar. A porta é a do servidor Pocketme, não a do
-          // container.
-          //
-          // O host é 127.0.0.1 — o mesmo por onde o dono chega ao sidecar
-          // (SIDECAR_URL no cliente). Um ROOT_URL só tem um host, mas o servidor
-          // é alcançável por vários (127.0.0.1 para o dono, IP da LAN para quem
-          // liga de fora); escolhe-se o do dono, que é o utilizador primário,
-          // para ele não ver o aviso de "ROOT_URL mismatch" do Forgejo. Os
-          // assets funcionam para todos na mesma, porque o proxy os serve por
-          // sub-path relativo ao host — o host do ROOT_URL só afeta links
-          // absolutos (clone/OAuth/webhook) e o dito aviso, ambos cosméticos
-          // para quem liga por outro host.
-          GITEA__server__ROOT_URL: `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`,
-        },
+        env,
+        ...(command ? { command } : {}),
       });
     };
 
@@ -1127,11 +1238,13 @@ export const servicesModule: AtlasModule = {
           const cn = containerName(row);
           const ins = await inspectContainer(cn);
           if (ins.exists) {
-            await seedTerrariaConfig(volumeName(row), cfg.terraria).catch((err) =>
-              app.log.error({ err, id: row.id }, 'services: reseed do serverconfig falhou'),
+            await seedTShockFiles(volumeName(row), cfg.terraria, cfg.restToken ?? '').catch((err) =>
+              app.log.error({ err, id: row.id }, 'services: reseed dos ficheiros do TShock falhou'),
             );
-            // Reiniciar para reler o serverconfig.txt (o entrypoint corre
-            // `TerrariaServer -config …` a cada arranque). Só se estava a correr.
+            // Reiniciar para o TShock reler o config.json + motd.txt (lidos ao
+            // arrancar). As definições "em quente" (max jogadores, password,
+            // motd) valem já; o tamanho/dificuldade/nome do mundo só num mundo
+            // novo (reset-world) — mas esses são baked nas flags do container.
             if (ins.running)
               await restartContainer(cn).catch((err) =>
                 app.log.error({ err, id: row.id }, 'services: restart após reconfig falhou'),
@@ -1146,9 +1259,10 @@ export const servicesModule: AtlasModule = {
     );
 
     // Criar um mundo novo — apaga o mundo atual (destrutivo, daí services:manage,
-    // como desinstalar) e deixa o autocreate gerar um com o tamanho/dificuldade/
-    // nome atuais. Para o container ANTES de apagar (um servidor a correr regrava
-    // o mundo na saída) e volta a arrancá-lo se estava a correr.
+    // como desinstalar) e provisiona de novo, para o container recriar com as
+    // flags de mundo atuais (tamanho/dificuldade/nome novos, que são baked no
+    // CMD) e o -autocreate gerar um mundo fresco. Remove o container ANTES de
+    // apagar o mundo — um servidor a correr tem-no em memória e regrava-o na saída.
     r.post(
       '/services/:id/reset-world',
       {
@@ -1165,28 +1279,58 @@ export const servicesModule: AtlasModule = {
         const appMeta = BY_SLUG.get(row.slug);
         if (appMeta?.network !== 'game') return reply.code(400).send({ error: 'Not a game service' });
 
-        const cfg = parseConfig(row.config);
-        const terraria = cfg.terraria ?? TERRARIA_DEFAULTS;
         if (useDocker && appMeta.docker) {
-          const cn = containerName(row);
-          const ins = await inspectContainer(cn);
-          const wasRunning = ins.running;
-          if (ins.exists && wasRunning) await stopContainer(cn).catch(() => {});
+          const cfg = parseConfig(row.config);
+          const hostPort = cfg.hostPort ?? appMeta.docker.port;
+          await removeContainer(containerName(row)); // para + remove: liberta o mundo
           await resetTerrariaWorld(volumeName(row)).catch((err) =>
             app.log.error({ err, id: row.id }, 'services: reset do mundo falhou'),
           );
-          await seedTerrariaConfig(volumeName(row), terraria).catch((err) =>
-            app.log.error({ err, id: row.id }, 'services: reseed após reset falhou'),
-          );
-          if (ins.exists && wasRunning)
-            await startContainer(cn).catch((err) =>
-              app.log.error({ err, id: row.id }, 'services: start após reset falhou'),
-            );
+          try {
+            await provision(row, row.version, hostPort);
+            setStatus(row.id, 'running');
+          } catch (err) {
+            app.log.error({ err, id: row.id }, 'services: recriação após reset falhou');
+            setStatus(row.id, 'error');
+          }
         }
 
         const data = await view(getRow(row.id)!);
         publish('services.changed', data);
         return data;
+      },
+    );
+
+    // Jogadores online de um servidor de jogo (Terraria/TShock). Lê a REST API
+    // do TShock em loopback; best-effort — `available:false` quando não há Docker,
+    // o servidor está parado, a REST ainda não subiu, ou a instância é antiga
+    // (sem restPort/restToken, ainda por atualizar para o TShock). `max` vem
+    // sempre da config, para a UI poder mostrar "— / 8" mesmo sem contagem viva.
+    r.get(
+      '/services/:id/players',
+      {
+        schema: {
+          tags: ['services'],
+          summary: 'Live player count of a game server',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('services:read'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        const appMeta = BY_SLUG.get(row.slug);
+        if (appMeta?.network !== 'game') return reply.code(400).send({ error: 'Not a game service' });
+
+        const cfg = parseConfig(row.config);
+        const max = cfg.terraria?.maxPlayers ?? TERRARIA_DEFAULTS.maxPlayers;
+        const unavailable = { available: false, online: 0, max, players: [] as string[] };
+        if (!useDocker || !appMeta.docker || row.status !== 'running' || !cfg.restPort || !cfg.restToken) {
+          return unavailable;
+        }
+        const info = await terrariaPlayers(cfg.restPort, cfg.restToken);
+        if (!info) return unavailable;
+        return { available: true, online: info.online, max: info.max || max, players: info.players };
       },
     );
 

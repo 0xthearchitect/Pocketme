@@ -48,6 +48,14 @@ interface GameService {
   stats: { uptime: number };
 }
 
+// Resposta de GET /services/:id/players (contagem ao vivo via TShock REST).
+interface Players {
+  available: boolean;
+  online: number;
+  max: number;
+  players: string[];
+}
+
 export function GameStationView(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   const [games, setGames] = useState<GameService[]>([]);
@@ -166,12 +174,38 @@ function GameControl({
 }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [players, setPlayers] = useState<Players | null>(null);
 
   const running = svc.status === 'running' || svc.status === 'updating';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
   const cfg = svc.terraria ?? TERRARIA_DEFAULTS;
   const connectAddr = running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
   const busyAll = busy || transitional;
+
+  // Contagem de jogadores ao vivo: enquanto o servidor corre, sonda a REST do
+  // TShock a cada 5s. `available:false` (servidor a arrancar, REST em baixo) só
+  // significa "sem contagem" — a UI cai para "Up to N", nunca dá erro.
+  useEffect(() => {
+    if (!running) {
+      setPlayers(null);
+      return;
+    }
+    let cancelled = false;
+    const poll = async (): Promise<void> => {
+      try {
+        const p = await api<Players>('GET', `/services/${svc.id}/players`);
+        if (!cancelled) setPlayers(p);
+      } catch {
+        /* transitório — mantém o último valor */
+      }
+    };
+    void poll();
+    const t = window.setInterval(() => void poll(), 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, [svc.id, running]);
 
   const act = async (action: 'start' | 'stop' | 'restart' | 'repair'): Promise<void> => {
     setBusy(true);
@@ -220,7 +254,13 @@ function GameControl({
           <h3>{svc.name}</h3>
           <div className="gs-hero-meta">
             <StatusPill status={svc.status} />
-            <span className="gs-chip"><Users size={13} aria-hidden /> Up to {cfg.maxPlayers}</span>
+            {players?.available ? (
+              <span className="gs-chip live" title="Players online now">
+                <Users size={13} aria-hidden /> {players.online} / {players.max} online
+              </span>
+            ) : (
+              <span className="gs-chip"><Users size={13} aria-hidden /> Up to {cfg.maxPlayers}</span>
+            )}
             <span className="gs-chip">{worldSizeLabel(cfg.worldSize)} · {difficultyLabel(cfg.difficulty)}</span>
             {cfg.password && <span className="gs-chip"><ShieldCheck size={13} aria-hidden /> Password</span>}
           </div>
@@ -292,6 +332,21 @@ function GameControl({
           <p className="svc-net-note warn" role="note">Start the server to get a join address.</p>
         )}
       </section>
+
+      {players?.available && players.online > 0 && (
+        <section className="svc-detail-section">
+          <h3>Players online ({players.online})</h3>
+          {players.players.length > 0 ? (
+            <div className="gs-players">
+              {players.players.map((name) => (
+                <span key={name} className="gs-chip"><Users size={12} aria-hidden /> {name}</span>
+              ))}
+            </div>
+          ) : (
+            <p className="svc-net-note">{players.online} online.</p>
+          )}
+        </section>
+      )}
 
       <GameSettings svc={svc} canWrite={canWrite} canManage={canManage} disabled={busyAll} onChanged={onChanged} />
     </div>

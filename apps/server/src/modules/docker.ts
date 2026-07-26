@@ -39,9 +39,19 @@ export interface ContainerSpec {
    * de propósito (integração "public-access"), nunca por omissão.
    */
   bindAddress?: string;
+  /**
+   * Portas SEMPRE ligadas a 127.0.0.1, independentemente de bindAddress — para
+   * serviços auxiliares que têm de ficar privados à máquina mesmo quando a app
+   * está exposta na LAN (public-access). Ex.: a REST API do TShock, que serve
+   * a contagem de jogadores ao Pocketme mas nunca deve ir para fora.
+   */
+  portsLoopback?: [number, number][];
   /** [nome do volume, caminho de montagem] */
   volumes: [string, string][];
   env: Record<string, string>;
+  /** Argumentos de comando (CMD) a passar à imagem, depois do nome. Ex.: as
+   *  flags de criação de mundo do servidor de Terraria (-autocreate, -worldname). */
+  command?: string[];
 }
 
 export async function pullImage(image: string): Promise<void> {
@@ -52,9 +62,12 @@ export async function runContainer(spec: ContainerSpec): Promise<void> {
   const args = ['run', '-d', '--name', spec.name, '--restart', 'unless-stopped'];
   const bind = spec.bindAddress ?? '127.0.0.1';
   for (const [host, container] of spec.ports) args.push('-p', `${bind}:${host}:${container}`);
+  // Portas privadas à máquina (sempre loopback), à parte do bindAddress da app.
+  for (const [host, container] of spec.portsLoopback ?? []) args.push('-p', `127.0.0.1:${host}:${container}`);
   for (const [volume, mount] of spec.volumes) args.push('-v', `${volume}:${mount}`);
   for (const [key, value] of Object.entries(spec.env)) args.push('-e', `${key}=${value}`);
   args.push(spec.image);
+  if (spec.command) args.push(...spec.command);
   await exec('docker', args, { timeout: CMD_TIMEOUT });
 }
 
