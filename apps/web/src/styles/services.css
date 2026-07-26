@@ -279,6 +279,28 @@
 .svc-detail-update strong { color: var(--warn); }
 
 .svc-detail-section h3 { margin: 0 0 var(--space-2); font-size: var(--fs-md); }
+
+/* ---------- config de servidor de jogo (Terraria) ---------- */
+.svc-form { display: flex; flex-direction: column; gap: var(--space-3); }
+/* Grupo segmentado (tamanho do mundo, dificuldade) — uma fila de botões. */
+.svc-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.svc-form-actions {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+.svc-form-actions .svc-hint { margin: 0; }
+.svc-world {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3);
+  flex-wrap: wrap; margin-top: var(--space-4);
+  padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft);
+}
+.svc-world-facts { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.svc-new-world {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  margin-top: var(--space-3); padding: var(--space-3);
+  background: var(--surface-sunken); border-radius: var(--radius-sm);
+}
+
 .svc-detail-adds {
   margin: 0; padding: 10px 14px; font-size: var(--fs-sm); color: var(--text-dim);
   background: var(--surface-sunken); border-radius: var(--radius-sm);

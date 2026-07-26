@@ -31,6 +31,13 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { api, can, serviceConnectAddress, serviceDirectUrl, serviceProxyUrl, type Me } from '../api';
 import { AppLogo } from '../appLogos';
+import {
+  difficultyLabel,
+  TERRARIA_DEFAULTS,
+  TerrariaFields,
+  type TerrariaConfig,
+  worldSizeLabel,
+} from '../game/terraria';
 import { openExternal } from '../desktop/tauri';
 import { formatBytes } from '../format';
 import { DeskCard } from '../shell/desk/DeskCard';
@@ -86,6 +93,8 @@ interface Installed {
   changelog: string | null;
   favorite: boolean;
   integrations: string[];
+  /** Config do servidor de jogo (Terraria); null nas apps que não são de jogo. */
+  terraria: TerrariaConfig | null;
   addsPage: { label: string; icon: string } | null;
   installedAt: string;
   stats: Stats;
@@ -102,6 +111,8 @@ interface CatalogApp {
   version: string;
   website?: string;
   featured?: boolean;
+  /** 'game' = servidor TCP (Terraria): o wizard ganha um passo de config do mundo. */
+  network?: 'web' | 'game';
   port?: number;
   singleton?: boolean;
   tags: string[];
@@ -1224,8 +1235,6 @@ function StoreDetail({
 
 // ── Assistente de instalação ─────────────────────────────────────────────────
 
-const WIZARD_STEPS = ['Name', 'Integrations', 'Confirm'];
-
 function InstallWizard({
   app,
   onClose,
@@ -1235,9 +1244,13 @@ function InstallWizard({
   onClose: () => void;
   onInstalled: (created: Installed) => void;
 }): JSX.Element {
+  // Apps de jogo (Terraria) ganham um passo "World" para a config do mundo.
+  const isGame = app.network === 'game';
+  const steps = isGame ? ['Name', 'World', 'Integrations', 'Confirm'] : ['Name', 'Integrations', 'Confirm'];
   const [step, setStep] = useState(0);
   const [name, setName] = useState(app.name);
   const [integrations, setIntegrations] = useState<string[]>(app.integrations);
+  const [terraria, setTerraria] = useState<TerrariaConfig>(TERRARIA_DEFAULTS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -1248,7 +1261,13 @@ function InstallWizard({
     setBusy(true);
     setError('');
     try {
-      const created = await api<Installed>('POST', '/services', { slug: app.slug, name: name.trim(), integrations });
+      const body: { slug: string; name: string; integrations: string[]; terraria?: TerrariaConfig } = {
+        slug: app.slug,
+        name: name.trim(),
+        integrations,
+      };
+      if (isGame) body.terraria = terraria;
+      const created = await api<Installed>('POST', '/services', body);
       onInstalled(created);
     } catch (e) {
       setError((e as Error).message);
@@ -1256,8 +1275,14 @@ function InstallWizard({
     }
   };
 
-  const canNext = step === 0 ? name.trim().length > 0 : true;
-  const isLast = step === WIZARD_STEPS.length - 1;
+  const label = steps[step];
+  const canNext =
+    label === 'Name'
+      ? name.trim().length > 0
+      : label === 'World'
+        ? terraria.worldName.trim().length > 0
+        : true;
+  const isLast = step === steps.length - 1;
 
   return (
     <Overlay onClose={onClose}>
@@ -1271,22 +1296,31 @@ function InstallWizard({
         </header>
 
         <ol className="svc-steps">
-          {WIZARD_STEPS.map((label, i) => (
-            <li key={label} className={i === step ? 'active' : i < step ? 'done' : ''}>
-              <span className="svc-step-n">{i < step ? <Check size={12} strokeWidth={3} /> : i + 1}</span> {label}
+          {steps.map((s, i) => (
+            <li key={s} className={i === step ? 'active' : i < step ? 'done' : ''}>
+              <span className="svc-step-n">{i < step ? <Check size={12} strokeWidth={3} /> : i + 1}</span> {s}
             </li>
           ))}
         </ol>
 
         <div className="svc-wizard-body">
-          {step === 0 && (
+          {label === 'Name' && (
             <label className="field">
               <span className="label-text">Instance name</span>
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
               <span className="svc-hint">The name shown in the store and sidebar. Must be unique.</span>
             </label>
           )}
-          {step === 1 && (
+          {label === 'World' && (
+            <div>
+              <p className="svc-hint" style={{ marginBottom: 12 }}>
+                Set up the world. Size, difficulty and name are fixed once the world is created — you can
+                change max players, password and MOTD anytime later.
+              </p>
+              <TerrariaFields value={terraria} onChange={setTerraria} />
+            </div>
+          )}
+          {label === 'Integrations' && (
             <div>
               <p className="svc-hint" style={{ marginBottom: 12 }}>Connect this app to the rest of Pocketme:</p>
               <div className="svc-integrations pick">
@@ -1301,10 +1335,19 @@ function InstallWizard({
               </div>
             </div>
           )}
-          {step === 2 && (
+          {label === 'Confirm' && (
             <div className="svc-confirm">
               <div className="svc-confirm-row"><span>App</span><strong>{app.name} v{app.version}</strong></div>
               <div className="svc-confirm-row"><span>Name</span><strong>{name}</strong></div>
+              {isGame && (
+                <div className="svc-confirm-row">
+                  <span>World</span>
+                  <strong>
+                    {terraria.worldName} · {worldSizeLabel(terraria.worldSize)} · {difficultyLabel(terraria.difficulty)} ·{' '}
+                    {terraria.maxPlayers} players{terraria.password ? ' · password' : ''}
+                  </strong>
+                </div>
+              )}
               <div className="svc-confirm-row">
                 <span>Integrations</span>
                 <strong>{integrations.length ? integrations.map((k) => INTEGRATION_LABELS[k] ?? k).join(', ') : 'none'}</strong>

@@ -1,0 +1,88 @@
+/* ===========================================================================
+   Game Station — o "Gaming Hub". Reaproveita as primitivas de services.css
+   (.svc-form, .svc-world, .svc-connect, .svc-pill…); aqui vive só o layout
+   próprio do hub (cabeçalho, calha de jogos, herói do jogo selecionado).
+   =========================================================================== */
+
+.gs {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  height: 100%; min-height: 0;
+  /* Enche o painel com uma superfície opaca: o .desk-pane é transparente de
+     propósito (a janela é see-through entre cartões). Sem isto, o ambiente de
+     trabalho / terminal atravessava o cabeçalho e as folgas da Game Station.
+     Mesmo padrão do .svc (Services) e do .security. */
+  background: var(--surface-0);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  padding: clamp(16px, 2.5cqw, 22px);
+  /* Mais respiro em baixo: sem isto a última fila (World / New world…) ficava
+     colada à borda inferior do painel. */
+  padding-bottom: clamp(28px, 4cqw, 44px);
+  overflow-y: auto;
+}
+
+.gs-head { display: flex; align-items: center; gap: var(--space-3); }
+.gs-head-icon {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-1); color: var(--accent);
+}
+.gs-title { margin: 0; font-size: var(--fs-lg); }
+.gs-sub { font-size: var(--fs-sm); color: var(--text-dim); }
+
+.gs-empty { gap: var(--space-3); }
+
+.gs-body { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; }
+
+/* Calha de jogos (só com mais do que um servidor) */
+.gs-rail { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.gs-rail-item {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 8px 12px 8px 8px; border-radius: var(--radius-md, 12px);
+  background: var(--surface-1); border: 1px solid var(--stroke);
+  color: var(--text); cursor: pointer;
+}
+.gs-rail-item:hover { background: var(--surface-2); }
+.gs-rail-item.active { border-color: var(--accent); }
+.gs-rail-name { font-size: var(--fs-sm); font-weight: 600; }
+
+/* Painel de controlo do jogo selecionado */
+.gs-control { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.gs-hero {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3); border-radius: var(--radius-md, 12px);
+  background: var(--surface-sunken); border: 1px solid var(--stroke-soft);
+}
+.gs-hero-id { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gs-hero-id h3 { margin: 0; font-size: var(--fs-lg); }
+.gs-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gs-hero-actions { display: flex; gap: var(--space-2); margin-left: auto; flex-wrap: wrap; }
+
+.gs-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: var(--fs-xs); color: var(--text-dim);
+  padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-1);
+}
+
+.gs-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text-dim);
+}
+.gs-dot.ok { background: var(--ok); }
+.gs-dot.err { background: var(--danger, #e5484d); }
+
+/* Secções (Join address, Server settings) como cartões, a par do herói —
+   sem isto ficavam full-bleed e cruas neste painel largo. */
+.gs .svc-detail-section {
+  padding: var(--space-4);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-sunken);
+  border: 1px solid var(--stroke-soft);
+}
+
+/* As primitivas .svc-form foram feitas para o overlay estreito do wizard; num
+   painel largo esticavam a toda a largura (um "Max players" de ~800px). Contém-se
+   a uma coluna legível, e o campo numérico fica do tamanho do que mostra. */
+.gs .svc-form { max-width: 460px; }
+.gs .svc-form input[type='number'] { width: 96px; }

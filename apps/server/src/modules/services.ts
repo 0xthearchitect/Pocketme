@@ -255,6 +255,99 @@ interface InstanceConfig {
   /** Marca que a instância já passou pela migração das integrações de rede
    *  (reverse-proxy/public-access). Ver a migração no register(). */
   netMigrated?: boolean;
+  /** Config do servidor de jogo, só para instâncias 'game' (Terraria). */
+  terraria?: TerrariaConfig;
+}
+
+// ── Config do servidor de Terraria (serviço de jogo) ─────────────────────────
+
+/**
+ * As definições do servidor de Terraria que o utilizador controla. Vivem na
+ * config da instância (JSON na coluna `config`) e materializam-se no
+ * serverconfig.txt do volume a cada provision() — a BD é a fonte da verdade, o
+ * ficheiro é derivado. (Uma edição à mão do serverconfig.txt no volume é, por
+ * isso, sobreposta no arranque seguinte, agora que tudo isto se controla pela UI.)
+ *
+ * Dois grupos, por QUANDO se aplicam:
+ *  - **só à criação** (worldSize, difficulty, worldName): o `autocreate` do
+ *    Terraria só dispara se o ficheiro do mundo ainda não existe; mudá-las num
+ *    mundo já criado não tem efeito — é preciso um mundo novo (reset-world,
+ *    destrutivo).
+ *  - **em quente** (maxPlayers, password, motd): reescrevem-se no serverconfig e
+ *    valem no arranque seguinte, sem perder o mundo (um PATCH reinicia o servidor).
+ */
+export interface TerrariaConfig {
+  /** Tamanho do mundo a criar: 1=pequeno, 2=médio, 3=grande (autocreate). */
+  worldSize: 1 | 2 | 3;
+  /** Dificuldade do mundo: 0=clássico, 1=expert, 2=master, 3=journey. */
+  difficulty: 0 | 1 | 2 | 3;
+  /** Nome do mundo mostrado no jogo (fixado à criação). */
+  worldName: string;
+  /** Jogadores em simultâneo, 1–255. */
+  maxPlayers: number;
+  /** Palavra-passe do servidor; vazio = sem palavra-passe. */
+  password: string;
+  /** Mensagem do dia, mostrada ao entrar. */
+  motd: string;
+}
+
+export const TERRARIA_DEFAULTS: TerrariaConfig = {
+  worldSize: 2,
+  difficulty: 0,
+  worldName: 'Pocketme',
+  maxPlayers: 8,
+  password: '',
+  motd: 'Welcome to a Pocketme Terraria server!',
+};
+
+/** O serverconfig.txt é `chave=valor` por linha, e o heredoc que o escreve
+ *  partir-se-ia com um valor multi-linha — por isso nada de quebras de linha. */
+const oneLine = z.string().regex(/^[^\n\r]*$/, 'no line breaks');
+
+/** Validação da config do Terraria (usada no install e no PATCH). */
+export const terrariaConfigSchema = z.object({
+  worldSize: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  difficulty: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  worldName: oneLine.trim().min(1).max(32),
+  maxPlayers: z.number().int().min(1).max(255),
+  password: oneLine.max(64),
+  motd: oneLine.max(200),
+});
+
+/** Config parcial e/ou com campos `undefined` — a forma do body inferido pela
+ *  rota (o fastify-type-provider-zod dá os campos como `T | undefined`). */
+type PartialTerraria = { [K in keyof TerrariaConfig]?: TerrariaConfig[K] | undefined };
+
+/** Preenche uma config parcial com os defaults, devolvendo uma completa. `??`
+ *  (não spread) para não reintroduzir `undefined` no resultado; `''` (password/
+ *  motd vazios) não é nullish, por isso é preservado. */
+function fillTerraria(t: PartialTerraria | undefined): TerrariaConfig {
+  return {
+    worldSize: t?.worldSize ?? TERRARIA_DEFAULTS.worldSize,
+    difficulty: t?.difficulty ?? TERRARIA_DEFAULTS.difficulty,
+    worldName: t?.worldName ?? TERRARIA_DEFAULTS.worldName,
+    maxPlayers: t?.maxPlayers ?? TERRARIA_DEFAULTS.maxPlayers,
+    password: t?.password ?? TERRARIA_DEFAULTS.password,
+    motd: t?.motd ?? TERRARIA_DEFAULTS.motd,
+  };
+}
+
+/** Serializa a config num serverconfig.txt completo. O ficheiro do MUNDO é
+ *  sempre /config/Pocketme.wld (worldName só define o `worldname=` mostrado no
+ *  jogo) — assim o caminho é fixo e o reset sabe sempre o que apagar. */
+function terrariaConfigFile(cfg: TerrariaConfig): string {
+  return [
+    'worldpath=/config',
+    'world=/config/Pocketme.wld',
+    `autocreate=${cfg.worldSize}`,
+    `worldname=${cfg.worldName}`,
+    `difficulty=${cfg.difficulty}`,
+    `maxplayers=${cfg.maxPlayers}`,
+    'port=7777',
+    `password=${cfg.password}`,
+    'secure=1',
+    `motd=${cfg.motd}`,
+  ].join('\n');
 }
 
 function parseConfig(raw: string): InstanceConfig {
@@ -405,6 +498,10 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     changelog: app?.changelog ?? null,
     favorite: row.favorite === 1,
     integrations: cfg.integrations ?? [],
+    // Config do servidor de jogo (Terraria), para a UI mostrar/editar; null nas
+    // apps que não são de jogo. Instalações anteriores à config (sem cfg.terraria)
+    // caem nos defaults, o mesmo que o servidor semeia.
+    terraria: app?.slug === 'terraria' ? { ...TERRARIA_DEFAULTS, ...cfg.terraria } : null,
     addsPage: app?.addsPage ?? null,
     installedAt: row.installed_at,
     stats: { uptime: modeledUptime(row) } as Stats,
@@ -471,36 +568,30 @@ async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
  * para lá), para caber no modelo de um-volume do provision(). `autocreate` cria
  * o mundo na primeira vez; nas seguintes, `world` já existe e é carregado.
  *
- * Defaults fixos por agora (mundo médio, dificuldade normal, 8 jogadores, sem
- * palavra-passe). TODO: tornar isto configurável no wizard de instalação (ver
- * CLAUDE.md / docs) — tamanho do mundo, dificuldade, max jogadores, password.
- *
- * Idempotente: só escreve se o ficheiro ainda não existe, para não deitar fora
- * uma config já ajustada à mão (e nunca toca no ficheiro do mundo).
+ * Escreve SEMPRE (overwrite), a partir da config da instância (a BD é a fonte
+ * da verdade — ver TerrariaConfig). Não é destrutivo para o mundo: o ficheiro
+ * do mundo é outro (/config/Pocketme.wld) e nunca lhe toca; o `autocreate`
+ * reescrito é ignorado quando o mundo já existe.
  */
-async function seedTerrariaConfig(volume: string): Promise<void> {
-  const config = [
-    'worldpath=/config',
-    'world=/config/Pocketme.wld',
-    'autocreate=2', // 1=pequeno, 2=médio, 3=grande
-    'worldname=Pocketme',
-    'difficulty=0', // 0=normal, 1=expert, 2=master, 3=journey
-    'maxplayers=8',
-    'port=7777',
-    'password=',
-    'secure=1',
-    'motd=Welcome to a Pocketme Terraria server!',
-  ].join('\n');
+async function seedTerrariaConfig(volume: string, cfg: TerrariaConfig): Promise<void> {
   const script = [
     'set -e',
-    'f=/config/serverconfig.txt',
-    'if [ ! -f "$f" ]; then',
-    "  cat > \"$f\" <<'POCKETME_EOF'",
-    config,
+    "cat > /config/serverconfig.txt <<'POCKETME_EOF'",
+    terrariaConfigFile(cfg),
     'POCKETME_EOF',
-    'fi',
   ].join('\n');
   await runInVolume(volume, '/config', script);
+}
+
+/**
+ * Apaga o ficheiro do mundo (e o backup) para forçar um mundo NOVO no arranque
+ * seguinte — o `autocreate` volta a disparar por não encontrar o mundo, gerando
+ * um com o tamanho/dificuldade/nome atuais da config. Destrutivo: o mundo atual
+ * perde-se. Quem chama deve parar o container ANTES (um servidor a correr tem o
+ * mundo em memória e regrava-o na saída, ressuscitando o ficheiro).
+ */
+async function resetTerrariaWorld(volume: string): Promise<void> {
+  await runInVolume(volume, '/config', 'rm -f /config/Pocketme.wld /config/Pocketme.wld.bak');
 }
 
 // ── Módulo ───────────────────────────────────────────────────────────────────
@@ -609,7 +700,7 @@ export const servicesModule: AtlasModule = {
       // do Jellyfin, uma falha aqui trava mesmo o arranque, por isso deixa
       // rejeitar — o caller marca a instância como 'error'.
       if (row.slug === 'terraria') {
-        await seedTerrariaConfig(volumeName(row));
+        await seedTerrariaConfig(volumeName(row), cfg.terraria ?? TERRARIA_DEFAULTS);
       }
 
       await runContainer({
@@ -741,6 +832,9 @@ export const servicesModule: AtlasModule = {
             slug: z.string(),
             name: z.string().min(1).max(64).optional(),
             integrations: z.array(z.string()).optional(),
+            // Config inicial de um servidor de jogo (Terraria). Parcial: o wizard
+            // manda o que o utilizador tocou, o resto vem dos defaults.
+            terraria: terrariaConfigSchema.partial().optional(),
           }),
         },
         preHandler: requirePermission('services:write'),
@@ -765,6 +859,12 @@ export const servicesModule: AtlasModule = {
 
         const provisionable = useDocker && !!appMeta.docker;
         const hostPort = provisionable ? await findFreePort(appMeta.docker!.port) : (appMeta.port ?? 0);
+        const config: InstanceConfig = { integrations, hostPort };
+        // Config do servidor de jogo (só o Terraria a suporta): defaults + o que
+        // o wizard mandou. Materializa-se no serverconfig.txt no provision().
+        if (appMeta.slug === 'terraria') {
+          config.terraria = fillTerraria(req.body.terraria);
+        }
         const id = newId();
         const ts = now();
         db.prepare(
@@ -776,7 +876,7 @@ export const servicesModule: AtlasModule = {
           name,
           provisionable ? 'installing' : 'running',
           appMeta.version,
-          JSON.stringify({ integrations, hostPort }),
+          JSON.stringify(config),
           req.user!.id,
           ts,
           ts,
@@ -981,6 +1081,107 @@ export const servicesModule: AtlasModule = {
             // provision recria E arranca; se estava parado, volta a parar.
             if (row.status === 'stopped') await stopContainer(cn).catch(() => {});
           }
+        }
+
+        const data = await view(getRow(row.id)!);
+        publish('services.changed', data);
+        return data;
+      },
+    );
+
+    // Definições de um servidor de jogo (Terraria). Guarda a config na BD (a
+    // fonte da verdade), materializa-a no serverconfig.txt do volume e reinicia
+    // o container para o servidor a reler. As definições "em quente" (max
+    // jogadores, password, motd) valem já; as "só à criação" (tamanho/dificuldade/
+    // nome do mundo) só num mundo novo — ver reset-world. Sem Docker (modelo),
+    // fica só guardada, e aplica-se quando houver runtime real.
+    r.patch(
+      '/services/:id/game',
+      {
+        schema: {
+          tags: ['services'],
+          summary: "Update a game server's settings",
+          params: z.object({ id: z.string() }),
+          body: terrariaConfigSchema,
+        },
+        preHandler: requirePermission('services:write'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        const appMeta = BY_SLUG.get(row.slug);
+        if (appMeta?.network !== 'game') return reply.code(400).send({ error: 'Not a game service' });
+
+        const cfg = parseConfig(row.config);
+        // O body é uma TerrariaConfig completa (o schema exige todos os campos e
+        // a UI manda sempre o conjunto todo), por isso substitui, não faz merge —
+        // fillTerraria só normaliza o `T | undefined` que a rota infere.
+        cfg.terraria = fillTerraria(req.body);
+        db.prepare('UPDATE services SET config = ?, updated_at = ? WHERE id = ?').run(
+          JSON.stringify(cfg),
+          now(),
+          row.id,
+        );
+
+        if (useDocker && appMeta.docker) {
+          const cn = containerName(row);
+          const ins = await inspectContainer(cn);
+          if (ins.exists) {
+            await seedTerrariaConfig(volumeName(row), cfg.terraria).catch((err) =>
+              app.log.error({ err, id: row.id }, 'services: reseed do serverconfig falhou'),
+            );
+            // Reiniciar para reler o serverconfig.txt (o entrypoint corre
+            // `TerrariaServer -config …` a cada arranque). Só se estava a correr.
+            if (ins.running)
+              await restartContainer(cn).catch((err) =>
+                app.log.error({ err, id: row.id }, 'services: restart após reconfig falhou'),
+              );
+          }
+        }
+
+        const data = await view(getRow(row.id)!);
+        publish('services.changed', data);
+        return data;
+      },
+    );
+
+    // Criar um mundo novo — apaga o mundo atual (destrutivo, daí services:manage,
+    // como desinstalar) e deixa o autocreate gerar um com o tamanho/dificuldade/
+    // nome atuais. Para o container ANTES de apagar (um servidor a correr regrava
+    // o mundo na saída) e volta a arrancá-lo se estava a correr.
+    r.post(
+      '/services/:id/reset-world',
+      {
+        schema: {
+          tags: ['services'],
+          summary: 'Create a fresh world (destroys the current one)',
+          params: z.object({ id: z.string() }),
+        },
+        preHandler: requirePermission('services:manage'),
+      },
+      async (req, reply) => {
+        const row = getRow(req.params.id);
+        if (!row) return reply.code(404).send({ error: 'Service not found' });
+        const appMeta = BY_SLUG.get(row.slug);
+        if (appMeta?.network !== 'game') return reply.code(400).send({ error: 'Not a game service' });
+
+        const cfg = parseConfig(row.config);
+        const terraria = cfg.terraria ?? TERRARIA_DEFAULTS;
+        if (useDocker && appMeta.docker) {
+          const cn = containerName(row);
+          const ins = await inspectContainer(cn);
+          const wasRunning = ins.running;
+          if (ins.exists && wasRunning) await stopContainer(cn).catch(() => {});
+          await resetTerrariaWorld(volumeName(row)).catch((err) =>
+            app.log.error({ err, id: row.id }, 'services: reset do mundo falhou'),
+          );
+          await seedTerrariaConfig(volumeName(row), terraria).catch((err) =>
+            app.log.error({ err, id: row.id }, 'services: reseed após reset falhou'),
+          );
+          if (ins.exists && wasRunning)
+            await startContainer(cn).catch((err) =>
+              app.log.error({ err, id: row.id }, 'services: start após reset falhou'),
+            );
         }
 
         const data = await view(getRow(row.id)!);

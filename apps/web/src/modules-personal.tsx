@@ -1,10 +1,11 @@
-import { FolderOpen, LayoutDashboard, LayoutGrid, MessageSquare, ShieldCheck, Users } from 'lucide-react';
+import { FolderOpen, Gamepad2, LayoutDashboard, LayoutGrid, MessageSquare, ShieldCheck, Users } from 'lucide-react';
 import { api } from './api';
 import { registerModule, type NavSubItem } from './registry';
 import { requestNavigate } from './shell/navigation';
 import { ChatView } from './views/ChatView';
 import { DashboardView } from './views/DashboardView';
 import { FilesView } from './views/FilesView';
+import { GameStationView } from './views/GameStationView';
 import { SecurityView } from './views/SecurityView';
 import { ServicesView } from './views/ServicesView';
 import { UsersView } from './views/UsersView';
@@ -52,6 +53,17 @@ export function registerPersonalModules(): void {
     // as disponíveis do catálogo (clicar abre a loja para instalar).
     loadSubItems: loadServiceSubItems,
     render: (id) => <ServicesView focusId={id} />,
+  });
+  // Game Station: o "Gaming Hub" — uma secção à parte que agrega os servidores
+  // de jogo instalados pela loja (apps network:'game', hoje o Terraria) e dá-lhes
+  // controlo dedicado (ligar/desligar, endereço para colar no jogo, mundo,
+  // jogadores, palavra-passe). Não instala nada — isso é o Services. Sempre
+  // presente (core), gated por services:read; desenha os próprios cartões.
+  registerModule({
+    key: 'game-station', label: 'Game Station', icon: Gamepad2, module: 'core', core: true,
+    permission: 'services:read', order: 55, rendersOwnCards: true,
+    paneSize: { width: 820, height: 660 },
+    render: () => <GameStationView />,
   });
   // Plataforma: segurança (acesso, limites, sessões, auditoria). Só quem tem
   // security:read (admin pelo '*', moderator em leitura — ver migração 0010).

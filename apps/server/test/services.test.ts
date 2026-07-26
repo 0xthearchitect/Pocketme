@@ -68,6 +68,132 @@ describe('Services — centro de aplicações', () => {
     expect(legacyGetsReverseProxy(undefined)).toBe(false);
   });
 
+  it('instalar o Terraria com config guarda-a e devolve-a', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const custom = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: {
+        slug: 'terraria',
+        name: 'Mundo Grande',
+        terraria: { worldSize: 3, difficulty: 1, worldName: 'Aventura', maxPlayers: 16, password: 'segredo', motd: 'Olá!' },
+      },
+    });
+    expect(custom.statusCode).toBe(201);
+    expect(custom.json().terraria).toEqual({
+      worldSize: 3,
+      difficulty: 1,
+      worldName: 'Aventura',
+      maxPlayers: 16,
+      password: 'segredo',
+      motd: 'Olá!',
+    });
+  });
+
+  it('os defaults do Terraria aparecem quando se instala sem config', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const install = await app.inject({
+      method: 'POST',
+      url: '/services',
+      headers: auth(token),
+      payload: { slug: 'terraria', name: 'Padrão' },
+    });
+    expect(install.statusCode).toBe(201);
+    expect(install.json().terraria).toEqual({
+      worldSize: 2,
+      difficulty: 0,
+      worldName: 'Pocketme',
+      maxPlayers: 8,
+      password: '',
+      motd: 'Welcome to a Pocketme Terraria server!',
+    });
+  });
+
+  it('PATCH /game atualiza a config (em quente e do mundo) e reflete-se no GET', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const id = (
+      await app.inject({
+        method: 'POST',
+        url: '/services',
+        headers: auth(token),
+        payload: { slug: 'terraria', name: 'Meu Mundo' },
+      })
+    ).json().id;
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/services/${id}/game`,
+      headers: auth(token),
+      payload: { worldSize: 1, difficulty: 2, worldName: 'Novo', maxPlayers: 4, password: 'pw', motd: 'MOTD' },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json().terraria.maxPlayers).toBe(4);
+
+    const got = (await app.inject({ method: 'GET', url: `/services/${id}`, headers: auth(token) })).json();
+    expect(got.terraria).toEqual({
+      worldSize: 1,
+      difficulty: 2,
+      worldName: 'Novo',
+      maxPlayers: 4,
+      password: 'pw',
+      motd: 'MOTD',
+    });
+  });
+
+  it('PATCH /game valida (worldSize fora do intervalo → 400) e recusa apps não-jogo', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const terrariaId = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'terraria', name: 'T' } })
+    ).json().id;
+    const forgejoId = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'forgejo', name: 'F' } })
+    ).json().id;
+
+    const bad = await app.inject({
+      method: 'PATCH',
+      url: `/services/${terrariaId}/game`,
+      headers: auth(token),
+      payload: { worldSize: 5, difficulty: 0, worldName: 'x', maxPlayers: 8, password: '', motd: '' },
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const notGame = await app.inject({
+      method: 'PATCH',
+      url: `/services/${forgejoId}/game`,
+      headers: auth(token),
+      payload: { worldSize: 2, difficulty: 0, worldName: 'x', maxPlayers: 8, password: '', motd: '' },
+    });
+    expect(notGame.statusCode).toBe(400);
+  });
+
+  it('reset-world responde ao admin e recusa quem só tem services:read', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const id = (
+      await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'terraria', name: 'T' } })
+    ).json().id;
+
+    const ok = await app.inject({ method: 'POST', url: `/services/${id}/reset-world`, headers: auth(token) });
+    expect(ok.statusCode).toBe(200);
+
+    // Um member só tem services:read: nem edita a config (write) nem cria mundo (manage).
+    const memberToken = await createUserAs(app, token, 'jogador', 'member');
+    const denyPatch = await app.inject({
+      method: 'PATCH',
+      url: `/services/${id}/game`,
+      headers: auth(memberToken),
+      payload: { worldSize: 2, difficulty: 0, worldName: 'x', maxPlayers: 8, password: '', motd: '' },
+    });
+    expect(denyPatch.statusCode).toBe(403);
+    const denyReset = await app.inject({ method: 'POST', url: `/services/${id}/reset-world`, headers: auth(memberToken) });
+    expect(denyReset.statusCode).toBe(403);
+  });
+
   it('arranca sem instâncias — a loja abre limpa', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
