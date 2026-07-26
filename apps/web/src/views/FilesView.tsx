@@ -447,6 +447,7 @@ export function FilesView(): JSX.Element {
   const parentId = crumbs[crumbs.length - 1]?.id ?? null;
   const write = me ? can(me, 'files:write') : false;
   const manage = me ? can(me, 'files:manage') : false;
+  const share = me ? can(me, 'files:share') : false;
   const canTouch = (item: FileItem): boolean => manage || (write && item.owner_id === me?.id);
 
   // Um clique fora do menu de ações fecha-o — sem isto só fechava clicando de
@@ -830,7 +831,7 @@ export function FilesView(): JSX.Element {
               <Share2 size={14} /> Share…
             </button>
           )}
-          {(item.kind === 'file' || item.size > 0) && (
+          {share && (item.kind === 'file' || item.size > 0) && (
             <button type="button" className="files-menu-item" onClick={() => { setMenuFor(null); setQuickShareFor(item); }}>
               <LinkIcon size={14} /> Quick share…
             </button>

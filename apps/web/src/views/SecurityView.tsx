@@ -835,6 +835,8 @@ const LIMIT_UNIT: Record<string, { label: string; factor: number }> = {
   'files.max_file_bytes': { label: 'MB', factor: 1024 * 1024 },
   'chat.max_message_bytes': { label: 'bytes', factor: 1 },
   'chat.rate_per_min': { label: '/min', factor: 1 },
+  'auth.max_sessions': { label: 'devices', factor: 1 },
+  'files.download_rate_per_min': { label: '/min', factor: 1 },
 };
 const unitOf = (key: string) => LIMIT_UNIT[key] ?? { label: '', factor: 1 };
 const toDisplay = (key: string, value: number | null): string =>

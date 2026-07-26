@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  clearFailedLogins,
   createUser,
   findUserByUsername,
   listRoles,
@@ -160,6 +161,8 @@ export function registerUserRoutes(app: FastifyInstance): void {
       if (!user) return reply.code(404).send({ error: 'User not found' });
       await setPassword(app.db, req.params.id, req.body.password);
       app.db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), req.params.id);
+      // Um reset por admin é também a saída de um lockout: destranca a conta.
+      clearFailedLogins(app.db, req.params.id);
       app.audit(req, 'user.password_reset', 'user', req.params.id);
       return { ok: true };
     },

@@ -17,7 +17,7 @@ export type LimitKind = 'bytes' | 'count' | 'rate';
 
 export interface LimitMeta {
   key: string;
-  module: 'files' | 'chat';
+  module: 'files' | 'chat' | 'auth';
   kind: LimitKind;
   label: string;
   /** Default quando nada foi configurado. null = ilimitado. */
@@ -54,6 +54,26 @@ export const CORE_LIMITS: LimitMeta[] = [
     kind: 'bytes',
     label: 'Maximum message size',
     default: 10_000,
+  },
+  {
+    // Teto de sessões ativas por utilizador. Ao logar-se num dispositivo novo,
+    // as sessões mais antigas acima do teto são revogadas (core/auth.ts →
+    // enforceSessionCap). null = sem teto.
+    key: 'auth.max_sessions',
+    module: 'auth',
+    kind: 'count',
+    label: 'Maximum active devices',
+    default: null,
+  },
+  {
+    // Downloads por minuto por utilizador (janela deslizante, como o rate do
+    // chat). Vale para /files/:id/download autenticado, não para o quick-share
+    // público por token. null = sem teto.
+    key: 'files.download_rate_per_min',
+    module: 'files',
+    kind: 'rate',
+    label: 'Downloads per minute',
+    default: null,
   },
 ];
 

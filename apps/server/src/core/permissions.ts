@@ -33,6 +33,7 @@ export const CORE_PERMISSIONS: PermissionMeta[] = [
 
   { key: 'files:read', module: 'files', label: 'View and download files' },
   { key: 'files:write', module: 'files', label: 'Upload, create and manage your own files' },
+  { key: 'files:share', module: 'files', label: 'Create public share links (quick share)' },
   { key: 'files:manage', module: 'files', label: 'Manage any user\'s files' },
 
   { key: 'services:read', module: 'services', label: 'Browse the store and view installed apps' },

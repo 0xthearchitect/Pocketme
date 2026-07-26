@@ -11,6 +11,7 @@ import type { Config } from '../core/config.js';
 import { newId, now, type DB } from '../core/db.js';
 import { canSeeFile, fileVisibility } from '../core/file-visibility.js';
 import { resolveLimit } from '../core/limits.js';
+import { allow } from '../core/ratelimit.js';
 import type { AtlasModule } from '../core/modules.js';
 import { localInterfaces } from '../core/system.js';
 import type { AuthUser } from '../core/types.js';
@@ -696,6 +697,13 @@ export const filesModule: AtlasModule = {
         if (!row) return reply.code(404).send({ error: 'File not found' });
         if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
 
+        // Teto de downloads/min por utilizador (secção de Segurança). Só na via
+        // autenticada — o quick-share público (/s/:token) não passa por aqui.
+        const rate = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.download_rate_per_min');
+        if (rate !== null && !allow(`files-dl:${req.user!.id}`, rate, 60_000)) {
+          return reply.code(429).send({ error: 'Too many downloads. Slow down a moment.' });
+        }
+
         return serveDownload(app, reply, row, req.headers.range, {
           id: req.user!.id,
           name: req.user!.displayName,
@@ -982,7 +990,7 @@ export const filesModule: AtlasModule = {
           summary: 'The active public download link for an item, if any',
           params: z.object({ id: z.string() }),
         },
-        preHandler: requirePermission('files:write'),
+        preHandler: requirePermission('files:share'),
       },
       async (req, reply) => {
         const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as
@@ -1005,7 +1013,7 @@ export const filesModule: AtlasModule = {
           params: z.object({ id: z.string() }),
           body: z.object({ ttl_hours: z.union([z.literal(1), z.literal(24), z.literal(168), z.literal(720)]) }),
         },
-        preHandler: requirePermission('files:write'),
+        preHandler: requirePermission('files:share'),
       },
       async (req, reply) => {
         const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as
@@ -1036,7 +1044,7 @@ export const filesModule: AtlasModule = {
       '/files/:id/quick-share',
       {
         schema: { tags: ['files'], summary: 'Revoke the public download link(s) for an item', params: z.object({ id: z.string() }) },
-        preHandler: requirePermission('files:write'),
+        preHandler: requirePermission('files:share'),
       },
       async (req, reply) => {
         const row = app.db.prepare(`SELECT ${COLUMNS} FROM files WHERE id = ? AND deleted_at IS NULL`).get(req.params.id) as

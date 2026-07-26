@@ -70,4 +70,12 @@ export const EMBEDDED_MIGRATIONS: EmbeddedMigration[] = [
     version: "0017_chat_reads",
     sql: "-- Não-lidas por canal: guarda até quando cada utilizador já leu cada canal.\n-- O contador de não-lidas é derivado (mensagens depois desta marca, de outros),\n-- não uma coluna — assim nunca fica dessincronizado do que há mesmo por ler.\nCREATE TABLE channel_reads (\n  user_id TEXT NOT NULL REFERENCES users(id),\n  channel_id TEXT NOT NULL REFERENCES channels(id),\n  last_read_at TEXT NOT NULL,\n  PRIMARY KEY (user_id, channel_id)\n);\n",
   },
+  {
+    version: "0018_login_lockout",
+    sql: "-- Lockout por conta: trava a força-bruta de passwords que o rate-limit por IP\n-- (Fastify, no /auth/login) não apanha quando o atacante roda de IP. Já se\n-- registava user.login_failed na auditoria; agora atua-se sobre ele.\n--\n--   failed_login_count — falhas consecutivas desde o último login com sucesso.\n--   locked_until       — ISO timestamp; enquanto > agora, o login é recusado\n--                        (429) sem sequer verificar a password. NULL = livre.\n--\n-- Um login com sucesso zera ambos (core/auth.ts → clearFailedLogins), e um\n-- reset de password por admin também desbloqueia — dá uma saída a quem se\n-- trancou fora sem ter de esperar o backoff.\nALTER TABLE users ADD COLUMN failed_login_count INTEGER NOT NULL DEFAULT 0;\nALTER TABLE users ADD COLUMN locked_until TEXT;\n",
+  },
+  {
+    version: "0019_files_share_permission",
+    sql: "-- Criar links públicos (quick-share) para fora do servidor deixa de vir\n-- agarrado ao files:write e passa a ser uma capacidade própria: files:share.\n--\n-- Motivo: o quick-share é a única forma de servir um ficheiro a quem NÃO tem\n-- conta (rota pública /s/:token/download), por isso expõe conteúdo para fora do\n-- servidor. Não é o mesmo que \"gerir os meus ficheiros\" — um member com\n-- files:write podia abrir um ficheiro ao exterior sem mais nada. Agora só o têm\n-- por omissão o admin (via '*') e o moderator; a um member concede-se caso a\n-- caso pelos overrides da secção de Segurança (user_permissions).\n--\n-- As rotas de quick-share (POST/GET/DELETE /files/:id/quick-share) passam a\n-- exigir files:share (src/modules/files.ts); a modificação do item em si\n-- continua a passar pelo canModify (dono ou files:manage).\nINSERT INTO role_permissions (role_id, permission) VALUES\n  ('role-moderator', 'files:share');\n",
+  },
 ];

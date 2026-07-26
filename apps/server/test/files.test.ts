@@ -104,6 +104,24 @@ describe('files: o centro de armazenamento', () => {
     expect(preview.headers['content-disposition']).toMatch(/inline/);
   });
 
+  it('limite files.download_rate_per_min trava os downloads em excesso', async () => {
+    const meId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json()
+      .id as string;
+    const set = await app.inject({
+      method: 'PUT',
+      url: `/users/${meId}/limits`,
+      headers: auth(token),
+      payload: { values: { 'files.download_rate_per_min': 2 } },
+    });
+    expect(set.statusCode).toBe(200);
+
+    const { id } = (await upload('r.txt', 'x')).json();
+    const dl = () => app.inject({ method: 'GET', url: `/files/${id}/download`, headers: auth(token) });
+    expect((await dl()).statusCode).toBe(200);
+    expect((await dl()).statusCode).toBe(200);
+    expect((await dl()).statusCode).toBe(429);
+  });
+
   it('download aceita o token pela query — <img>/<iframe> não mandam Authorization', async () => {
     const res = await upload('nota.txt', 'olá');
     const { id } = res.json();
@@ -444,6 +462,37 @@ describe('files: o centro de armazenamento', () => {
     expect(dl.headers['content-disposition']).toMatch(/publico\.txt/);
   });
 
+  it('só quem tem files:share cria links públicos — um member não, um moderator sim', async () => {
+    const member = await createUserAs(app, token, 'zoe', 'member');
+    const moder = await createUserAs(app, token, 'mod', 'moderator');
+
+    const memberFile = (await upload('meu.txt', 'x', {}, member)).json();
+    expect((await quickShare(memberFile.id, 24, member)).statusCode).toBe(403);
+
+    const modFile = (await upload('dele.txt', 'y', {}, moder)).json();
+    expect((await quickShare(modFile.id, 24, moder)).statusCode).toBe(201);
+  });
+
+  it('um override files:share deixa um member concreto criar links', async () => {
+    const member = await createUserAs(app, token, 'ted', 'member');
+    const tedId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(member) })).json()
+      .id as string;
+    const file = (await upload('t.txt', 'z', {}, member)).json();
+    expect((await quickShare(file.id, 24, member)).statusCode).toBe(403);
+
+    const grant = await app.inject({
+      method: 'PUT',
+      url: `/users/${tedId}/permissions`,
+      headers: auth(token),
+      payload: { overrides: [{ permission: 'files:share', effect: 'grant' }] },
+    });
+    expect(grant.statusCode).toBe(200);
+
+    // A permissão resolve-se a cada pedido (resolveToken → loadPermissions), por
+    // isso a mesma sessão já a tem — sem re-login.
+    expect((await quickShare(file.id, 24, member)).statusCode).toBe(201);
+  });
+
   it('o link de uma pasta desce compactado em .zip, sem login', async () => {
     const root = (await mkdir('bundle')).json();
     await upload('um.txt', 'primeiro', { parent_id: root.id });
@@ -463,7 +512,9 @@ describe('files: o centro de armazenamento', () => {
     const folder = (await mkdir('cofre', null, ana)).json();
     await upload('segredo.txt', 'shh', { parent_id: folder.id }, ana);
     await setPrivate(folder.id, true, ana);
-    const link = (await quickShare(folder.id, 24, ana)).json();
+    // O link é criado por quem tem files:share (o admin gere qualquer ficheiro);
+    // o que este teste prova é o download público ignorar o private, não quem cria.
+    const link = (await quickShare(folder.id, 24)).json();
 
     const dl = await app.inject({ method: 'GET', url: `/s/${tokenOf(link.url)}/download` });
     expect(dl.statusCode).toBe(200);

@@ -2,15 +2,20 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  clearFailedLogins,
   countUsers,
   createSession,
   createUser,
+  enforceSessionCap,
   findUserByUsername,
+  lockoutRemainingMs,
+  recordFailedLogin,
   requirePermission,
   revokeSession,
   setPassword,
   verifyPassword,
 } from '../auth.js';
+import { resolveLimit } from '../limits.js';
 import { now } from '../db.js';
 
 const credentialsSchema = z.object({
@@ -74,22 +79,61 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { username, password, device_name } = req.body;
       const user = findUserByUsername(app.db, username);
-      const ok = user && (await verifyPassword(user.password_hash, password));
+
+      // Conta trancada por falhas repetidas: recusa antes de tocar na password.
+      if (user) {
+        const remainingMs = lockoutRemainingMs(user);
+        if (remainingMs > 0) {
+          app.audit(req, 'user.login_locked', 'user', user.id, { username });
+          return reply.code(429).send({
+            error: 'Account temporarily locked after repeated failed logins',
+            retry_after_seconds: Math.ceil(remainingMs / 1000),
+          });
+        }
+      }
+
+      const ok = user ? await verifyPassword(user.password_hash, password) : false;
+
       if (!ok) {
-        app.audit(req, 'user.login_failed', 'user', undefined, { username });
+        if (user) {
+          const { failedCount, lockedUntil } = recordFailedLogin(app.db, user.id);
+          app.audit(req, 'user.login_failed', 'user', user.id, {
+            username,
+            failed_count: failedCount,
+            locked: lockedUntil != null,
+          });
+        } else {
+          app.audit(req, 'user.login_failed', 'user', undefined, { username });
+        }
         return reply.code(401).send({ error: 'Invalid credentials' });
       }
+
+      // ok === true só é possível com a conta encontrada (o dummy nunca dá ok).
+      const account = user!;
+      clearFailedLogins(app.db, account.id);
       const session = createSession(
         app.db,
-        user.id,
+        account.id,
         device_name ?? 'unknown',
         app.config.sessionTtlHours,
       );
-      app.audit(req, 'user.login', 'user', user.id, { session_id: session.sessionId });
+      // Teto de dispositivos: revoga as sessões mais antigas acima do limite,
+      // deixando entrar sempre a que acabou de ser criada.
+      enforceSessionCap(
+        app.db,
+        account.id,
+        resolveLimit(app.db, account.id, account.role_id, 'auth.max_sessions'),
+      );
+      app.audit(req, 'user.login', 'user', account.id, { session_id: session.sessionId });
       return {
         token: session.token,
         expires_at: session.expiresAt,
-        user: { id: user.id, username: user.username, display_name: user.display_name, role: user.role_name },
+        user: {
+          id: account.id,
+          username: account.username,
+          display_name: account.display_name,
+          role: account.role_name,
+        },
       };
     },
   );
@@ -179,6 +223,13 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         return reply.code(403).send({ error: 'Current password is incorrect' });
       }
       await setPassword(app.db, req.user!.id, req.body.new_password);
+      // Mudar a própria password desliga os outros dispositivos (mantém este):
+      // quem muda a password por suspeitar de compromisso conta com isso.
+      app.db
+        .prepare(
+          'UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL',
+        )
+        .run(now(), req.user!.id, req.user!.sessionId);
       app.audit(req, 'profile.password_change', 'user', req.user!.id);
       return { ok: true };
     },
