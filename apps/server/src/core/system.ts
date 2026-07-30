@@ -39,6 +39,10 @@ export interface SystemInfo {
     mdnsName: string;
     /** IPv4 por onde a máquina é alcançável (sem pontes de contentores). */
     interfaces: { name: string; address: string }[];
+    /** HTTPS local ligado? (terminador TLS em 127.0.0.1:httpsPort, para apps
+     * como o Vaultwarden que exigem https). */
+    httpsEnabled: boolean;
+    httpsPort: number;
   };
   server: {
     edition: string;

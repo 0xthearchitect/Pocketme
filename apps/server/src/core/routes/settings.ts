@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requirePermission } from '../auth.js';
 import { effectiveMdnsName, writeMdnsName } from '../mdns.js';
+import { HTTPS_PORT, isHttpsEnabled, writeHttpsEnabled } from '../tls.js';
 
 /**
  * Definições do servidor/máquina (chave/valor na tabela `settings`, já criada
@@ -37,6 +38,26 @@ export function registerSettingsRoutes(app: FastifyInstance): void {
       app.mdns.current?.announce();
       app.audit(req, 'settings.mdns', 'settings', 'mdns.name', { name: req.body.name });
       return { name: effectiveMdnsName(app.db) };
+    },
+  );
+
+  r.put(
+    '/settings/https',
+    {
+      schema: {
+        tags: ['meta'],
+        summary: 'Enable/disable the local HTTPS terminator (for apps that require it)',
+        body: z.object({ enabled: z.boolean() }),
+      },
+      preHandler: requirePermission('storage:manage'),
+    },
+    async (req) => {
+      writeHttpsEnabled(app.db, req.body.enabled);
+      // Liga/desliga ao vivo. `refresh` só existe no servidor a sério (main.ts);
+      // num teste é undefined → só persiste a setting, sem abrir sockets TLS.
+      await app.https.refresh?.();
+      app.audit(req, 'settings.https', 'settings', 'https.enabled', { enabled: req.body.enabled });
+      return { enabled: isHttpsEnabled(app.db), port: HTTPS_PORT };
     },
   );
 }

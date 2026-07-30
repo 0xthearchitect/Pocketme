@@ -1,6 +1,7 @@
 import { Check, Copy, Globe, Monitor, Smartphone, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, can, getServerUrl, type Me } from '../api';
+import { isTauri, trustLocalCa, untrustLocalCa } from '../desktop/tauri';
 import { formatBytes, GIB } from '../format';
 
 /**
@@ -365,6 +366,108 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
   );
 }
 
+/**
+ * HTTPS local, opcional. Algumas apps do Services (Vaultwarden) só funcionam
+ * sobre https — este interruptor arranca um terminador TLS em 127.0.0.1, e essas
+ * apps abrem no browser por esse endereço https. É da máquina (storage:manage).
+ */
+function HttpsSection(): JSX.Element {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [port, setPort] = useState(8723);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // Confiança da CA local no browser (só faz sentido no desktop/Tauri).
+  const [caBusy, setCaBusy] = useState(false);
+  const [caMsg, setCaMsg] = useState('');
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const sys = await api<{ network: { httpsEnabled: boolean; httpsPort: number } }>('GET', '/system');
+        setEnabled(sys.network.httpsEnabled);
+        setPort(sys.network.httpsPort);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    })();
+  }, []);
+
+  const toggle = async (): Promise<void> => {
+    if (enabled === null) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api<{ enabled: boolean; port: number }>('PUT', '/settings/https', { enabled: !enabled });
+      setEnabled(res.enabled);
+      setPort(res.port);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runCa = async (fn: () => Promise<string>): Promise<void> => {
+    setCaBusy(true);
+    setCaMsg('');
+    setError('');
+    try {
+      setCaMsg(await fn());
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setCaBusy(false);
+    }
+  };
+
+  return (
+    <Section title="HTTPS" hint="Some apps (like Vaultwarden) require a secure connection. Turn this on to open them over local HTTPS in your browser.">
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="settings-row">
+        <span>Local HTTPS{enabled ? ` · https://127.0.0.1:${port}` : ''}</span>
+        <button
+          type="button"
+          className={`btn${enabled ? ' primary' : ''}`}
+          disabled={busy || enabled === null}
+          onClick={() => void toggle()}
+        >
+          {enabled === null ? '…' : enabled ? 'On' : 'Off'}
+        </button>
+      </div>
+      <p className="settings-sub">
+        Runs a local TLS endpoint on <code>127.0.0.1</code> so apps that need HTTPS (e.g. Vaultwarden's web
+        vault) work — reachable only from this computer.
+      </p>
+
+      {enabled && isTauri() && (
+        <>
+          <div className="settings-row">
+            <span>Trust certificate in your browser</span>
+            <span className="settings-actions">
+              <button type="button" className="btn primary" disabled={caBusy} onClick={() => void runCa(trustLocalCa)}>
+                {caBusy ? '…' : 'Trust'}
+              </button>
+              <button type="button" className="btn" disabled={caBusy} onClick={() => void runCa(untrustLocalCa)}>
+                Remove
+              </button>
+            </span>
+          </div>
+          {caMsg && <p className="settings-sub">{caMsg}</p>}
+          <p className="settings-sub">
+            Adds Pocketme's local certificate authority to your browser's trust store (just for you, no admin
+            needed) so these apps open with no certificate warning. Removable any time. After trusting, fully quit
+            and reopen your browser.
+          </p>
+        </>
+      )}
+    </Section>
+  );
+}
+
 export function SettingsView({ me }: { me: Me }): JSX.Element {
   return (
     <div className="settings">
@@ -373,6 +476,9 @@ export function SettingsView({ me }: { me: Me }): JSX.Element {
 
       {/* Endereços do servidor: quem configura outros dispositivos é o admin. */}
       {can(me, 'dashboard:read') && <ServerAddressSection me={me} />}
+
+      {/* HTTPS local (para apps como o Vaultwarden): é da máquina (admin). */}
+      {can(me, 'storage:manage') && <HttpsSection />}
 
       <Section title="About">
         <div className="settings-row">

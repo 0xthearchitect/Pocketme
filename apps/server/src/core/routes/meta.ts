@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { countUsers, requirePermission } from '../auth.js';
 import { effectiveMdnsName } from '../mdns.js';
+import { HTTPS_PORT, isHttpsEnabled } from '../tls.js';
 import { localInterfaces, processCpuUsage, type SystemInfo } from '../system.js';
 
 /** Janela de medição do CPU: curta para o pedido não arrastar, longa que chegue
@@ -47,7 +48,13 @@ export function registerMetaRoutes(app: FastifyInstance): void {
         },
         memory: { used: process.memoryUsage().rss, total: os.totalmem() },
         storage: disk.disk === null ? null : { used: disk.used, total: disk.limit ?? disk.disk },
-        network: { hostname: os.hostname(), mdnsName: effectiveMdnsName(app.db), interfaces: localInterfaces() },
+        network: {
+          hostname: os.hostname(),
+          mdnsName: effectiveMdnsName(app.db),
+          interfaces: localInterfaces(),
+          httpsEnabled: isHttpsEnabled(app.db),
+          httpsPort: HTTPS_PORT,
+        },
         server: {
           edition: app.config.edition,
           uptime: Math.round(process.uptime()),

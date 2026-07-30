@@ -146,6 +146,12 @@
 
 .svc-inst-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .svc-update-note { margin: 0; font-size: var(--fs-sm); color: var(--warn); }
+/* Dica no lugar do Open quando uma app exige HTTPS e ele está desligado. */
+.svc-https-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-sm); color: var(--text-dim);
+}
+.svc-https-hint svg { color: var(--warn); }
 
 /* ---------- pill de estado ---------- */
 .svc-pill {

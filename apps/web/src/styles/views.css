@@ -585,6 +585,8 @@
 .settings-row strong { display: block; font-weight: 600; }
 /* Explicação por baixo do nome da opção — presente, mas nunca a competir. */
 .settings-sub { display: block; color: var(--text-dim); font-size: var(--fs-sm); margin-top: 2px; }
+/* Grupo de botões numa settings-row (ex.: Confiar / Remover a CA local). */
+.settings-actions { display: inline-flex; gap: var(--space-2); }
 .settings-value { color: var(--text-dim); font-weight: 500; text-align: right; word-break: break-all; }
 
 /* Quanto do computador o Pocketme pode ocupar. A barra mede-o contra o teto

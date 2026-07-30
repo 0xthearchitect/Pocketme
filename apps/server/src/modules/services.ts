@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { hasPermission, requirePermission } from '../core/auth.js';
 import { newId, now, type DB } from '../core/db.js';
 import type { AtlasModule } from '../core/modules.js';
+import { HTTPS_PORT, isHttpsEnabled } from '../core/tls.js';
 import {
   containerStats,
   dockerAvailable,
@@ -51,6 +52,8 @@ export const CATEGORIES: Category[] = [
   { id: 'development', label: 'Development', icon: '💻' },
   { id: 'media', label: 'Media', icon: '🎬' },
   { id: 'games', label: 'Games', icon: '🎮' },
+  { id: 'productivity', label: 'Productivity', icon: '✉️' },
+  { id: 'security', label: 'Security', icon: '🔒' },
 ];
 
 export interface CatalogApp {
@@ -75,6 +78,21 @@ export interface CatalogApp {
    * vez do "Open", e exige a integração public-access para ser alcançável.
    */
   network?: 'web' | 'game';
+  /**
+   * Manter o prefixo `/services/:id/app` no caminho reenviado ao container, em
+   * vez de o remover (o default). Só para apps que montam as rotas DEBAIXO do
+   * sub-path quando recebem o caminho completo — o Vaultwarden (DOMAIN com
+   * sub-path) devolve 404 em `/` se o prefixo for removido. Ver keepPrefix em
+   * service-proxy.ts.
+   */
+  proxyKeepsPrefix?: boolean;
+  /**
+   * A app exige HTTPS para funcionar (o web vault do Vaultwarden: o SDK do
+   * Bitwarden recusa URLs http). O "Open" destas só está disponível com o HTTPS
+   * ligado nas Definições, e abre numa janela segura da app (ver open_secure_window
+   * no desktop) em vez do browser do sistema. Sem HTTPS a UI mostra uma dica.
+   */
+  requiresHttps?: boolean;
   /** Porta que a app serve no host — de onde se compõe o URL para o botão Open.
    *  Modelado por agora (sem container real à escuta); ver 0012_services.sql. */
   port?: number;
@@ -223,6 +241,100 @@ export const SERVICE_CATALOG: CatalogApp[] = [
       'Run a dedicated Terraria server for you and your friends — your own persistent world, always on. Turn on Public Access and share the connection address; players join from Multiplayer → Join via IP. The world lives on your server and survives restarts and updates. Powered by TShock, so the Game Station shows who is online in real time.',
     tags: ['game', 'multiplayer', 'sandbox', 'tshock'],
     changelog: 'TShock server 1.4.5.6 (TShock 6.1.0) — adds live player count in the Game Station.',
+  },
+  {
+    slug: 'roundcube',
+    name: 'Roundcube',
+    icon: '✉️',
+    category: 'productivity',
+    featured: true,
+    tagline: 'Your email, in your pocket',
+    author: 'The Roundcube Dev Team',
+    license: 'GPL-3.0',
+    // A `version` é a TAG da imagem. Usamos a variante `-apache`: serve sozinha
+    // na porta 80 (as `-fpm` precisavam de um servidor web à frente). Ver
+    // roundcube/roundcubemail-docker.
+    version: '1.7.2-apache',
+    website: 'https://roundcube.net',
+    port: 80,
+    singleton: true,
+    docker: {
+      image: 'roundcube/roundcubemail',
+      port: 80,
+      // Só a BD SQLite (metadados de conta, contactos, preferências) precisa de
+      // persistir — a app em si vem na imagem. Modelo de um-volume só, como as
+      // outras apps. As credenciais de email NÃO ficam aqui: o Roundcube é um
+      // cliente, autentica-se ao IMAP a cada sessão do utilizador.
+      volumePath: '/var/roundcube/db',
+      // Defaults para Gmail — o utilizador entra no ecrã de login do Roundcube
+      // com o endereço Gmail + uma App Password do Google (o login por password
+      // normal está bloqueado em contas com 2FA). Para outro fornecedor de
+      // email, mudam-se estes hosts (por agora fixos; uma configuração por
+      // instalação, ao estilo do Terraria, é uma extensão futura). O prefixo
+      // ssl://tls:// liga IMAPS(993)/STARTTLS(587).
+      env: {
+        ROUNDCUBEMAIL_DB_TYPE: 'sqlite',
+        ROUNDCUBEMAIL_DEFAULT_HOST: 'ssl://imap.gmail.com',
+        ROUNDCUBEMAIL_DEFAULT_PORT: '993',
+        ROUNDCUBEMAIL_SMTP_SERVER: 'tls://smtp.gmail.com',
+        ROUNDCUBEMAIL_SMTP_PORT: '587',
+      },
+    },
+    description:
+      'A clean, fast webmail client for your existing email accounts — read, write and organize your Gmail (or any IMAP mailbox) right inside your pocket. Set up with a Google App Password and your inbox is one click away, no browser tab needed. Your messages stay on your provider; Roundcube just gives you a nicer window into them.',
+    // Sem 'files': um cliente de webmail não tem uma pasta de ficheiros do
+    // utilizador para partilhar (os anexos são estado interno). Atrás do
+    // reverse-proxy autenticado, como o Forgejo — ver ROUNDCUBEMAIL_REQUEST_PATH
+    // injetado em provision().
+    tags: ['email', 'webmail', 'imap', 'gmail'],
+    integrations: ['dashboard', 'reverse-proxy'],
+    addsPage: { label: 'Mail', icon: '✉️' },
+    changelog: 'Roundcube 1.7.2 — first release in the Pocketme store.',
+  },
+  {
+    slug: 'vaultwarden',
+    name: 'Vaultwarden',
+    icon: '🔐',
+    category: 'security',
+    featured: true,
+    tagline: 'Your passwords, on your server',
+    author: 'dani-garcia',
+    license: 'AGPL-3.0',
+    version: '1.37.0',
+    website: 'https://github.com/dani-garcia/vaultwarden',
+    port: 80,
+    singleton: true,
+    // O Vaultwarden monta as rotas debaixo do sub-path do DOMAIN — o proxy tem
+    // de lhe entregar o caminho completo, senão dá 404 em `/`.
+    proxyKeepsPrefix: true,
+    // O web vault não corre sobre http (SDK do Bitwarden + Web Crypto) — precisa
+    // do HTTPS ligado e abre numa janela segura da app. Ver core/tls.ts.
+    requiresHttps: true,
+    docker: {
+      image: 'vaultwarden/server',
+      // O Vaultwarden serve HTTP na 80 dentro do container (Rocket, ROCKET_PORT
+      // default 80). Como a 80 é privilegiada, o host-port cai em ≥1024 —
+      // ver o clamp em findFreePort (docker.ts).
+      port: 80,
+      // Toda a base (db.sqlite3, anexos, rsa_key, config) vive em /data. Modelo
+      // de um-volume só, como as outras apps.
+      volumePath: '/data',
+      env: {
+        // Notificações em tempo real (sync entre dispositivos) via WebSocket —
+        // o reverse-proxy do Services já faz bridge de upgrades WS.
+        WEBSOCKET_ENABLED: 'true',
+        // Deixa criar a primeira conta no ecrã de registo do Vaultwarden. É
+        // seguro por omissão: o container está preso ao loopback e o único
+        // caminho até ele é o proxy autenticado do Pocketme (services:read).
+        SIGNUPS_ALLOWED: 'true',
+      },
+    },
+    description:
+      'A self-hosted Bitwarden-compatible password manager — your logins, cards and notes, encrypted on your own server instead of someone else\'s cloud. Works with the official Bitwarden browser extensions and mobile apps: point them at this server. Create your account on first open and your vault is yours alone.',
+    tags: ['passwords', 'security', 'bitwarden', 'vault'],
+    integrations: ['dashboard', 'reverse-proxy'],
+    addsPage: { label: 'Vault', icon: '🔐' },
+    changelog: 'Vaultwarden 1.37.0 — first release in the Pocketme store.',
   },
 ];
 
@@ -496,6 +608,9 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     // 'web' (Open pelo proxy HTTP) ou 'game' (endereço TCP host:porta direto) —
     // o frontend usa-o para mostrar o cartão de ligação certo. Ver CatalogApp.
     network: app?.network ?? 'web',
+    // A app exige HTTPS (Vaultwarden) — o frontend gate o "Open" à setting
+    // https.enabled e abre-a numa janela segura da app em vez do browser.
+    requiresHttps: !!app?.requiresHttps,
     // Estado das duas integrações de rede, para a UI as mostrar e alternar.
     // publicAccess=true → o container está exposto na LAN (0.0.0.0), sem login;
     // reverseProxy=true → alcançável pelo proxy autenticado do Pocketme.
@@ -821,6 +936,25 @@ export const servicesModule: AtlasModule = {
         ...(d.env ?? {}),
         GITEA__server__ROOT_URL: `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`,
       };
+      // O Roundcube também corre atrás do reverse-proxy num sub-path por
+      // instância. Ao contrário do Jellyfin (que precisava de seeding no volume),
+      // tem uma env var nativa para isto: gera todos os links já prefixados e o
+      // proxy remove o prefixo antes de reencaminhar. Sem `git` ou ROOT_URL —
+      // é só o caminho, não o URL completo (defaults a `/`).
+      if (row.slug === 'roundcube') {
+        env.ROUNDCUBEMAIL_REQUEST_PATH = `/services/${row.id}/app/`;
+      }
+      // O Vaultwarden usa o DOMAIN para compor URLs absolutos (o vault web, os
+      // links de WebAuthn/anexos) — como o ROOT_URL do Forgejo, leva o sub-path.
+      // Com o HTTPS ligado, aponta para o terminador TLS (https://127.0.0.1:8723)
+      // — o único esquema que o SDK do Bitwarden aceita; senão fica em http (a
+      // app só é utilizável com o HTTPS ligado, mas não rejeitamos a instalação).
+      // Alternar o HTTPS obriga a reparar o Vaultwarden para reescrever o DOMAIN.
+      if (row.slug === 'vaultwarden') {
+        env.DOMAIN = isHttpsEnabled(db)
+          ? `https://127.0.0.1:${HTTPS_PORT}/services/${row.id}/app`
+          : `http://127.0.0.1:${app.config.port}/services/${row.id}/app`;
+      }
       // Terraria/TShock: WORLD_FILENAME diz-lhe qual mundo carregar/criar (sem
       // isto cai no prompt interativo "Choose World" e nunca serve); as flags
       // -autocreate/-worldname/-difficulty criam o mundo na primeira vez.
@@ -888,6 +1022,10 @@ export const servicesModule: AtlasModule = {
         const cfg = parseConfig(row.config);
         if (!isProxied(cfg)) return null;
         return cfg.hostPort ?? null;
+      },
+      keepPrefix: (id) => {
+        const row = getRow(id);
+        return row ? BY_SLUG.get(row.slug)?.proxyKeepsPrefix === true : false;
       },
     });
 

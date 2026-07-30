@@ -59,6 +59,16 @@ export interface ServiceProxyDeps {
   /** A porta de loopback de uma instância, ou null se não for reencaminhável
    *  (sem Docker, sem container, ou id desconhecido). */
   targetPort: (id: string) => number | null;
+  /**
+   * Se o prefixo `/services/:id/app` deve ser MANTIDO no caminho reenviado ao
+   * upstream (em vez de removido, o comportamento por omissão). O contrato-base
+   * é remover: a app serve no seu root e só gera links prefixados (Forgejo via
+   * ROOT_URL, Roundcube via REQUEST_PATH). Mas algumas apps montam mesmo as
+   * rotas DEBAIXO do sub-path quando lhes damos o caminho completo (Vaultwarden
+   * com DOMAIN a incluir o sub-path) — a essas o strip dava 404, porque não têm
+   * rota em `/`. Devolve true para essas. Ver `proxyKeepsPrefix` no catálogo.
+   */
+  keepPrefix?: (id: string) => boolean;
 }
 
 /**
@@ -121,7 +131,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
         }
       }
 
-      const target = `http://127.0.0.1:${port}/${wildcard}${search}`;
+      const prefix = deps.keepPrefix?.(id) ? `${PREFIX.slice(1)}/${id}/app/` : '';
+      const target = `http://127.0.0.1:${port}/${prefix}${wildcard}${search}`;
 
       // Cabeçalhos: tudo menos host, hop-by-hop e o nosso cookie de auth (a app
       // upstream não tem nada que ver com ele).
@@ -219,7 +230,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
 
       const wildcard = (req.params as Record<string, string>)['*'] ?? '';
       const search = stripToken(req.raw.url ?? '');
-      const target = `ws://127.0.0.1:${port}/${wildcard}${search}`;
+      const prefix = deps.keepPrefix?.(id) ? `${PREFIX.slice(1)}/${id}/app/` : '';
+      const target = `ws://127.0.0.1:${port}/${prefix}${wildcard}${search}`;
 
       // Cabeçalhos repassados ao handshake do upstream: os mesmos critérios do
       // HTTP (fora host/hop-by-hop e o nosso cookie de auth). Os sec-websocket-*

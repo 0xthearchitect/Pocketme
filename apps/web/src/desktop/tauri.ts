@@ -92,3 +92,21 @@ export async function openExternal(url: string): Promise<void> {
   const { open } = await import('@tauri-apps/plugin-shell');
   await open(url);
 }
+
+/**
+ * Confia (ou remove a confiança) na CA local do Pocketme na store do browser do
+ * utilizador — para as apps HTTPS (Vaultwarden) abrirem sem aviso de certificado.
+ * Corre o comando de trust por SO (comando Rust). Devolve a mensagem de resultado
+ * (ex.: "restart your browser"); lança em erro. Fora do Tauri não faz sentido.
+ */
+export async function trustLocalCa(): Promise<string> {
+  if (!isTauri()) throw new Error('Only available in the desktop app.');
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<string>('trust_local_ca');
+}
+
+export async function untrustLocalCa(): Promise<string> {
+  if (!isTauri()) throw new Error('Only available in the desktop app.');
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<string>('untrust_local_ca');
+}

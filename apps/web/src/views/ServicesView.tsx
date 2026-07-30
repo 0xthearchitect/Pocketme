@@ -16,6 +16,7 @@ import {
   House,
   Image as ImageIcon,
   type LucideIcon,
+  Mail,
   Play,
   RotateCw,
   Search,
@@ -29,7 +30,15 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { api, can, serviceConnectAddress, serviceDirectUrl, serviceProxyUrl, type Me } from '../api';
+import {
+  api,
+  can,
+  serviceConnectAddress,
+  serviceDirectUrl,
+  serviceProxyUrl,
+  serviceSecureUrl,
+  type Me,
+} from '../api';
 import { AppLogo } from '../appLogos';
 import {
   difficultyLabel,
@@ -77,6 +86,9 @@ interface Installed {
   /** 'web' = app HTTP (botão Open pelo proxy); 'game' = servidor TCP alcançável
    *  por endereço host:porta direto (Terraria). Ver o campo `network` no servidor. */
   network: 'web' | 'game';
+  /** A app exige HTTPS (Vaultwarden) — o Open abre numa janela segura da app e
+   *  só está disponível com o HTTPS ligado nas Definições. */
+  requiresHttps: boolean;
   /** Alcançável pelo proxy autenticado do Pocketme (integração reverse-proxy). */
   reverseProxy: boolean;
   /** Exposto diretamente na LAN (0.0.0.0), sem login (integração public-access). */
@@ -139,6 +151,12 @@ interface Runtime {
 
 type Tab = 'store' | 'installed' | 'updates' | 'categories' | 'runtime';
 
+/** Estado do HTTPS local (GET /system) — para o Open das apps que o exigem. */
+interface HttpsInfo {
+  enabled: boolean;
+  port: number;
+}
+
 // Só as integrações reais — cada uma tem efeito de verdade no código (ver o
 // comentário de INTEGRATIONS_ALL no servidor). As decorativas (AI, Search,
 // Backups, Notifications, Mobile) foram removidas: eram checkboxes sem
@@ -156,6 +174,7 @@ const INTEGRATION_LABELS: Record<string, string> = {
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
   ai: Bot,
   development: Code2,
+  productivity: Mail,
   photos: ImageIcon,
   media: Clapperboard,
   games: Gamepad2,
@@ -181,6 +200,8 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
   const [tab, setTab] = useState<Tab>('store');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [installed, setInstalled] = useState<Installed[]>([]);
+  // HTTPS local (para apps como o Vaultwarden que o exigem) — de GET /system.
+  const [https, setHttps] = useState<HttpsInfo>({ enabled: false, port: 8723 });
   const [query, setQuery] = useState('');
   const [storeCategory, setStoreCategory] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -202,11 +223,13 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
       api<Me>('GET', '/auth/me'),
       api<Catalog>('GET', '/services/catalog'),
       api<Installed[]>('GET', '/services'),
+      api<{ network: { httpsEnabled: boolean; httpsPort: number } }>('GET', '/system'),
     ])
-      .then(([m, c, inst]) => {
+      .then(([m, c, inst, sys]) => {
         setMe(m);
         setCatalog(c);
         setInstalled(inst);
+        setHttps({ enabled: sys.network.httpsEnabled, port: sys.network.httpsPort });
       })
       .catch((e) => setError((e as Error).message));
   }, []);
@@ -322,6 +345,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
           <InstalledTab
             installed={installed}
             canWrite={canWrite}
+            https={https}
             onOpen={(id) => setOpenInstalledId(id)}
             onGotoStore={() => setTab('store')}
             onChanged={loadInstalled}
@@ -345,6 +369,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
           id={openInstalledId}
           canWrite={canWrite}
           canManage={canManage}
+          https={https}
           onClose={() => setOpenInstalledId(null)}
           onChanged={loadInstalled}
           onUninstalled={() => {
@@ -505,15 +530,49 @@ function AppCard({
 
 // ── Installed ────────────────────────────────────────────────────────────────
 
+/**
+ * Como abrir uma app do Services, sempre no browser do sistema. Normal (web) →
+ * URL http do proxy autenticado. Exige HTTPS (Vaultwarden) → URL https do
+ * terminador TLS local (o browser mostra o aviso do certificado auto-assinado
+ * uma vez — é localhost/a máquina do dono), mas só com o HTTPS ligado nas
+ * Definições; desligado devolve `needsHttps` para a UI mostrar a dica em vez do
+ * botão Open. (O vault do Bitwarden é uma SPA pesada que o webview embebido
+ * WebKitGTK não renderiza de forma fiável — o Chrome/Blink abre-a bem.)
+ */
+function openHandler(
+  svc: Pick<Installed, 'openPath' | 'name' | 'requiresHttps'>,
+  https: HttpsInfo,
+): { run: () => void; needsHttps: false } | { run: null; needsHttps: true } {
+  if (svc.requiresHttps) {
+    if (!https.enabled) return { run: null, needsHttps: true };
+    const secure = serviceSecureUrl(svc.openPath, https.port);
+    return {
+      run: () => {
+        if (secure) void openExternal(secure);
+      },
+      needsHttps: false,
+    };
+  }
+  const url = serviceProxyUrl(svc.openPath);
+  return {
+    run: () => {
+      if (url) void openExternal(url);
+    },
+    needsHttps: false,
+  };
+}
+
 function InstalledTab({
   installed,
   canWrite,
+  https,
   onOpen,
   onGotoStore,
   onChanged,
 }: {
   installed: Installed[];
   canWrite: boolean;
+  https: HttpsInfo;
   onOpen: (id: string) => void;
   onGotoStore: () => void;
   onChanged: () => Promise<void>;
@@ -530,7 +589,7 @@ function InstalledTab({
   return (
     <div className="svc-grid installed">
       {installed.map((s) => (
-        <InstalledCard key={s.id} svc={s} canWrite={canWrite} onOpen={() => onOpen(s.id)} onChanged={onChanged} />
+        <InstalledCard key={s.id} svc={s} canWrite={canWrite} https={https} onOpen={() => onOpen(s.id)} onChanged={onChanged} />
       ))}
     </div>
   );
@@ -539,18 +598,22 @@ function InstalledTab({
 function InstalledCard({
   svc,
   canWrite,
+  https,
   onOpen,
   onChanged,
 }: {
   svc: Installed;
   canWrite: boolean;
+  https: HttpsInfo;
   onOpen: () => void;
   onChanged: () => Promise<void>;
 }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const running = svc.status === 'running';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
-  const url = serviceProxyUrl(svc.openPath);
+  // Apps que exigem HTTPS (Vaultwarden): o Open abre numa janela segura da app
+  // pelo terminador TLS local, e só existe com o HTTPS ligado nas Definições.
+  const secureOpen = openHandler(svc, https);
   // Serviço de jogo: em vez do Open HTTP, o que interessa é o endereço TCP para
   // colar no cliente — só quando corre E está exposto na LAN (public-access).
   const connectAddr = svc.network === 'game' && running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
@@ -591,16 +654,21 @@ function InstalledCard({
       )}
 
       <div className="svc-inst-actions">
-        {url && svc.network !== 'game' && (
+        {svc.openPath && svc.network !== 'game' && !secureOpen.needsHttps && (
           <button
             type="button"
             className="btn sm primary"
             disabled={!running}
             title={running ? 'Open the app (protected — through Pocketme)' : 'Start the app to open it'}
-            onClick={() => void openExternal(url)}
+            onClick={() => secureOpen.run?.()}
           >
             <ExternalLink size={13} aria-hidden /> Open
           </button>
+        )}
+        {svc.network !== 'game' && secureOpen.needsHttps && (
+          <span className="svc-https-hint" title="This app needs HTTPS. Turn it on in Settings.">
+            <ShieldCheck size={13} aria-hidden /> Enable HTTPS in Settings
+          </span>
         )}
         {connectAddr && (
           <button
@@ -811,6 +879,7 @@ function ServiceDetail({
   id,
   canWrite,
   canManage,
+  https,
   onClose,
   onChanged,
   onUninstalled,
@@ -818,6 +887,7 @@ function ServiceDetail({
   id: string;
   canWrite: boolean;
   canManage: boolean;
+  https: HttpsInfo;
   onClose: () => void;
   onChanged: () => Promise<void>;
   onUninstalled: () => void;
@@ -919,6 +989,9 @@ function ServiceDetail({
   // a correr E exposto na LAN (public-access).
   const isGame = svc?.network === 'game';
   const connectAddr = svc && isGame && running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
+  // Apps que exigem HTTPS (Vaultwarden): janela segura da app, só com o HTTPS
+  // ligado nas Definições; senão a UI mostra a dica em vez do Open.
+  const secureOpen = svc ? openHandler(svc, https) : null;
 
   return (
     <Overlay onClose={onClose}>
@@ -978,18 +1051,23 @@ function ServiceDetail({
           )}
 
           <div className="svc-detail-actions">
-            {url && !isGame && (
+            {svc?.openPath && !isGame && secureOpen && !secureOpen.needsHttps && (
               <button
                 type="button"
                 className="btn primary"
                 disabled={!running}
                 title={running ? 'Open the app (protected — through Pocketme)' : 'Start the app to open it'}
-                onClick={() => void openExternal(url)}
+                onClick={() => secureOpen.run?.()}
               >
                 <ExternalLink size={14} aria-hidden /> Open
               </button>
             )}
-            {directUrl && !url && !isGame && (
+            {!isGame && secureOpen?.needsHttps && (
+              <span className="svc-https-hint" title="This app needs HTTPS. Turn it on in Settings.">
+                <ShieldCheck size={14} aria-hidden /> Enable HTTPS in Settings
+              </span>
+            )}
+            {directUrl && !url && !isGame && !svc?.requiresHttps && (
               <button
                 type="button"
                 className="btn primary"

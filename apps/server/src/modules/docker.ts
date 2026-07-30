@@ -214,10 +214,17 @@ function parseSize(text: string): number {
  * host (o 3000 costuma estar ocupado).
  */
 export async function findFreePort(base: number, tries = 50): Promise<number> {
-  for (let port = base; port < base + tries; port++) {
+  // O sidecar corre sem root: um processo não-privilegiado NUNCA consegue fazer
+  // bind a uma porta <1024 (EACCES), por isso mapear o host aí é impossível.
+  // Se a porta-alvo do container for privilegiada (ex.: o Roundcube serve na 80),
+  // arranca a procura na primeira porta não-privilegiada — senão a busca varria
+  // só portas que dão sempre EACCES e rebentava com "No free port" (→ 500 no
+  // install). Não afeta as apps com portas altas (3000/7777/7878).
+  const start = Math.max(base, 1024);
+  for (let port = start; port < start + tries; port++) {
     if (await isPortFree(port)) return port;
   }
-  throw new Error(`No free port starting from ${base}`);
+  throw new Error(`No free port starting from ${start}`);
 }
 
 function isPortFree(port: number): Promise<boolean> {

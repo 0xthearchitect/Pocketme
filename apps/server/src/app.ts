@@ -58,6 +58,7 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   // Holder do anúncio mDNS: null nos testes/buildApp; main.ts preenche-o com o
   // respondedor a sério (só o servidor real abre sockets UDP).
   app.decorate('mdns', { current: null });
+  app.decorate('https', { current: null });
   registerPresence(app);
   app.addHook('onClose', async () => {
     app.db.close();

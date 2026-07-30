@@ -77,6 +77,22 @@ export const serviceDirectUrl = (port: number | null | undefined): string | null
 };
 
 /**
+ * URL HTTPS de um serviço que exige HTTPS (Vaultwarden). Aponta ao terminador
+ * TLS local (`https://127.0.0.1:<httpsPort>`), o único esquema que o SDK do
+ * Bitwarden aceita — abre-se no browser (o certificado é auto-assinado, por isso
+ * o browser pede confirmação uma vez). Sempre 127.0.0.1: o terminador está preso
+ * ao loopback e o vault web só corre em contexto seguro (localhost), na máquina
+ * do dono. null sem openPath.
+ */
+export const serviceSecureUrl = (
+  openPath: string | null | undefined,
+  httpsPort: number,
+): string | null => {
+  if (!openPath) return null;
+  return `https://127.0.0.1:${httpsPort}${openPath}?token=${getToken() ?? ''}`;
+};
+
+/**
  * Endereço de ligação de um serviço de JOGO (network: 'game') com public-access
  * ligado: `host:porta`, SEM esquema — não é um URL de browser, é o que se cola
  * no cliente do jogo (ex.: Terraria → Multiplayer → Join via IP). Mesmo host que
