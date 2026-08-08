@@ -8,3 +8,6 @@
 @import './views.css';
 @import './services.css';
 @import './game.css';
+/* Último: adapta os shells acima ao browser (só quando não é Tauri), por isso
+   tem de vir depois deles para ganhar a cascata. */
+@import './shell-web.css';

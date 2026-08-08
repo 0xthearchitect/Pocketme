@@ -1,10 +1,17 @@
 import { Minus, PanelLeftClose, PanelLeftOpen, Pin, PinOff } from 'lucide-react';
 import type { Me } from '../../api';
 import { avatarFace } from '../../avatar';
+import { isTauri } from '../../desktop/tauri';
 
 /**
  * Barra do topo: identidade à esquerda, controlos de janela à direita.
  * É também a zona de arrasto — a janela não tem barra de título do sistema.
+ *
+ * Fixar-por-cima e esconder-na-bandeja são operações sobre uma JANELA: no
+ * browser (acesso pelo browser, ver core/web.ts no servidor) não há janela
+ * nossa, as funções são no-op e os botões prometiam o que não acontece — por
+ * isso não se desenham. Encolher para rail fica: é uma preferência de layout,
+ * vale nos dois sítios.
  */
 export function PocketHeader({
   me,
@@ -55,25 +62,29 @@ export function PocketHeader({
         >
           {rail ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
         </button>
-        <button
-          type="button"
-          className={`pocket-ctrl ${pinned ? 'on' : ''}`}
-          onClick={onTogglePin}
-          aria-pressed={pinned}
-          title={pinned ? 'Unpin' : 'Pin on top'}
-          aria-label={pinned ? 'Unpin' : 'Pin on top'}
-        >
-          {pinned ? <PinOff size={14} /> : <Pin size={14} />}
-        </button>
-        <button
-          type="button"
-          className="pocket-ctrl"
-          onClick={onHide}
-          title="Hide to tray"
-          aria-label="Hide to tray"
-        >
-          <Minus size={14} />
-        </button>
+        {isTauri() && (
+          <>
+            <button
+              type="button"
+              className={`pocket-ctrl ${pinned ? 'on' : ''}`}
+              onClick={onTogglePin}
+              aria-pressed={pinned}
+              title={pinned ? 'Unpin' : 'Pin on top'}
+              aria-label={pinned ? 'Unpin' : 'Pin on top'}
+            >
+              {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+            </button>
+            <button
+              type="button"
+              className="pocket-ctrl"
+              onClick={onHide}
+              title="Hide to tray"
+              aria-label="Hide to tray"
+            >
+              <Minus size={14} />
+            </button>
+          </>
+        )}
       </div>
     </header>
   );

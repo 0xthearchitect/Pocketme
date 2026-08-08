@@ -1,0 +1,110 @@
+/* Adaptação ao browser (Definições → Browser access).
+
+   A mesma app, a mesma identidade — o que muda são as suposições. O shell
+   pocket foi desenhado para uma janela SEM decorações que É o painel: cantos
+   próprios, fundo transparente a mostrar o ambiente de trabalho, uma pega para
+   redimensionar a janela, uma barra que a arrasta. Dentro de um separador de
+   browser nada disso existe: os cantos flutuam sobre uma página, a pega não
+   redimensiona coisa nenhuma e os botões de fixar/minimizar não têm janela onde
+   pegar.
+
+   Por isso, aqui: o widget encosta e passa a ser a coluna da página, o conteúdo
+   ganha o respiro de uma página web, e o que só fazia sentido numa janela sai
+   da frente. Tudo o resto (cores, tipografia, cartões, o rail) é o mesmo.
+
+   Gancho: `html.is-tauri` é posto no main.tsx, portanto `:not(.is-tauri)` é
+   exatamente "estou num browser". */
+
+/* ---------- a página ---------- */
+
+/* 100dvh e não 100vh: no telemóvel a barra do browser aparece e desaparece, e
+   com vh o rodapé da sidebar ficava escondido por baixo dela. */
+html:not(.is-tauri) .desk {
+  height: 100dvh;
+  /* Sem folga: no desktop a folga deixa ver o ambiente de trabalho entre a
+     sidebar e os cartões; numa página seria só um risco de fundo. */
+  gap: 0;
+}
+
+/* A sidebar encosta à esquerda e vai de topo a fundo, como a coluna de
+   navegação de qualquer app web — em vez de um cartão a flutuar. */
+html:not(.is-tauri) .pocket-window {
+  border-radius: 0;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+/* Largura da coluna: no browser é o ecrã que manda, não a janela. Ignora-se o
+   --sidebar-w (que no desktop é a largura da janela, guardada de arrasto para
+   arrasto e sem significado aqui). */
+html:not(.is-tauri) .desk > .pocket-root {
+  width: 280px;
+}
+
+/* ---------- o que era da janela e aqui não é ---------- */
+
+/* Pegas de redimensionar: não há janela para esticar. */
+html:not(.is-tauri) .desk-grip,
+html:not(.is-tauri) .pocket-grip,
+html:not(.is-tauri) .pocket-dragstrip {
+  display: none;
+}
+
+/* A barra do topo arrastava a janela; num separador não arrasta nada, e o
+   cursor de "agarrar" prometia o que não acontece. */
+html:not(.is-tauri) .pocket-header,
+html:not(.is-tauri) .pocket-header:active {
+  cursor: default;
+}
+
+/* ---------- o conteúdo ---------- */
+
+/* Respiro de página em vez de encostar aos limites do ecrã, e um teto de
+   largura para que num monitor grande as linhas não atravessem 1600px. */
+html:not(.is-tauri) .desk-pane {
+  padding: var(--space-4);
+  max-width: 1560px;
+  /* Sobra à direita num ecrã muito largo → centra-se o conteúdo. */
+  margin-inline: auto;
+}
+
+/* No desktop os cartões esticam até ao fundo de propósito: o que sobrasse era
+   janela transparente a comer cliques. Numa página não há esse problema, e um
+   cartão esticado com um palmo de vazio lá dentro parece avaria — aqui cada um
+   fica do tamanho do que tem. */
+html:not(.is-tauri) .dashboard {
+  height: auto;
+  align-content: start;
+}
+@container pane (min-width: 560px) {
+  html:not(.is-tauri) .dashboard {
+    grid-template-rows: auto auto;
+  }
+}
+
+/* ---------- ecrãs pequenos (o telemóvel, que é meia razão para isto existir) ---------- */
+
+/* Abaixo disto não cabem coluna e conteúdo lado a lado com o texto todo: a
+   sidebar passa a rail de ícones. Não é preciso mais nada — a mudança para rail
+   é uma container query da própria sidebar (shell-pocket.css, max-width 192px),
+   por isso basta estreitá-la e os rótulos, o acordeão e a caixa de pesquisa
+   recolhem-se sozinhos, com os tooltips já feitos. */
+@media (max-width: 900px) {
+  html:not(.is-tauri) .desk > .pocket-root {
+    width: 72px;
+  }
+  html:not(.is-tauri) .desk-pane {
+    padding: var(--space-3);
+  }
+}
+
+@media (max-width: 560px) {
+  html:not(.is-tauri) .desk-pane {
+    padding: var(--space-2);
+  }
+  /* Cartões a toda a largura: em 360px de ecrã, duas colunas não são colunas. */
+  html:not(.is-tauri) .service-grid {
+    grid-template-columns: 1fr;
+  }
+}
