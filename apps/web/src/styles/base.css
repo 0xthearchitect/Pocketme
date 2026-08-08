@@ -31,6 +31,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
   background-clip: content-box;
 }
 ::-webkit-scrollbar-track { background: transparent; }
+/* O quadradinho onde uma barra horizontal e uma vertical se cruzam. Sem regra
+   própria fica com a cor por omissão do motor — opaca — e num painel estreito
+   (onde um cartão ganha as duas barras) aparecia um quadrado escuro colado ao
+   canto, ainda por cima sobre a janela transparente do desktop. */
+::-webkit-scrollbar-corner { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

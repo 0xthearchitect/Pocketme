@@ -662,7 +662,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
   return (
     <div className="chat">
       <div className="chat-channels">
-        <div className="row" style={{ justifyContent: 'space-between', paddingBottom: 8 }}>
+        <div className="row chat-channels-head" style={{ justifyContent: 'space-between', paddingBottom: 8 }}>
           <strong>Channels</strong>
           {manage && (
             <button

@@ -41,7 +41,12 @@
 .chat { display: flex; height: 100%; gap: 14px; min-height: 0; overflow-x: auto; }
 .chat-channels { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .chat-thread {
-  flex: 1; display: flex; flex-direction: column; min-width: 260px;
+  /* min-height:0 é o que deixa as MENSAGENS rolarem dentro da conversa em vez
+     de a conversa crescer e empurrar tudo. Sem isto, um item flex nunca encolhe
+     abaixo do seu conteúdo: em coluna (painel estreito) a lista de mensagens
+     esticava a conversa para fora do painel, e encolher a janela empurrava os
+     canais e o cabeçalho em vez de mexer só nas mensagens. */
+  flex: 1; display: flex; flex-direction: column; min-width: 260px; min-height: 0;
   background: var(--surface-1);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-lg);
@@ -670,12 +675,43 @@
   font-weight: 600;
 }
 
-/* Num painel estreito não há espaço para colunas lado a lado. */
+/* Num painel estreito não há espaço para colunas lado a lado: o que era coluna
+   à esquerda passa a uma barra por cima. A barra tem de ficar COMPACTA e fixa —
+   só o conteúdo (mensagens, ficheiros) é que rola; senão encolher a janela
+   empurra a navegação em vez de mexer no que se está a ler. */
 @container pane (max-width: 520px) {
   .chat,
   .files { flex-direction: column; gap: var(--space-2); }
   .chat-channels,
-  .files-rail { width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0; }
+  .files-rail {
+    width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0;
+    /* Sem isto os itens esticam à altura do mais alto da fila e a barra fica
+       um bloco gordo (era o caso do rail dos Files). */
+    align-items: center;
+    /* A barra é do tamanho do que tem; o que sobra é do conteúdo. */
+    flex-grow: 0;
+  }
+  /* Numa fila, um item de largura 100% não faz sentido — cada um fica do
+     tamanho do seu texto e a fila rola na horizontal quando não cabem. */
+  .chat-channels .nav-item,
+  .files-rail .nav-item {
+    width: auto;
+    flex-shrink: 0;
+  }
+  /* O cabeçalho "Channels" e o + de criar ficam agarrados ao início da fila. */
+  .chat-channels-head { flex-shrink: 0; }
+  /* O medidor de armazenamento é o que engrossava a barra dos Files: em coluna
+     vive no fundo (margin-top:auto), mas numa fila passa a um bloco de duas
+     linhas que arrasta a altura toda. Sai — o mesmo número está no Dashboard e
+     volta assim que houver largura para a coluna. */
+  .files-rail .files-storage-meter { display: none; }
+  /* O respiro de uma coluna alta é excessivo numa barra de uma linha só. O raio
+     baixa pela mesma razão que nos cartões da Segurança: a barra de scroll é um
+     retângulo colado ao fundo e, com 22px de curva, escapava-lhe pelos cantos.
+     Aqui a barra fica à vista (ao contrário das abas): são sete secções e só
+     duas cabem — sem ela ninguém adivinha que há mais para o lado. */
+  .files-rail { padding: var(--space-2); border-radius: var(--radius); }
+
   .chat-info,
   .files-props { width: 100%; }
   .pos { grid-template-columns: 1fr; }
@@ -747,8 +783,16 @@
   padding: var(--space-3);
 }
 
-.sec-user-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
-.sec-user-id h2 { margin: 0; font-size: var(--fs-lg, 18px); }
+/* wrap: os botões de ação (Reset password / Deactivate) vão para baixo em vez
+   de esticarem o cabeçalho para fora do cartão — era isto que dava ao painel de
+   detalhe uma barra de scroll HORIZONTAL própria, que depois cruzava a curva do
+   canto (e, com a vertical, criava o quadrado do canto). */
+.sec-user-head {
+  display: flex; align-items: center; gap: var(--space-3);
+  flex-wrap: wrap; margin-bottom: var(--space-3);
+}
+.sec-user-id { min-width: 0; }
+.sec-user-id h2 { margin: 0; font-size: var(--fs-lg, 18px); overflow-wrap: anywhere; }
 .sec-user-sub { color: var(--text-dim); font-size: var(--fs-md); }
 .user-chip-avatar.lg { width: 48px; height: 48px; font-size: 18px; }
 
@@ -760,8 +804,15 @@
   margin-bottom: var(--space-3);
 }
 .sec-section:last-child { margin-bottom: 0; }
-.sec-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
-.sec-section-head h3 { margin: 0; font-size: var(--fs-md); }
+/* gap + wrap: sem eles, num painel estreito o botão (Save) encostava ao título
+   e chegava a sobrepor-se-lhe — o space-between separa, mas não impede duas
+   caixas de se cruzarem quando já não cabem lado a lado. */
+.sec-section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2); flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+.sec-section-head h3 { margin: 0; font-size: var(--fs-md); min-width: 0; }
 
 .sec-flash {
   color: var(--ok);
@@ -769,6 +820,44 @@
   border-radius: var(--radius);
   padding: 6px 12px; margin: 0 0 var(--space-2);
   font-weight: 600; font-size: var(--fs-sm);
+}
+
+/* Painel estreito: as duas colunas de Pessoas não cabem (a lista roubava a
+   largura ao detalhe, e o detalhe — que tem uma tabela de permissões — ficava
+   com uma coluna de texto encavalitada). Passa a uma coluna: a lista de
+   utilizadores em cima, com altura limitada e rolamento próprio, e as
+   permissões por baixo, com a largura toda. */
+@container pane (max-width: 560px) {
+  .sec-people {
+    grid-template-columns: 1fr;
+    /* Duas linhas: a lista fica do tamanho que precisa (com teto) e o detalhe
+       leva o resto — senão dividiam a altura ao meio. */
+    grid-template-rows: auto 1fr;
+  }
+  .sec-people-list { max-height: 30cqh; }
+
+  /* As abas em pílula não podem quebrar de linha: quebrar transforma a pílula
+     num bloco alto e torto (o contorno arredondado deixa de fazer sentido).
+     Ficam numa fila só, que rola na horizontal quando não cabem. */
+  .sec-tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    /* A pílula é do tamanho do conteúdo; sem isto os botões espremiam-se. */
+    justify-content: flex-start;
+    /* Rola, mas sem barra à vista: um raio de 999px com uma barra reta colada
+       ao fundo era o que mais destoava — a barra escapava pela curva. Arrastar
+       e a roda do rato continuam a funcionar. */
+    scrollbar-width: none;
+  }
+  .sec-tabs::-webkit-scrollbar { height: 0; }
+  .sec-tabs .btn { flex-shrink: 0; }
+
+  /* Uma barra de scroll é sempre um retângulo colado à margem: num cartão de
+     raio 22px ela escapa pela curva nos cantos. Num painel estreito — onde as
+     barras são quase certas — o raio grande também já não se justifica. */
+  .sec-people-list,
+  .sec-people-detail { border-radius: var(--radius); }
 }
 
 .sec-cards { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
