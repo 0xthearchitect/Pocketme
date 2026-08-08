@@ -6,22 +6,22 @@ Construir uma plataforma operacional híbrida, offline-first, modular e extensí
 ## Estrutura
 Ver os restantes documentos para a especificação funcional e técnica.
 
-- `apps/server` — plataforma + módulos Personal (chat, tarefas, wiki, ficheiros)
+- `apps/server` — plataforma (auth, RBAC, audit, eventos, WebSocket) +
+  módulos Personal (chat, ficheiros, services)
 - `apps/web` — código-fonte da UI (React/Vite); compila para dentro da app
-  desktop, nunca é servido a um browser
-- `apps/desktop` — cliente desktop (Tauri), o único cliente atual — embute o
-  servidor como sidecar
+  desktop (o cliente principal) e pode, opcionalmente, ser servida a um
+  browser normal — ver **Definições → Browser access** (desligado por
+  omissão)
+- `apps/desktop` — cliente desktop (Tauri) — embute o servidor como sidecar
 - `docs/` — especificação; `docs/adr/` — decisões de arquitetura
 
 ## Edições e licença
 Modelo **open-core** em duas repositórios (ver
 [ADR-0002](docs/adr/0002-divisao-open-core.md)):
-- **Este repo (`pocketme`) é o Pocketme** — open-source e gratuito.
+- **Este repo (`pocketme`) é o Pocketme** — open-source e gratuito, sob
+  licença [MIT](LICENSE).
 - **Pocketwork** (produtos, stock, vendas, faturação) vive numa repo
   privada `pocketwork`, como overlay proprietário sobre este core.
-
-> **Licença open-source: a definir.** Até ser fixada, aplica-se o default
-> legal (todos os direitos reservados). Ver [15 — Modelo Comercial](docs/15_Modelo_Comercial.md).
 
 ## Correr (Personal)
 ```bash

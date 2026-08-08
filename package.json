@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Pocketme — Sistema Operativo Empresarial para PMEs: offline-first, modular, IA local",
+  "license": "MIT",
   "workspaces": [
     "apps/*",
     "packages/*"

@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Pocketme Web — cliente SPA sobre a API",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

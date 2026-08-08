@@ -3,6 +3,7 @@ name = "pocketme-desktop"
 version = "0.1.0"
 description = "Pocketme Desktop — Sistema Operativo Empresarial para PMEs"
 edition = "2021"
+license = "MIT"
 
 [lib]
 name = "pocketme_desktop_lib"

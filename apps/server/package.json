@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Pocketme Server — API modular (Business + Workspace)",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
