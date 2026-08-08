@@ -43,6 +43,9 @@ export interface SystemInfo {
      * como o Vaultwarden que exigem https). */
     httpsEnabled: boolean;
     httpsPort: number;
+    /** A app é servida a browsers? (acesso pelo browser em http://<host>:<porta>
+     * — ver core/web.ts). Desligado por omissão. */
+    webEnabled: boolean;
   };
   server: {
     edition: string;

@@ -24,6 +24,7 @@ import { registerSecurityRoutes } from './core/routes/security.js';
 import { registerSettingsRoutes } from './core/routes/settings.js';
 import { registerStorageRoutes } from './core/routes/storage.js';
 import { registerUserRoutes } from './core/routes/users.js';
+import { registerWebClient } from './core/web.js';
 import { chatModule } from './modules/chat.js';
 import { filesModule } from './modules/files.js';
 import { servicesModule } from './modules/services.js';
@@ -112,6 +113,11 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   for (const mod of active) {
     await mod.register(app);
   }
+
+  // Cliente web (acesso pelo browser), sempre por último: apanha só o que mais
+  // nenhuma rota apanhou, para não haver hipótese de sombrear a API. Desligado
+  // por omissão — ver core/web.ts.
+  registerWebClient(app);
 
   return app;
 }

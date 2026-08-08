@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
+    <!-- Só conta no acesso pelo browser (Definições → Browser access): a janela
+         do Tauri usa o ícone do próprio SO. Sem isto, o separador do browser
+         ficava com o ícone genérico e o servidor levava um 404 por cada visita. -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <title>Pocketme</title>
   </head>
   <body>

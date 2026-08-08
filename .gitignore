@@ -35,3 +35,10 @@ apps/web/src/views/CustomersView.tsx
 apps/web/src/views/PosView.tsx
 apps/web/src/modules-business.tsx
 apps/web/src/main-business.tsx
+
+# Bundle da web embebido no sidecar (acesso pelo browser), gerado por
+# scripts/embed-web.mjs a partir de apps/web/dist. Ao contrário do
+# migrations-embedded.ts, este NÃO se commita: são centenas de KB de base64 que
+# mudam a cada alteração do frontend. É regenerado antes de build/typecheck/test
+# (ver os pre-scripts em apps/server/package.json).
+apps/server/src/core/web-embedded.ts

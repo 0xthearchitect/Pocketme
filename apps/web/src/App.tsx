@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { setWindowSize } from './desktop/tauri';
+import { isTauri, setWindowSize } from './desktop/tauri';
 import { PocketFrame } from './shell/pocket/PocketFrame';
 import { PocketShell } from './shell/PocketShell';
 import { useAtlasSession } from './shell/useAtlasSession';
@@ -22,13 +22,23 @@ export function App(): JSX.Element {
 
   if (session.booting) return <div className="login-screen" aria-busy="true" />;
 
-  // Antes de haver sessão só existe o login, já dentro da moldura, para a
-  // janela sem decorações poder ser arrastada desde o primeiro ecrã.
+  // Antes de haver sessão só existe o login. No desktop vai dentro da moldura,
+  // para a janela sem decorações poder ser arrastada desde o primeiro ecrã.
+  //
+  // No browser, não: a moldura É a janela do widget, e numa página ela ocupava
+  // o ecrã todo — e o `.pocket-window .login-card` (que no desktop tira ao
+  // cartão o fundo e os cantos, porque a moldura já os dá) esticava o formulário
+  // de ponta a ponta do monitor. Sem moldura, valem os estilos base do
+  // .login-card, que já são os certos para uma página: cartão de 380px centrado,
+  // com fundo e sombra próprios.
   if (!session.me) {
-    return (
+    const login = <LoginView onLogin={session.onLogin} />;
+    return isTauri() ? (
       <PocketFrame dragStrip grip>
-        <LoginView onLogin={session.onLogin} />
+        {login}
       </PocketFrame>
+    ) : (
+      login
     );
   }
 

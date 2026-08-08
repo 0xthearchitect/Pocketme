@@ -468,6 +468,136 @@ function HttpsSection(): JSX.Element {
   );
 }
 
+/**
+ * Acesso pelo browser. O Pocketme é uma app de desktop; isto abre uma segunda
+ * porta de entrada — a mesma UI, servida por HTTP, para se abrir num browser
+ * (o telemóvel, outro portátil) sem instalar nada. Desligado por omissão, e é
+ * da máquina (storage:manage), como o HTTPS.
+ *
+ * Não abre porta nenhuma nova: o servidor já escuta na LAN (é assim que outro
+ * dispositivo se liga hoje). O que muda é passar a haver uma página para o
+ * browser buscar — a API continua atrás do mesmo login de sempre.
+ */
+function BrowserAccessSection(): JSX.Element {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [net, setNet] = useState<{ mdnsName: string; interfaces: { address: string }[] } | null>(null);
+  const [port, setPort] = useState(8722);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState('');
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const sys = await api<{
+          network: { webEnabled: boolean; mdnsName: string; interfaces: { address: string }[] };
+          server: { address: string };
+        }>('GET', '/system');
+        setEnabled(sys.network.webEnabled);
+        setNet({ mdnsName: sys.network.mdnsName, interfaces: sys.network.interfaces });
+        // `address` vem como "host:porta" — só a porta interessa, o host que o
+        // servidor tem no bind (0.0.0.0) não é endereço para colar em lado nenhum.
+        const parsed = Number(sys.server.address.split(':').pop());
+        if (Number.isFinite(parsed) && parsed > 0) setPort(parsed);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    })();
+  }, []);
+
+  const toggle = async (): Promise<void> => {
+    if (enabled === null) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api<{ enabled: boolean }>('PUT', '/settings/web', { enabled: !enabled });
+      setEnabled(res.enabled);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = (url: string): void => {
+    void navigator.clipboard?.writeText(url);
+    setCopied(url);
+    setTimeout(() => setCopied(''), 1200);
+  };
+
+  // Um endereço por via de resolução, como no painel "This server" — aqui já
+  // como URL completo, porque é para colar na barra do browser e não no campo
+  // Server do login.
+  const urls = net
+    ? [
+        { url: `http://${net.mdnsName}.local:${port}`, hint: 'Apple · mobile · Linux', icon: Smartphone },
+        ...net.interfaces.map((i) => ({ url: `http://${i.address}:${port}`, hint: 'any device', icon: Globe })),
+      ]
+    : [];
+
+  return (
+    <Section
+      title="Browser access"
+      hint="Open Pocketme in a web browser — from your phone, or another computer — instead of only in the desktop app."
+    >
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="settings-row">
+        <span>Serve the app to browsers</span>
+        <button
+          type="button"
+          className={`btn${enabled ? ' primary' : ''}`}
+          disabled={busy || enabled === null}
+          onClick={() => void toggle()}
+        >
+          {enabled === null ? '…' : enabled ? 'On' : 'Off'}
+        </button>
+      </div>
+
+      {enabled ? (
+        <>
+          <div className="server-addr-list">
+            {urls.map(({ url, hint, icon: Icon }) => {
+              const isCopied = copied === url;
+              return (
+                <button
+                  key={url}
+                  type="button"
+                  className={`server-addr${isCopied ? ' copied' : ''}`}
+                  title={`Copy ${url}`}
+                  onClick={() => copy(url)}
+                >
+                  <Icon className="server-addr-icon" size={16} aria-hidden />
+                  <div className="server-addr-main">
+                    <code>{url}</code>
+                    <span className="server-addr-hint">{hint}</span>
+                  </div>
+                  <span className="server-addr-copy" aria-hidden>
+                    {isCopied ? <Check size={15} /> : <Copy size={15} />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="settings-sub">
+            Open one of these in a browser on any device on your network. Everyone still signs in with their own
+            account — this serves the app's pages, it doesn't give access to your data.
+          </p>
+        </>
+      ) : (
+        <p className="settings-sub">
+          Off by default: the server answers the desktop app, but hands nothing to a browser. Turning this on
+          serves the app's pages over plain HTTP on your local network — the sign-in and permissions are exactly
+          the same as in the desktop app.
+        </p>
+      )}
+    </Section>
+  );
+}
+
 export function SettingsView({ me }: { me: Me }): JSX.Element {
   return (
     <div className="settings">
@@ -479,6 +609,9 @@ export function SettingsView({ me }: { me: Me }): JSX.Element {
 
       {/* HTTPS local (para apps como o Vaultwarden): é da máquina (admin). */}
       {can(me, 'storage:manage') && <HttpsSection />}
+
+      {/* Acesso pelo browser: abre a app a dispositivos sem o desktop instalado. */}
+      {can(me, 'storage:manage') && <BrowserAccessSection />}
 
       <Section title="About">
         <div className="settings-row">

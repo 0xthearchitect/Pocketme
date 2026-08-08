@@ -6,6 +6,7 @@ import { countUsers, requirePermission } from '../auth.js';
 import { effectiveMdnsName } from '../mdns.js';
 import { HTTPS_PORT, isHttpsEnabled } from '../tls.js';
 import { localInterfaces, processCpuUsage, type SystemInfo } from '../system.js';
+import { isWebEnabled } from '../web.js';
 
 /** Janela de medição do CPU: curta para o pedido não arrastar, longa que chegue
     para a amostra não ser ruído. */
@@ -54,6 +55,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
           interfaces: localInterfaces(),
           httpsEnabled: isHttpsEnabled(app.db),
           httpsPort: HTTPS_PORT,
+          webEnabled: isWebEnabled(app.db),
         },
         server: {
           edition: app.config.edition,

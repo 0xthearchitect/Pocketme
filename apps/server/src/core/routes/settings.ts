@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requirePermission } from '../auth.js';
 import { effectiveMdnsName, writeMdnsName } from '../mdns.js';
 import { HTTPS_PORT, isHttpsEnabled, writeHttpsEnabled } from '../tls.js';
+import { isWebEnabled, writeWebEnabled } from '../web.js';
 
 /**
  * Definições do servidor/máquina (chave/valor na tabela `settings`, já criada
@@ -58,6 +59,25 @@ export function registerSettingsRoutes(app: FastifyInstance): void {
       await app.https.refresh?.();
       app.audit(req, 'settings.https', 'settings', 'https.enabled', { enabled: req.body.enabled });
       return { enabled: isHttpsEnabled(app.db), port: HTTPS_PORT };
+    },
+  );
+
+  r.put(
+    '/settings/web',
+    {
+      schema: {
+        tags: ['meta'],
+        summary: 'Enable/disable serving the app to web browsers',
+        body: z.object({ enabled: z.boolean() }),
+      },
+      preHandler: requirePermission('storage:manage'),
+    },
+    async (req) => {
+      writeWebEnabled(app.db, req.body.enabled);
+      // Sem refresh nem reinício: o handler lê a setting a cada pedido (ver
+      // core/web.ts) e o servidor já escuta onde tem de escutar.
+      app.audit(req, 'settings.web', 'settings', 'web.enabled', { enabled: req.body.enabled });
+      return { enabled: isWebEnabled(app.db) };
     },
   );
 }

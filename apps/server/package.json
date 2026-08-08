@@ -7,11 +7,15 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
+    "prebuild": "node scripts/embed-web.mjs",
     "build": "tsc -p tsconfig.json",
+    "pretypecheck": "node scripts/embed-web.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "node scripts/embed-web.mjs",
     "test": "vitest run",
     "embed-migrations": "node scripts/embed-migrations.mjs",
-    "build:sidecar": "node scripts/embed-migrations.mjs && node scripts/build-sidecar.mjs"
+    "embed-web": "node scripts/embed-web.mjs",
+    "build:sidecar": "node scripts/embed-migrations.mjs && node scripts/embed-web.mjs && node scripts/build-sidecar.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
