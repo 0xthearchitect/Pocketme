@@ -1,5 +1,7 @@
 import forgejoLogo from './assets/forgejo.png';
 import jellyfinLogo from './assets/jellyfin.png';
+import n8nLogo from './assets/n8n.png';
+import openWebuiLogo from './assets/open-webui.png';
 import roundcubeLogo from './assets/Roundcube.webp';
 import terrariaLogo from './assets/terraria.png';
 import vaultwardenLogo from './assets/vaultwarden-icon-white.svg';
@@ -12,6 +14,8 @@ import vaultwardenLogo from './assets/vaultwarden-icon-white.svg';
 export const APP_LOGOS: Record<string, string> = {
   forgejo: forgejoLogo,
   jellyfin: jellyfinLogo,
+  n8n: n8nLogo,
+  'open-webui': openWebuiLogo,
   roundcube: roundcubeLogo,
   terraria: terrariaLogo,
   vaultwarden: vaultwardenLogo,

@@ -5,10 +5,12 @@ import { z } from 'zod';
 import { hasPermission, requirePermission } from '../core/auth.js';
 import { newId, now, type DB } from '../core/db.js';
 import type { AtlasModule } from '../core/modules.js';
+import { localInterfaces } from '../core/system.js';
 import { HTTPS_PORT, isHttpsEnabled } from '../core/tls.js';
 import {
   containerStats,
   dockerAvailable,
+  dockerHasGpu,
   findFreePort,
   inspectContainer,
   pullImage,
@@ -50,9 +52,11 @@ export interface Category {
  */
 export const CATEGORIES: Category[] = [
   { id: 'development', label: 'Development', icon: '💻' },
+  { id: 'ai', label: 'AI', icon: '🤖' },
   { id: 'media', label: 'Media', icon: '🎬' },
   { id: 'games', label: 'Games', icon: '🎮' },
   { id: 'productivity', label: 'Productivity', icon: '✉️' },
+  { id: 'automation', label: 'Automation', icon: '⚡' },
   { id: 'security', label: 'Security', icon: '🔒' },
 ];
 
@@ -87,12 +91,47 @@ export interface CatalogApp {
    */
   proxyKeepsPrefix?: boolean;
   /**
+   * Sub-caminho onde o botão "Open" deve aterrar, em vez da raiz da app.
+   *
+   * Existe por causa de um bug de sub-path do próprio n8n (confirmado na 2.33.7,
+   * num browser real): aberto na raiz sem sessão, o guarda de autenticação
+   * redireciona para `/signin?redirect=<location.pathname>` — e o pathname JÁ
+   * inclui o prefixo do proxy. Depois do login, o router do n8n prefixa-o outra
+   * vez e o utilizador cai em `/services/<id>/app/services/<id>/app/` → 404 no
+   * primeiro acesso. Aterrar direto no `/signin` não gera o parâmetro `redirect`,
+   * por isso o login segue para a home certa; e com sessão já iniciada o próprio
+   * n8n manda o /signin para a home. Um caminho, os dois estados corretos.
+   */
+  openSubPath?: string;
+  /**
+   * As variáveis de ambiente desta app dependem de o reverse-proxy estar ligado
+   * ou não — logo, alternar essa integração exige RECRIAR o container (as env
+   * estão baked nele), como já acontecia com o public-access por causa do bind.
+   *
+   * Para as outras apps atrás do proxy (Forgejo, Roundcube, Vaultwarden) o
+   * sub-path vai na env sempre, ligado ou desligado, e o valor não muda com o
+   * toggle — por isso não precisam disto. O n8n precisa: com proxy, leva
+   * N8N_PATH; sem proxy, o N8N_PATH tem de sair de lá (senão os assets saem
+   * prefixados com um caminho que no acesso direto não existe). Ver provision().
+   */
+  envFollowsProxy?: boolean;
+  /**
    * A app exige HTTPS para funcionar (o web vault do Vaultwarden: o SDK do
    * Bitwarden recusa URLs http). O "Open" destas só está disponível com o HTTPS
    * ligado nas Definições, e abre numa janela segura da app (ver open_secure_window
    * no desktop) em vez do browser do sistema. Sem HTTPS a UI mostra uma dica.
    */
   requiresHttps?: boolean;
+  /**
+   * A app é uma web app que NÃO consegue correr atrás do reverse-proxy num
+   * sub-path — serve os assets em caminhos absolutos da raiz (ex.: o Open WebUI,
+   * uma SPA SvelteKit com o base path fixado em build-time). O "Open" abre o URL
+   * DIRETO da app (http://<host>:<porta>) em vez do proxy: por loopback na
+   * máquina do servidor, ou pela LAN quando a integração public-access está
+   * ligada. A camada de login passa a ser a da própria app. Sem reverse-proxy
+   * (é inútil aqui) — a UI esconde esse toggle, como faz para os jogos.
+   */
+  directAccess?: boolean;
   /** Porta que a app serve no host — de onde se compõe o URL para o botão Open.
    *  Modelado por agora (sem container real à escuta); ver 0012_services.sql. */
   port?: number;
@@ -110,6 +149,12 @@ export interface CatalogApp {
     volumePath: string;
     /** Variáveis de ambiente fixas (as dinâmicas são injetadas na instalação). */
     env?: Record<string, string>;
+    /**
+     * A app tira partido de GPU (modelos de IA, transcodificação). Quando true,
+     * o provision passa `--gpus all` ao container SÓ SE o host tiver o
+     * nvidia-container-toolkit (dockerHasGpu()) — senão corre em CPU, sem falhar.
+     */
+    gpu?: boolean;
   };
   /**
    * Ponto de montagem dos ficheiros do utilizador dentro do container. Quando a
@@ -173,6 +218,43 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     integrations: ['dashboard', 'reverse-proxy'],
     addsPage: { label: 'Git', icon: '💻' },
     changelog: 'Security fixes, improvements to the code editor and CI actions.',
+  },
+  {
+    slug: 'open-webui',
+    name: 'Open WebUI',
+    icon: '🤖',
+    category: 'ai',
+    featured: true,
+    tagline: 'Chat com IA local, no teu servidor',
+    author: 'Open WebUI',
+    license: 'BSD-3-Clause',
+    // A tag `ollama` é a imagem bundle (Open WebUI + Ollama num só container).
+    // O catálogo usa `version` como tag da imagem, por isso é 'ollama' e não um
+    // semver — a UI mostra-o como "versão", limitação conhecida do tipo.
+    version: 'ollama',
+    website: 'https://openwebui.com',
+    port: 8080,
+    singleton: true,
+    // Acesso direto: é uma SPA que serve os assets na raiz, não corre atrás do
+    // sub-path do proxy — o Open abre http://<host>:8080 (loopback na máquina do
+    // servidor; LAN com public-access ligado). Login: o do próprio Open WebUI.
+    directAccess: true,
+    docker: {
+      image: 'ghcr.io/open-webui/open-webui',
+      port: 8080,
+      volumePath: '/app/backend/data',
+      // Usa a GPU para inferência quando o host a tiver (senão, CPU).
+      gpu: true,
+    },
+    description:
+      'Uma interface de chat estilo ChatGPT que corre 100% no teu servidor. Traz o Ollama embutido — descarrega modelos abertos (Llama, Mistral, Gemma…) e fala com eles sem enviar nada para a nuvem. Sem subscrições, sem tracking. Abre no browser pelo endereço direto e cria a tua conta na primeira utilização.',
+    tags: ['ai', 'llm', 'chat', 'ollama'],
+    // Só 'dashboard' por omissão: a app fica presa ao loopback (abre na máquina
+    // do servidor). Sem reverse-proxy (não corre em sub-path). O public-access é
+    // opt-in — o toggle existe sempre no painel para a expor na LAN quando se
+    // quiser, mas nunca exposta por omissão.
+    integrations: ['dashboard'],
+    changelog: 'Primeira versão no catálogo Pocketme.',
   },
   {
     slug: 'jellyfin',
@@ -335,6 +417,56 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     integrations: ['dashboard', 'reverse-proxy'],
     addsPage: { label: 'Vault', icon: '🔐' },
     changelog: 'Vaultwarden 1.37.0 — first release in the Pocketme store.',
+  },
+  {
+    slug: 'n8n',
+    name: 'n8n',
+    icon: '⚡',
+    category: 'automation',
+    featured: true,
+    tagline: 'Liga as tuas apps, sem código',
+    author: 'n8n GmbH',
+    // Fair-code, não open source: a Sustainable Use License permite uso
+    // interno/pessoal sem limites, mas não revender o n8n como serviço.
+    license: 'Sustainable Use License (fair-code)',
+    version: '2.33.7',
+    website: 'https://n8n.io',
+    port: 5678,
+    singleton: true,
+    // O Open aterra no ecrã de login do n8n, não na raiz — ver openSubPath.
+    openSubPath: 'signin',
+    // O N8N_PATH entra/sai da env conforme o reverse-proxy — ver envFollowsProxy.
+    envFollowsProxy: true,
+    docker: {
+      image: 'docker.n8n.io/n8nio/n8n',
+      port: 5678,
+      // Tudo (a BD SQLite dos workflows, as credenciais cifradas e a chave de
+      // encriptação gerada no primeiro arranque) vive aqui. Modelo de um-volume
+      // só, como as outras apps. O diretório já vem na imagem com o dono `node`
+      // (uid 1000), por isso o volume novo herda esse dono e o container escreve.
+      volumePath: '/home/node/.n8n',
+      env: {
+        // O cookie de sessão do n8n leva a flag Secure por omissão, e o browser
+        // então não o guarda em http:// — o login ficava num ciclo infinito. O
+        // Pocketme serve o proxy em http (o HTTPS local é opcional), por isso
+        // desliga-se. Sem Secure o cookie continua a funcionar em https.
+        N8N_SECURE_COOKIE: 'false',
+        // Nada sai para casa: telemetria e o sino de "há versão nova" (que faz
+        // pedidos periódicos à API do n8n) desligados, no espírito offline-first
+        // do resto do Pocketme. As atualizações fazem-se pela loja.
+        N8N_DIAGNOSTICS_ENABLED: 'false',
+        N8N_VERSION_NOTIFICATIONS_ENABLED: 'false',
+        N8N_HIRING_BANNER_ENABLED: 'false',
+      },
+    },
+    description:
+      'A visual automation studio for your server: drag nodes onto a canvas and wire your apps together — "when a file lands here, message me there", "every morning, fetch this and save that". Hundreds of built-in integrations, plus plain HTTP and schedule triggers for everything else. Workflows and credentials stay in your own database, and nothing runs in someone else\'s cloud. Turn on Public Access if you want external services to be able to call your webhooks.',
+    // Sem 'files': os workflows e as credenciais são estado interno, não uma
+    // pasta de ficheiros do utilizador. Atrás do reverse-proxy autenticado, como
+    // o Forgejo — ver N8N_PATH injetado em provision().
+    tags: ['automação', 'workflows', 'integrações', 'no-code'],
+    integrations: ['dashboard', 'reverse-proxy'],
+    changelog: 'n8n 2.33.7 — first release in the Pocketme store.',
   },
 ];
 
@@ -564,6 +696,17 @@ export function resolveServiceShare(db: DB, dbPath: string, id: string): Service
 const isTransitional = (status: string): boolean =>
   status === 'installing' || status === 'updating' || status === 'error';
 
+/**
+ * Caminho do reverse-proxy onde o botão "Open" aterra: a raiz da app, ou o
+ * `openSubPath` do catálogo quando a app precisa de entrar por dentro (o n8n, ver
+ * o campo). Extraído para se poder testar sem Docker real — como o
+ * legacyGetsReverseProxy: só com useDocker é que uma instância ganha openPath, e
+ * os testes Node nunca ligam o Docker.
+ */
+export function proxyOpenPath(id: string, appMeta: Pick<CatalogApp, 'openSubPath'> | undefined): string {
+  return `/services/${id}/app/${appMeta?.openSubPath ?? ''}`;
+}
+
 /** Uptime modelado: tempo desde installed_at (reposto no start/restart). Usado
  *  quando não há container real de onde ler o State.StartedAt. */
 function modeledUptime(row: ServiceRow): number {
@@ -592,7 +735,7 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
   // corre num container real, o container está preso ao loopback e este é o
   // único caminho até ele — o cliente compõe o URL absoluto (base + este
   // caminho + ?token=). Sem container (modelo de controlo), não há app a abrir.
-  const openPath = proxied ? `/services/${row.id}/app/` : null;
+  const openPath = proxied ? proxyOpenPath(row.id, app) : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -608,6 +751,9 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     // 'web' (Open pelo proxy HTTP) ou 'game' (endereço TCP host:porta direto) —
     // o frontend usa-o para mostrar o cartão de ligação certo. Ver CatalogApp.
     network: app?.network ?? 'web',
+    // Web app que se abre pelo URL direto (http://host:porta), não pelo proxy —
+    // o frontend usa serviceDirectUrl no Open e esconde o toggle reverse-proxy.
+    directAccess: !!app?.directAccess,
     // A app exige HTTPS (Vaultwarden) — o frontend gate o "Open" à setting
     // https.enabled e abre-a numa janela segura da app em vez do browser.
     requiresHttps: !!app?.requiresHttps,
@@ -963,6 +1109,63 @@ export const servicesModule: AtlasModule = {
         env.WORLD_FILENAME = TERRARIA_WORLD_FILE;
         command = terrariaWorldArgs(cfg.terraria ?? TERRARIA_DEFAULTS);
       }
+      // n8n: o endereço que a app anuncia de si própria SEGUE a forma como se
+      // chega a ela — e são as duas integrações de rede que a decidem.
+      //
+      // Com reverse-proxy, o N8N_PATH dá-lhe o sub-path desta instância. Atenção
+      // ao que o N8N_PATH faz e não faz (verificado na 2.33.7): NÃO muda onde o
+      // n8n serve — continua a servir na raiz —, só lhe diz qual é o prefixo
+      // PÚBLICO, para gerar os URLs dos assets/JS já prefixados. Por isso o proxy
+      // remove o prefixo, como no Forgejo/Roundcube (e não o mantém, como o
+      // Vaultwarden precisa). Precisa da barra final.
+      //
+      // SEM reverse-proxy, o N8N_PATH tem de ficar de fora: os assets sairiam
+      // prefixados com um caminho que, no acesso direto, não existe — o editor
+      // nem arrancava. Trocar qualquer das integrações recria o container (ver
+      // PATCH .../integrations), por isso isto é sempre recalculado.
+      if (row.slug === 'n8n') {
+        const lanIp = localInterfaces()[0]?.address ?? '127.0.0.1';
+        // Acesso direto ao container: pela LAN se está exposto (public-access),
+        // senão só por loopback, da própria máquina do servidor.
+        const directUrl = `http://${isPublic(cfg) ? lanIp : '127.0.0.1'}:${hostPort}/`;
+        const proxyUrl = `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`;
+        if (isProxied(cfg)) {
+          env.N8N_PATH = `/services/${row.id}/app/`;
+        }
+        // Base dos links que o n8n compõe por si (convites, emails). Como o
+        // ROOT_URL do Forgejo, o 127.0.0.1 é o host do dono — cosmético para
+        // quem liga de outra máquina.
+        env.N8N_EDITOR_BASE_URL = isProxied(cfg) ? proxyUrl : directUrl;
+        // O endereço dos webhooks é o que o utilizador copia do editor para colar
+        // no serviço externo que os vai chamar — tem de ser um endereço que esse
+        // serviço alcance. Pelo proxy não alcança: o proxy exige login no
+        // Pocketme. Por isso, com public-access ligado, aponta-se ao IP da LAN
+        // (como o link de partilha do Files) — é essa a razão de ligar o
+        // public-access num n8n. Sem ele fica o endereço do editor, que ao menos
+        // responde a quem tem sessão.
+        env.WEBHOOK_URL = isPublic(cfg) || !isProxied(cfg) ? directUrl : proxyUrl;
+        // Sem isto o n8n assume America/New_York e os gatilhos agendados (cron)
+        // disparam às horas erradas. Vale também para o relógio do container.
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (tz) {
+          env.GENERIC_TIMEZONE = tz;
+          env.TZ = tz;
+        }
+      }
+      // Open WebUI: força tudo local (só o Ollama embutido, sem APIs externas) e
+      // desliga a telemetria — no espírito offline-first do resto do Pocketme.
+      // Sem WEBUI_URL: a app abre-se pelo URL direto (host:porta variável por
+      // cliente) e infere o seu URL do cabeçalho Host — fixá-lo só atrapalharia.
+      if (row.slug === 'open-webui') {
+        env.ENABLE_OPENAI_API = 'false';
+        env.ANONYMIZED_TELEMETRY = 'false';
+        env.DO_NOT_TRACK = 'true';
+        env.SCARF_NO_ANALYTICS = 'true';
+      }
+
+      // GPU só quando a app o pede E o host tem o nvidia-container-toolkit —
+      // dockerHasGpu() confirma antes, senão `--gpus` faria o `docker run` falhar.
+      const gpus = d.gpu && (await dockerHasGpu()) ? 'all' : undefined;
 
       await runContainer({
         name: containerName(row),
@@ -977,6 +1180,7 @@ export const servicesModule: AtlasModule = {
         bindAddress: bindAddressFor(cfg),
         env,
         ...(command ? { command } : {}),
+        ...(gpus ? { gpus } : {}),
       });
     };
 
@@ -1285,7 +1489,9 @@ export const servicesModule: AtlasModule = {
     // public-access) têm efeito hoje; guardam-se todas, e mudar o public-access
     // recria o container (o bind 127.0.0.1↔0.0.0.0 é baked), preservando o
     // volume e repondo o estado running/stopped anterior. Mudar o reverse-proxy
-    // é imediato (o proxy lê a config a cada pedido, ver targetPort).
+    // é normalmente imediato (o proxy lê a config a cada pedido, ver
+    // targetPort) — exceto nas apps com envFollowsProxy (n8n), que também têm
+    // de recriar o container por lhe mudarem as env.
     r.patch(
       '/services/:id/integrations',
       {
@@ -1306,6 +1512,7 @@ export const servicesModule: AtlasModule = {
         const cfg = parseConfig(row.config);
         const wasPublic = isPublic(cfg);
         const wasShared = isFilesShared(cfg);
+        const wasProxied = isProxied(cfg);
         cfg.integrations = req.body.integrations.filter((i) => INTEGRATIONS_ALL.includes(i));
         db.prepare('UPDATE services SET config = ?, updated_at = ? WHERE id = ?').run(
           JSON.stringify(cfg),
@@ -1314,11 +1521,14 @@ export const servicesModule: AtlasModule = {
         );
 
         // Recriar o container quando muda algo que está baked nele: o bind
-        // (public-access, 0.0.0.0 ↔ 127.0.0.1) ou a montagem da pasta partilhada
-        // (files, só se a app tem filesMount). Só se já existir container real.
+        // (public-access, 0.0.0.0 ↔ 127.0.0.1), a montagem da pasta partilhada
+        // (files, só se a app tem filesMount) ou — nas apps que o declaram — as
+        // env que seguem o reverse-proxy (n8n, ver envFollowsProxy). Só se já
+        // existir container real.
         const bindChanged = wasPublic !== isPublic(cfg);
         const mountChanged = !!appMeta?.filesMount && wasShared !== isFilesShared(cfg);
-        if (real && (bindChanged || mountChanged) && !isTransitional(row.status)) {
+        const proxyEnvChanged = !!appMeta?.envFollowsProxy && wasProxied !== isProxied(cfg);
+        if (real && (bindChanged || mountChanged || proxyEnvChanged) && !isTransitional(row.status)) {
           const cn = containerName(row);
           const ins = await inspectContainer(cn);
           if (ins.exists) {

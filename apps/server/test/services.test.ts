@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
-import { legacyGetsReverseProxy, SERVICE_CATALOG } from '../src/modules/services.js';
+import { legacyGetsReverseProxy, proxyOpenPath, SERVICE_CATALOG } from '../src/modules/services.js';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
 describe('Services — centro de aplicações', () => {
@@ -66,6 +66,41 @@ describe('Services — centro de aplicações', () => {
     expect(legacyGetsReverseProxy(terraria)).toBe(false);
     expect(legacyGetsReverseProxy(forgejo)).toBe(true);
     expect(legacyGetsReverseProxy(undefined)).toBe(false);
+  });
+
+  it('o n8n está na loja como app de automação atrás do proxy autenticado', async () => {
+    app = await makeApp();
+    const token = await bootstrapAdmin(app);
+    const body = (await app.inject({ method: 'GET', url: '/services/catalog', headers: auth(token) })).json();
+    expect(body.categories.some((c: { id: string }) => c.id === 'automation')).toBe(true);
+    const n8n = body.apps.find((a: { slug: string }) => a.slug === 'n8n');
+    expect(n8n.category).toBe('automation');
+    expect(n8n.docker.port).toBe(5678);
+    // App web pelo proxy autenticado (não é jogo nem acesso direto), e o proxy
+    // REMOVE o prefixo: o N8N_PATH só faz o n8n gerar URLs prefixados, ele
+    // continua a servir na raiz (ao contrário do Vaultwarden).
+    expect(n8n.network ?? 'web').toBe('web');
+    expect(n8n.integrations).toContain('reverse-proxy');
+    expect(n8n.directAccess).toBeUndefined();
+    expect(n8n.proxyKeepsPrefix).toBeUndefined();
+  });
+
+  it('o "Open" do n8n aterra no /signin (contorna o bug de sub-path do n8n)', () => {
+    // Regressão: aberto na raiz sem sessão, o n8n redireciona para
+    // /signin?redirect=<pathname JÁ com o prefixo do proxy> e, depois do login,
+    // o router prefixa outra vez → /services/<id>/app/services/<id>/app/ → 404.
+    // Aterrar direto no /signin não gera o parâmetro redirect. Só instâncias com
+    // Docker real ganham openPath, e os testes Node nunca ligam o Docker — por
+    // isso testa-se a composição do caminho (como em legacyGetsReverseProxy).
+    const n8n = SERVICE_CATALOG.find((a) => a.slug === 'n8n')!;
+    const forgejo = SERVICE_CATALOG.find((a) => a.slug === 'forgejo')!;
+    expect(proxyOpenPath('abc', n8n)).toBe('/services/abc/app/signin');
+    expect(proxyOpenPath('abc', forgejo)).toBe('/services/abc/app/');
+    expect(proxyOpenPath('abc', undefined)).toBe('/services/abc/app/');
+    // As env do n8n dependem do reverse-proxy, por isso alternar essa integração
+    // tem de recriar o container (ver envFollowsProxy); as outras apps não.
+    expect(n8n.envFollowsProxy).toBe(true);
+    expect(forgejo.envFollowsProxy).toBeUndefined();
   });
 
   it('instalar o Terraria com config guarda-a e devolve-a', async () => {

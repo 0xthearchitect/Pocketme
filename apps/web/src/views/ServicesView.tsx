@@ -86,6 +86,10 @@ interface Installed {
   /** 'web' = app HTTP (botão Open pelo proxy); 'game' = servidor TCP alcançável
    *  por endereço host:porta direto (Terraria). Ver o campo `network` no servidor. */
   network: 'web' | 'game';
+  /** Web app que se abre pelo URL direto (http://host:porta), não pelo proxy —
+   *  serve os assets na raiz e não corre em sub-path (Open WebUI). O Open usa
+   *  serviceDirectUrl e o toggle reverse-proxy fica escondido. */
+  directAccess: boolean;
   /** A app exige HTTPS (Vaultwarden) — o Open abre numa janela segura da app e
    *  só está disponível com o HTTPS ligado nas Definições. */
   requiresHttps: boolean;
@@ -540,7 +544,7 @@ function AppCard({
  * WebKitGTK não renderiza de forma fiável — o Chrome/Blink abre-a bem.)
  */
 function openHandler(
-  svc: Pick<Installed, 'openPath' | 'name' | 'requiresHttps'>,
+  svc: Pick<Installed, 'openPath' | 'name' | 'requiresHttps' | 'directAccess' | 'port'>,
   https: HttpsInfo,
 ): { run: () => void; needsHttps: false } | { run: null; needsHttps: true } {
   if (svc.requiresHttps) {
@@ -549,6 +553,17 @@ function openHandler(
     return {
       run: () => {
         if (secure) void openExternal(secure);
+      },
+      needsHttps: false,
+    };
+  }
+  // Acesso direto (Open WebUI): abre o URL da própria app (loopback na máquina
+  // do servidor, LAN com public-access), não o proxy. Login é o da app.
+  if (svc.directAccess) {
+    const direct = serviceDirectUrl(svc.port);
+    return {
+      run: () => {
+        if (direct) void openExternal(direct);
       },
       needsHttps: false,
     };
@@ -654,12 +669,18 @@ function InstalledCard({
       )}
 
       <div className="svc-inst-actions">
-        {svc.openPath && svc.network !== 'game' && !secureOpen.needsHttps && (
+        {(svc.openPath || svc.directAccess) && svc.network !== 'game' && !secureOpen.needsHttps && (
           <button
             type="button"
             className="btn sm primary"
             disabled={!running}
-            title={running ? 'Open the app (protected — through Pocketme)' : 'Start the app to open it'}
+            title={
+              !running
+                ? 'Start the app to open it'
+                : svc.directAccess
+                  ? 'Open the app (its own login; enable Public Access to reach it from other devices)'
+                  : 'Open the app (protected — through Pocketme)'
+            }
             onClick={() => secureOpen.run?.()}
           >
             <ExternalLink size={13} aria-hidden /> Open
@@ -1051,12 +1072,18 @@ function ServiceDetail({
           )}
 
           <div className="svc-detail-actions">
-            {svc?.openPath && !isGame && secureOpen && !secureOpen.needsHttps && (
+            {(svc?.openPath || svc?.directAccess) && !isGame && secureOpen && !secureOpen.needsHttps && (
               <button
                 type="button"
                 className="btn primary"
                 disabled={!running}
-                title={running ? 'Open the app (protected — through Pocketme)' : 'Start the app to open it'}
+                title={
+                  !running
+                    ? 'Start the app to open it'
+                    : svc?.directAccess
+                      ? 'Open the app (its own login; enable Public Access to reach it from other devices)'
+                      : 'Open the app (protected — through Pocketme)'
+                }
                 onClick={() => secureOpen.run?.()}
               >
                 <ExternalLink size={14} aria-hidden /> Open
@@ -1067,7 +1094,7 @@ function ServiceDetail({
                 <ShieldCheck size={14} aria-hidden /> Enable HTTPS in Settings
               </span>
             )}
-            {directUrl && !url && !isGame && !svc?.requiresHttps && (
+            {directUrl && !url && !isGame && !svc?.directAccess && !svc?.requiresHttps && (
               <button
                 type="button"
                 className="btn primary"
@@ -1145,10 +1172,11 @@ function ServiceDetail({
 
           <section className="svc-detail-section">
             <h3>Network access</h3>
-            <NetworkNote reverseProxy={svc.reverseProxy} publicAccess={svc.publicAccess} directUrl={directUrl} game={isGame} />
+            <NetworkNote reverseProxy={svc.reverseProxy} publicAccess={svc.publicAccess} directUrl={directUrl} game={isGame} directAccess={svc.directAccess} />
             <div className="svc-net-toggles">
-              {/* Reverse-proxy é HTTP — não serve um jogo TCP, por isso escondido. */}
-              {!isGame && (
+              {/* Reverse-proxy é HTTP — não serve um jogo TCP (escondido nos jogos)
+                  nem uma SPA de acesso direto que não corre em sub-path (Open WebUI). */}
+              {!isGame && !svc.directAccess && (
                 <NetToggle
                   label="Reverse Proxy"
                   desc="Reachable through Pocketme at the Open button, behind sign-in."
@@ -1467,12 +1495,31 @@ function NetworkNote({
   publicAccess,
   directUrl,
   game = false,
+  directAccess = false,
 }: {
   reverseProxy: boolean;
   publicAccess: boolean;
   directUrl: string | null;
   game?: boolean;
+  directAccess?: boolean;
 }): JSX.Element {
+  // Acesso direto (Open WebUI): não passa pelo proxy — abre-se pelo URL próprio,
+  // com o login da própria app. Público na LAN quando public-access, senão só
+  // desta máquina (loopback). Nunca "sem login" — a app tem a sua conta.
+  if (directAccess) {
+    return publicAccess ? (
+      <p className="svc-net-note ok" role="note">
+        <Globe size={14} aria-hidden /> Reachable on your network
+        {directUrl ? <> at <code>{directUrl.replace(/^https?:\/\//, '')}</code></> : ''} — everyone signs in with the
+        app's own account.
+      </p>
+    ) : (
+      <p className="svc-net-note" role="note">
+        <ShieldCheck size={14} aria-hidden /> Reachable only from this computer, with the app's own login. Turn on
+        Public Access for other devices on your network.
+      </p>
+    );
+  }
   // Um jogo (TCP) não passa pelo reverse-proxy: ou está exposto na LAN
   // (public-access) e os jogadores ligam-se, ou é privado e ninguém chega.
   if (game) {

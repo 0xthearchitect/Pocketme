@@ -26,6 +26,24 @@ export async function dockerAvailable(): Promise<boolean> {
   }
 }
 
+/**
+ * Há uma GPU utilizável pelo Docker? Verdadeiro só quando o daemon conhece o
+ * runtime `nvidia` (nvidia-container-toolkit instalado) — a condição necessária
+ * para `docker run --gpus all` não falhar. Best-effort: qualquer erro → false,
+ * para uma app com aceleração cair graciosamente para CPU em vez de rebentar o
+ * provisionamento. `docker info` lista os runtimes registados no daemon.
+ */
+export async function dockerHasGpu(): Promise<boolean> {
+  try {
+    const { stdout } = await exec('docker', ['info', '--format', '{{.Runtimes}}'], {
+      timeout: 5000,
+    });
+    return /nvidia/i.test(stdout);
+  } catch {
+    return false;
+  }
+}
+
 export interface ContainerSpec {
   name: string;
   image: string;
@@ -52,6 +70,13 @@ export interface ContainerSpec {
   /** Argumentos de comando (CMD) a passar à imagem, depois do nome. Ex.: as
    *  flags de criação de mundo do servidor de Terraria (-autocreate, -worldname). */
   command?: string[];
+  /**
+   * Passa `--gpus <valor>` ao `docker run` (ex.: 'all') para dar acesso à(s)
+   * GPU(s) à app — só faz sentido com o nvidia-container-toolkit instalado no
+   * host. Nunca preencher às cegas: sem o toolkit o `docker run --gpus` FALHA.
+   * Quem provisiona deve confirmar com dockerHasGpu() antes de o pôr.
+   */
+  gpus?: string;
 }
 
 export async function pullImage(image: string): Promise<void> {
@@ -61,6 +86,9 @@ export async function pullImage(image: string): Promise<void> {
 export async function runContainer(spec: ContainerSpec): Promise<void> {
   const args = ['run', '-d', '--name', spec.name, '--restart', 'unless-stopped'];
   const bind = spec.bindAddress ?? '127.0.0.1';
+  // GPU antes das portas/volumes — a ordem das flags do `docker run` é livre, mas
+  // mantém-se junto às outras opções do daemon, antes da imagem.
+  if (spec.gpus) args.push('--gpus', spec.gpus);
   for (const [host, container] of spec.ports) args.push('-p', `${bind}:${host}:${container}`);
   // Portas privadas à máquina (sempre loopback), à parte do bindAddress da app.
   for (const [host, container] of spec.portsLoopback ?? []) args.push('-p', `127.0.0.1:${host}:${container}`);

@@ -73,6 +73,11 @@ export const serviceDirectUrl = (port: number | null | undefined): string | null
       /* base malformado — fica o location.hostname */
     }
   }
+  // `localhost` é uma armadilha IPv4/IPv6: num host dual-stack resolve para ::1
+  // (IPv6) primeiro, mas o container Docker publica só em 127.0.0.1 (IPv4) — o
+  // browser bate em [::1]:porta e dá ERR_SOCKET_NOT_CONNECTED. Força o IPv4
+  // literal para o loopback casar com o bind do container.
+  if (host === 'localhost') host = '127.0.0.1';
   return `http://${host}:${port}`;
 };
 
