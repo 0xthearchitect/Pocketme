@@ -1,5 +1,5 @@
--- Workspace Server: wiki, tarefas, chat (docs/04_Workspace_Server.md)
--- Todas as tabelas de domínio seguem a convenção de sync:
+-- Workspace Server: wiki, tasks, chat.
+-- Every domain table follows the sync convention:
 -- id UUID, created_at, updated_at, deleted_at (soft delete).
 
 CREATE TABLE wiki_pages (

@@ -6,20 +6,18 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { DB } from './db.js';
 
 /**
- * HTTPS opcional para apps do módulo Services que o exigem (ex.: Vaultwarden — o
- * SDK do Bitwarden recusa URLs http e a Web Crypto API só corre em contexto
- * seguro). O sidecar principal continua em http (0.0.0.0:8722); quando o dono
- * liga o HTTPS nas Definições, arranca-se um **terminador TLS→TCP** em
- * 127.0.0.1:8723 (só loopback) que decifra o TLS e faz pipe do stream cru para o
- * http local — carrega HTTP e upgrades WebSocket de forma transparente, sem
- * parsing. `https://127.0.0.1` é contexto seguro mesmo com certificado
- * auto-assinado (exceção de localhost), por isso o web vault funciona quando
- * aberto numa janela da app que confia no certificado (ver o comando
- * open_secure_window no desktop). Só o main.ts arranca isto — nunca buildApp()
- * (os testes jamais abrem sockets TLS), tal como o mDNS/LLMNR.
+ * Optional HTTPS for Services apps that require it (some web apps refuse http
+ * URLs, and the Web Crypto API only runs in a secure context).
+ *
+ * The main sidecar stays on http; when the owner enables HTTPS in Settings, a
+ * TLS->TCP terminator starts on loopback, decrypts TLS and pipes the raw stream
+ * to the local http port — carrying HTTP and WebSocket upgrades transparently,
+ * without parsing. `https://127.0.0.1` counts as a secure context even with a
+ * self-signed certificate. Started only from main.ts, never buildApp(), so tests
+ * never open TLS sockets.
  */
 
-/** Porta fixa do terminador TLS (loopback). Estável para o DOMAIN das apps. */
+/** Fixed TLS terminator port (loopback). Stable, since apps bake it into URLs. */
 export const HTTPS_PORT = 8723;
 
 const HTTPS_ENABLED_KEY = 'https.enabled';
@@ -43,33 +41,32 @@ export interface TlsHandle {
   close(): void;
 }
 
-/** Nome da CA local — usado no nickname da store de confiança (ver o comando
- *  trust_local_ca no desktop). Mantém-se estável para o untrust encontrar. */
+/** Local CA name, used as the nickname in the browser's trust store. Kept
+ *  stable so the untrust command can find it again. */
 export const LOCAL_CA_NAME = 'Pocketme Local CA';
 
-/** Caminho do certificado da CA local (o que o utilizador confia no browser). */
+/** Path to the local CA certificate (the one the user trusts in the browser). */
 export function localCaPath(dataDir: string): string {
   return path.join(dataDir, 'tls', 'ca.pem');
 }
 
 /**
- * Par CA + leaf local, persistido em `<dataDir>/tls`. Idempotente: relê o leaf
- * existente ou gera tudo de novo. Ao contrário de um auto-assinado cru, geramos
- * uma **CA local** (`ca.pem`) que assina um leaf para 127.0.0.1/localhost — assim
- * o browser confia com UM só clique (confia na CA; ver trust_local_ca). O
- * terminador serve a fullchain (leaf + CA). `node-forge` (JS puro) é importado
- * dinamicamente, só quando o HTTPS é mesmo ligado.
+ * Local CA + leaf pair, persisted under `<dataDir>/tls`. Idempotent: re-reads an
+ * existing leaf or generates both. Rather than a bare self-signed cert we make a
+ * local CA that signs a leaf for loopback, so the browser can be made to trust
+ * it in one click. The terminator serves the fullchain. node-forge is imported
+ * dynamically, only when HTTPS is actually enabled.
  */
 export async function ensureLocalCert(dataDir: string): Promise<{ cert: string; key: string }> {
   const dir = path.join(dataDir, 'tls');
   const certPath = path.join(dir, 'cert.pem'); // fullchain (leaf + CA)
-  const keyPath = path.join(dir, 'key.pem'); // chave do leaf
+  const keyPath = path.join(dir, 'key.pem'); // leaf key
   try {
     const cert = fs.readFileSync(certPath, 'utf8');
     const key = fs.readFileSync(keyPath, 'utf8');
     if (cert && key) return { cert, key };
   } catch {
-    /* não existe ainda — gerar abaixo */
+    /* doesn't exist yet — generated below */
   }
   const forge = (await import('node-forge')).default;
   const { leaf, leafKey, ca } = generateCaAndLeaf(forge);
@@ -88,11 +85,11 @@ function generateCaAndLeaf(forge: typeof import('node-forge')): {
 } {
   const pki = forge.pki;
   const now = Date.now();
-  const notBefore = new Date(now - 24 * 3600 * 1000); // ontem — folga de relógio
+  const notBefore = new Date(now - 24 * 3600 * 1000); // yesterday, for clock skew
   const notAfter = new Date(now + 3650 * 24 * 3600 * 1000);
   const caAttrs = [{ name: 'commonName', value: LOCAL_CA_NAME }];
 
-  // CA (basicConstraints CA:TRUE) — é nela que o utilizador confia.
+  // The CA (basicConstraints CA:TRUE) — this is what the user trusts.
   const caKeys = pki.rsa.generateKeyPair(2048);
   const caCert = pki.createCertificate();
   caCert.publicKey = caKeys.publicKey;
@@ -138,10 +135,9 @@ function generateCaAndLeaf(forge: typeof import('node-forge')): {
 }
 
 /**
- * Terminador TLS→TCP: aceita TLS em 127.0.0.1:listenPort e, por ligação, liga o
- * stream decifrado ao http local (127.0.0.1:targetPort) nos dois sentidos.
- * Best-effort — se a porta estiver ocupada, no-op (devolve um handle inerte), no
- * estilo de core/mdns.ts. Nunca deve derrubar o servidor.
+ * TLS->TCP terminator: accepts TLS on loopback and pipes each decrypted stream
+ * to the local http port both ways. Best-effort — if the port is taken it
+ * returns an inert handle rather than bringing the server down.
  */
 export function startTlsTerminator(opts: {
   cert: string;
@@ -163,20 +159,20 @@ export function startTlsTerminator(opts: {
       client.pipe(upstream);
       upstream.pipe(client);
     });
-    server.on('error', (err) => log?.error?.({ err }, 'tls: terminador falhou'));
+    server.on('error', (err) => log?.error?.({ err }, 'tls: terminator failed'));
     server.listen(listenPort, '127.0.0.1');
-    log?.info?.(`HTTPS: terminador TLS a escutar em https://127.0.0.1:${listenPort} → :${targetPort}`);
+    log?.info?.(`HTTPS: TLS terminator listening on https://127.0.0.1:${listenPort} -> :${targetPort}`);
     return {
       close() {
         try {
           server.close();
         } catch {
-          /* já fechado */
+          /* already closed */
         }
       },
     };
   } catch (err) {
-    log?.error?.({ err }, 'tls: não foi possível arrancar o terminador');
+    log?.error?.({ err }, 'tls: could not start the terminator');
     return { close() {} };
   }
 }

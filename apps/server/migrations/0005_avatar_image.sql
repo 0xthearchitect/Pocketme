@@ -1,9 +1,8 @@
--- Foto de avatar, a par da cor de 0004: a cor (e as iniciais) passam a ser o
--- fallback de quem não escolhe foto.
+-- Avatar photo, alongside the colour from 0004, which with the initials becomes
+-- the fallback for anyone who doesn't pick one.
 --
--- Guarda-se o data URI em TEXT, e não o ficheiro em disco nem um BLOB, porque
--- o cliente redimensiona a imagem para 256px antes de enviar: o que chega é
--- sempre pequeno, dispensa biblioteca de imagem no servidor e viaja no mesmo
--- JSON do resto do perfil — sem endpoint de binários nem ficheiros soltos para
--- o backup ter de acompanhar. docs/17_UI_UX.md.
+-- The data URI is stored as TEXT rather than a file on disk or a BLOB because
+-- the client resizes the image before sending: what arrives is always small,
+-- needs no image library on the server, and travels in the same JSON as the rest
+-- of the profile — no binary endpoint and no loose files for backups to track.
 ALTER TABLE users ADD COLUMN avatar_image TEXT;

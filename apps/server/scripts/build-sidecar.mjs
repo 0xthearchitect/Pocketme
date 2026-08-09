@@ -1,8 +1,8 @@
 // Compila o sidecar (bun --compile) com o nome de ficheiro que o Tauri
 // espera para o externalBin "pocketme-server": <nome>-<target-triple>[.exe].
 // O triple vem de `rustc -vV` (o mesmo host que o Tauri vai usar para
-// resolver o sidecar), não de process.platform — assim funciona igual em
-// Linux, Windows e macOS sem lógica condicional por SO no package.json.
+// resolve the sidecar) rather than process.platform, so it works the same on
+// Linux, Windows and macOS with no per-OS branching in package.json.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,13 +15,13 @@ function rustHostTriple() {
     out = execFileSync('rustc', ['-vV'], { encoding: 'utf8' });
   } catch (err) {
     throw new Error(
-      'Não foi possível correr "rustc -vV" — o toolchain do Rust (necessário para o Tauri) está instalado e no PATH?',
+      'Could not run "rustc -vV" — is the Rust toolchain (required by Tauri) installed and on PATH?',
       { cause: err },
     );
   }
   const line = out.split('\n').find((l) => l.startsWith('host:'));
   if (!line) {
-    throw new Error('"rustc -vV" não devolveu uma linha "host:" — output inesperado.');
+    throw new Error('"rustc -vV" returned no "host:" line — unexpected output.');
   }
   return line.slice('host:'.length).trim();
 }

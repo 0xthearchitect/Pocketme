@@ -1,26 +1,25 @@
 /**
- * Catálogo das permissões do núcleo open-source (Pocketme Personal).
+ * Catalogue of the open-source core's permissions.
  *
- * A matriz papel×permissão da secção de Segurança precisa de saber que
- * permissões existem e como as agrupar/rotular — e isso não se descobre da
- * tabela `role_permissions` (que só diz o que está *concedido*, não o que é
- * *possível*). Esta é a lista canónica.
+ * The Security section's role x permission matrix needs to know which
+ * permissions exist and how to group and label them, and that can't be derived
+ * from `role_permissions`, which only says what is *granted*, not what is
+ * *possible*. This is the canonical list.
  *
- * NÃO inclui '*': é a chave de super-admin, satisfaz qualquer verificação
- * (hasPermission) e não é uma capacidade que se ligue/desligue numa matriz —
- * quem a tem (o admin) fica de fora da edição, por design.
+ * It deliberately excludes '*': that's the super-admin key, it satisfies every
+ * check, and it isn't a capability you toggle in a matrix.
  *
- * Um overlay (business) tem as suas próprias permissões (products/sales/...);
- * o catálogo é extensível por `extraPermissions` em app.ts, à imagem de
- * extraModules/extraMigrations — o core não enumera capacidades proprietárias.
+ * An overlay has its own permissions; the catalogue is extensible via
+ * `extraPermissions` in app.ts, mirroring extraModules/extraMigrations, so the
+ * core never enumerates proprietary capabilities.
  */
 
 export interface PermissionMeta {
-  /** A string usada em role_permissions / hasPermission (ex.: 'chat:write'). */
+  /** The string used in role_permissions / hasPermission (e.g. 'chat:write'). */
   key: string;
-  /** Módulo a que pertence, para agrupar na UI. */
+  /** Owning module, for grouping in the UI. */
   module: 'dashboard' | 'chat' | 'files' | 'services' | 'users' | 'audit' | 'storage' | 'security';
-  /** Rótulo curto para a UI. */
+  /** Short label for the UI. */
   label: string;
 }
 

@@ -1,13 +1,12 @@
--- Lockout por conta: trava a força-bruta de passwords que o rate-limit por IP
--- (Fastify, no /auth/login) não apanha quando o atacante roda de IP. Já se
--- registava user.login_failed na auditoria; agora atua-se sobre ele.
+-- Per-account lockout: stops the password brute force that the per-IP rate
+-- limit misses when an attacker rotates addresses. Failed logins were already
+-- audited; now they're acted on.
 --
---   failed_login_count — falhas consecutivas desde o último login com sucesso.
---   locked_until       — ISO timestamp; enquanto > agora, o login é recusado
---                        (429) sem sequer verificar a password. NULL = livre.
+--   failed_login_count — consecutive failures since the last successful login.
+--   locked_until       — ISO timestamp; while it's in the future, login is
+--                        refused without even checking the password.
 --
--- Um login com sucesso zera ambos (core/auth.ts → clearFailedLogins), e um
--- reset de password por admin também desbloqueia — dá uma saída a quem se
--- trancou fora sem ter de esperar o backoff.
+-- A successful login clears both, and an admin password reset also unlocks,
+-- giving a way out to anyone locked out without waiting for the backoff.
 ALTER TABLE users ADD COLUMN failed_login_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN locked_until TEXT;

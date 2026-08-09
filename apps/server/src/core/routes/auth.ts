@@ -26,10 +26,9 @@ const credentialsSchema = z.object({
 });
 
 /**
- * Foto de avatar como data URI. O cliente corta e redimensiona para 256px
- * antes de enviar (ver toAvatarDataUrl), por isso o que chega aqui é sempre
- * pequeno; o limite existe para o campo não virar armazenamento de ficheiros
- * por outra via. Só formatos que o webview desenha sem plugins.
+ * Avatar photo as a data URI. The client crops and resizes before sending, so
+ * what arrives is always small; the cap exists to stop the field becoming file
+ * storage by another route. Only formats the webview renders without plugins.
  */
 const AVATAR_MAX_CHARS = 512 * 1024;
 const avatarImageSchema = z
@@ -40,8 +39,8 @@ const avatarImageSchema = z
 export function registerAuthRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
-  // Bootstrap: só funciona enquanto não existir nenhum utilizador.
-  // O primeiro registo cria o administrador da instância.
+  // Bootstrap: only works while no user exists. The first registration creates
+  // the instance's administrator.
   r.post(
     '/auth/register',
     {
@@ -108,7 +107,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         return reply.code(401).send({ error: 'Invalid credentials' });
       }
 
-      // ok === true só é possível com a conta encontrada (o dummy nunca dá ok).
+      // ok === true is only reachable with a real account (the dummy never passes).
       const account = user!;
       clearFailedLogins(app.db, account.id);
       const session = createSession(
@@ -117,8 +116,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         device_name ?? 'unknown',
         app.config.sessionTtlHours,
       );
-      // Teto de dispositivos: revoga as sessões mais antigas acima do limite,
-      // deixando entrar sempre a que acabou de ser criada.
+      // Device cap: revokes the oldest sessions above the limit, always letting
+      // the one just created through.
       enforceSessionCap(
         app.db,
         account.id,
@@ -153,8 +152,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         avatar_color: row?.avatar_color ?? null,
         avatar_image: row?.avatar_image ?? null,
         role: u.role,
-        // Para o cliente saber qual das sessões é a dele: revogá-la é
-        // desligar-se a si próprio, e isso tem de se ver antes de acontecer.
+        // So the client knows which session is its own: revoking it signs you
+        // out, and that has to be visible before it happens.
         session_id: u.sessionId,
         permissions: [...u.permissions].sort(),
       };
@@ -170,7 +169,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         body: z.object({
           display_name: z.string().min(1).max(128).optional(),
           avatar_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
-          /** null tira a foto e devolve o avatar às iniciais sobre a cor. */
+          /** null removes the photo, reverting to initials over the colour. */
           avatar_image: avatarImageSchema.nullable().optional(),
         }),
       },
@@ -223,8 +222,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         return reply.code(403).send({ error: 'Current password is incorrect' });
       }
       await setPassword(app.db, req.user!.id, req.body.new_password);
-      // Mudar a própria password desliga os outros dispositivos (mantém este):
-      // quem muda a password por suspeitar de compromisso conta com isso.
+      // Changing your own password signs out the other devices but keeps this
+      // one — what anyone changing a password under suspicion expects.
       app.db
         .prepare(
           'UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL',

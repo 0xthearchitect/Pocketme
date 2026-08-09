@@ -8,8 +8,8 @@ import { HTTPS_PORT, isHttpsEnabled } from '../tls.js';
 import { localInterfaces, processCpuUsage, type SystemInfo } from '../system.js';
 import { isWebEnabled } from '../web.js';
 
-/** Janela de medição do CPU: curta para o pedido não arrastar, longa que chegue
-    para a amostra não ser ruído. */
+/** CPU sampling window: short enough not to drag the request out, long enough
+    that the sample isn't noise. */
 const CPU_SAMPLE_MS = 150;
 
 export function registerMetaRoutes(app: FastifyInstance): void {
@@ -36,10 +36,10 @@ export function registerMetaRoutes(app: FastifyInstance): void {
     },
     async (): Promise<SystemInfo> => {
       const cpus = os.cpus();
-      // A mesma fonte da quota (core/storage.ts): com um teto definido, o
-      // dashboard mede-se contra ele, não contra o disco inteiro — senão
-      // "14 MB of 792 GB" continuava a aparecer depois de o dono baixar o
-      // teto para 23 GB nas definições, e as duas vistas contradiziam-se.
+      // Same source as the quota (core/storage.ts): when a ceiling is set, the
+      // dashboard measures against it rather than the whole disk — otherwise
+      // usage would still read against the full disk after the owner lowered
+      // the ceiling, and the two views would contradict each other.
       const disk = app.storage.status();
       return {
         cpu: {
@@ -88,7 +88,7 @@ export function registerMetaRoutes(app: FastifyInstance): void {
           limit: z.coerce.number().int().min(1).max(500).default(100),
           action: z.string().optional(),
           user_id: z.string().optional(),
-          // Cursor de paginação: entradas com id < before (as mais antigas).
+          // Pagination cursor: entries with id < before (the older ones).
           before: z.coerce.number().int().positive().optional(),
         }),
       },
@@ -110,9 +110,9 @@ export function registerMetaRoutes(app: FastifyInstance): void {
         where.push('a.id < ?');
         params.push(before);
       }
-      // JOIN ao autor: um id de utilizador não diz nada a quem lê o registo na
-      // secção de Segurança. LEFT porque a entrada pode não ter autor (ações do
-      // sistema) ou o utilizador ter sido apagado.
+      // Join the author: a bare user id means nothing to someone reading the
+      // log. LEFT because an entry may have no author (system actions) or the
+      // user may since have been deleted.
       const sql = `SELECT a.id, a.ts, a.user_id, u.display_name AS user_name, a.action,
                           a.entity, a.entity_id, a.details, a.ip
                    FROM audit_log a LEFT JOIN users u ON u.id = a.user_id

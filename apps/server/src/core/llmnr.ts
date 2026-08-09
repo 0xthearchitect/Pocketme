@@ -5,20 +5,17 @@ import { effectiveMdnsName } from './mdns.js';
 import { localInterfaces } from './system.js';
 
 /**
- * Respondedor LLMNR (Link-Local Multicast Name Resolution, RFC 4795) — o
- * equivalente nativo do mDNS no mundo Windows, ligado por omissão em todas as
- * versões recentes. Faz o servidor resolver pelo nome SIMPLES (sem `.local`),
- * que é o que o Windows pergunta sozinho: um PC Windows na rede escreve
- * `pocketme` e chega aqui, sem instalar nada nem mexer em settings.
+ * LLMNR responder (RFC 4795) — the Windows-native equivalent of mDNS, on by
+ * default there. It makes the server resolve by its *plain* name (no `.local`),
+ * which is what Windows asks for on its own, with nothing to install.
  *
- * Complementa o mDNS (core/mdns.ts): mDNS cobre Apple/telemóvel/Linux+Avahi por
- * `<nome>.local`; o LLMNR cobre Windows pelo nome simples. Juntos, cada SO
- * resolve pela linguagem que já fala nativamente.
+ * This complements core/mdns.ts: mDNS covers Apple/mobile/Linux+Avahi via
+ * `<name>.local`, LLMNR covers Windows via the plain name, so each OS resolves
+ * in the protocol it already speaks.
  *
- * LLMNR é DNS no fio (reutilizamos dns-packet) sobre UDP multicast 224.0.0.252
- * na porta 5355. Ao contrário do mDNS, a RESPOSTA é unicast, de volta a quem
- * perguntou. Best-effort: se o socket não liga (a porta ocupada pelo próprio
- * serviço do SO), regista aviso e degrada para no-op.
+ * LLMNR is DNS on the wire over UDP multicast, but unlike mDNS the *response* is
+ * unicast back to the asker. Best-effort: if the socket won't bind it warns and
+ * degrades to a no-op.
  */
 
 const LLMNR_ADDR = '224.0.0.252';
@@ -34,7 +31,7 @@ export function startLlmnr(app: FastifyInstance): LlmnrHandle {
   const db = app.db;
   const bindIp = localInterfaces()[0]?.address ?? null;
   if (!bindIp) {
-    // Só loopback — nada de útil a resolver na LAN.
+    // Loopback only — nothing useful to resolve on the LAN.
     return NOOP;
   }
 
@@ -42,11 +39,11 @@ export function startLlmnr(app: FastifyInstance): LlmnrHandle {
     const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 
     socket.on('error', (err) => {
-      app.log.warn({ err }, 'LLMNR: erro no socket — resolução por nome (Windows) indisponível');
+      app.log.warn({ err }, 'LLMNR: socket error — Windows name resolution unavailable');
       try {
         socket.close();
       } catch {
-        /* já fechado */
+        /* already closed */
       }
     });
 
@@ -55,24 +52,23 @@ export function startLlmnr(app: FastifyInstance): LlmnrHandle {
       try {
         packet = dnsPacket.decode(msg);
       } catch {
-        return; // não é DNS válido — ignora
+        return; // not valid DNS — ignore
       }
-      // Só queries (QR=0). type 'query' no dns-packet.
+      // Queries only (QR=0).
       if (packet.type !== 'query' || !packet.questions?.length) return;
 
       const target = effectiveMdnsName(db).toLowerCase();
       const answers = [] as dnsPacket.Answer[];
       for (const q of packet.questions) {
         const type = q.type as string;
-        // LLMNR pergunta o nome SIMPLES (uma etiqueta, sem `.local`).
+        // LLMNR asks for the plain name (a single label, no `.local`).
         if ((type === 'A' || type === 'ANY') && q.name.toLowerCase() === target) {
           answers.push({ type: 'A', name: q.name, ttl: 30, data: bindIp });
         }
       }
       if (answers.length === 0) return;
 
-      // Resposta unicast de volta a quem perguntou (o modelo do LLMNR, ao
-      // contrário do mDNS que responde em multicast).
+      // Unicast response back to the asker — the LLMNR model, unlike mDNS.
       const response = dnsPacket.encode({
         type: 'response',
         id: packet.id,
@@ -81,16 +77,16 @@ export function startLlmnr(app: FastifyInstance): LlmnrHandle {
         answers,
       });
       socket.send(response, rinfo.port, rinfo.address, (err) => {
-        if (err) app.log.warn({ err }, 'LLMNR: falha ao responder');
+        if (err) app.log.warn({ err }, 'LLMNR: failed to respond');
       });
     });
 
     socket.bind(LLMNR_PORT, () => {
       try {
         socket.addMembership(LLMNR_ADDR, bindIp);
-        app.log.info(`LLMNR: a responder a "${effectiveMdnsName(db)}" (Windows) em ${bindIp}`);
+        app.log.info(`LLMNR: answering to "${effectiveMdnsName(db)}" (Windows) on ${bindIp}`);
       } catch (err) {
-        app.log.warn({ err }, 'LLMNR: não conseguiu juntar-se ao grupo multicast — indisponível');
+        app.log.warn({ err }, 'LLMNR: could not join the multicast group — unavailable');
       }
     });
 
@@ -99,12 +95,12 @@ export function startLlmnr(app: FastifyInstance): LlmnrHandle {
         try {
           socket.close();
         } catch {
-          /* já fechado */
+          /* already closed */
         }
       },
     };
   } catch (err) {
-    app.log.warn({ err }, 'LLMNR: não arrancou (a porta 5355 pode estar ocupada) — a seguir sem resolução por nome no Windows');
+    app.log.warn({ err }, 'LLMNR: did not start (port 5355 may be taken) — continuing without Windows name resolution');
     return NOOP;
   }
 }

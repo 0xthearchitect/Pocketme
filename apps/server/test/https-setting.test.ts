@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
 describe('HTTPS opcional — setting', () => {
-  it('GET /system reporta httpsEnabled=false por omissão + a porta', async () => {
+  it('GET /system reports httpsEnabled=false by default, plus the port', async () => {
     const app = await makeApp();
     const token = await bootstrapAdmin(app);
     const res = await app.inject({ method: 'GET', url: '/system', headers: auth(token) });
@@ -25,7 +25,7 @@ describe('HTTPS opcional — setting', () => {
     });
     expect(on.statusCode).toBe(200);
     expect(on.json()).toMatchObject({ enabled: true, port: 8723 });
-    // app.https.current continua null: buildApp não define refresh, por isso o
+    // app.https.current stays null: buildApp defines no refresh, so the
     // terminador nunca arranca num teste.
     expect(app.https.current).toBeNull();
 
@@ -56,7 +56,7 @@ describe('HTTPS opcional — setting', () => {
     await app.close();
   });
 
-  it('Vaultwarden anuncia requiresHttps no catálogo', async () => {
+  it('Vaultwarden advertises requiresHttps in the catalogue', async () => {
     const app = await makeApp();
     const token = await bootstrapAdmin(app);
     const res = await app.inject({ method: 'GET', url: '/services/catalog', headers: auth(token) });

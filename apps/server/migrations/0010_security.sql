@@ -1,21 +1,21 @@
--- Secção de Segurança: overrides de acesso por utilizador e limites de uso.
+-- Security section: per-user access overrides and usage limits.
 --
--- Duas peças que faltavam ao núcleo, ambas com o mesmo princípio "base por
--- papel → ajuste por utilizador":
+-- Two pieces the core was missing, both following "role base, adjusted per
+-- user":
 --
---   1. user_permissions — o RBAC continua a mandar pelo papel (role_permissions),
---      mas agora dá-se ou tira-se uma capacidade a UMA pessoa sem lhe mudar o
---      papel. loadPermissions() (src/core/auth.ts) resolve papel ∪ grants \ denies;
---      o '*' do admin nunca é afetado por um deny.
+--   1. user_permissions — RBAC is still driven by the role, but a capability can
+--      now be granted or denied to one person without changing their role.
+--      Resolution is role ∪ grants \ denies; an admin's '*' is never affected by
+--      a deny.
 --
---   2. limits — teto de uso por chave (quota de disco por utilizador, tamanho de
---      ficheiro, rate/tamanho de mensagem). Guardado por papel OU por utilizador;
---      o efetivo é override_user ?? valor_papel ?? default_no_código (src/core/
---      limits.ts). value NULL / linha ausente = sem limite.
+--   2. limits — a usage ceiling per key (per-user disk quota, file size, message
+--      rate and size). Stored per role or per user; the effective value is
+--      user override ?? role value ?? default in code. A NULL value or a missing
+--      row means no limit.
 
--- Grant/deny de uma permissão a um utilizador concreto. A PK (user_id,
--- permission) impede duas regras contraditórias para a mesma permissão — a
--- última escrita ganha. ON DELETE CASCADE: apagar o utilizador leva as regras.
+-- Grant or deny one permission to one user. The primary key prevents two
+-- contradictory rules for the same permission — the last write wins. Deleting
+-- the user takes the rules with them.
 CREATE TABLE user_permissions (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   permission TEXT NOT NULL,
@@ -24,9 +24,9 @@ CREATE TABLE user_permissions (
 );
 CREATE INDEX idx_user_permissions_user ON user_permissions(user_id);
 
--- Limite de uso. scope_type diz se scope_id é um role_id ou um user_id; key é a
--- chave do catálogo em src/core/limits.ts (ex.: 'files.quota_bytes'). value em
--- bytes ou contagem conforme a chave; NULL = explicitamente ilimitado.
+-- A usage limit. scope_type says whether scope_id is a role or a user; key is a
+-- catalogue key from src/core/limits.ts. The value is in bytes or a count
+-- depending on the key; NULL means explicitly unlimited.
 CREATE TABLE limits (
   scope_type TEXT NOT NULL CHECK (scope_type IN ('role', 'user')),
   scope_id   TEXT NOT NULL,
@@ -35,9 +35,8 @@ CREATE TABLE limits (
   PRIMARY KEY (scope_type, scope_id, key)
 );
 
--- A secção de Segurança gate-ia por security:read (ver) e security:manage
--- (editar acesso/limites/sessões). O admin já tem '*' (0001), por isso só o
--- moderator precisa de linha — ganha a vista em modo leitura (resumo, sessões,
--- auditoria), sem poder alterar nada.
+-- The Security section is gated on security:read to view and security:manage to
+-- edit. Admin already has '*', so only moderator needs a row: it gets the
+-- read-only view without being able to change anything.
 INSERT INTO role_permissions (role_id, permission) VALUES
   ('role-moderator', 'security:read');

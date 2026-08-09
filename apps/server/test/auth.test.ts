@@ -15,7 +15,7 @@ describe('auth', () => {
     await app.close();
   });
 
-  it('bootstrap: o primeiro registo cria o admin; o segundo é recusado', async () => {
+  it('bootstrap: the first registration creates the admin; the second is refused', async () => {
     const first = await app.inject({
       method: 'POST',
       url: '/auth/register',
@@ -32,7 +32,7 @@ describe('auth', () => {
     expect(second.statusCode).toBe(403);
   });
 
-  it('login com password errada falha e fica na auditoria', async () => {
+  it('a wrong password fails and is recorded in the audit log', async () => {
     const token = await bootstrapAdmin(app);
     const bad = await app.inject({
       method: 'POST',
@@ -50,7 +50,7 @@ describe('auth', () => {
     expect(audit.json().length).toBe(1);
   });
 
-  it('token válido dá acesso a /auth/me; logout revoga a sessão', async () => {
+  it('a valid token reaches /auth/me; logout revokes the session', async () => {
     const token = await bootstrapAdmin(app);
 
     const me = await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) });
@@ -65,38 +65,38 @@ describe('auth', () => {
     expect(meAfter.statusCode).toBe(401);
   });
 
-  it('pedido sem token é 401', async () => {
+  it('a request without a token is 401', async () => {
     const res = await app.inject({ method: 'GET', url: '/files' });
     expect(res.statusCode).toBe(401);
   });
 
-  it('lockout: ao fim de 5 falhas a conta tranca, mesmo com a password certa', async () => {
+  it('lockout: after 5 failures the account locks, even with the right password', async () => {
     await bootstrapAdmin(app);
     for (let i = 0; i < 5; i++) {
       expect((await loginAttempt(app, 'password-errada')).statusCode).toBe(401);
     }
-    // A 6ª tentativa, agora com a password correta, é recusada por estar trancada.
+    // The sixth attempt, now with the correct password, is refused as locked.
     const locked = await loginAttempt(app, 'admin-pass-123');
     expect(locked.statusCode).toBe(429);
     expect(locked.json().retry_after_seconds).toBeGreaterThan(0);
   });
 
-  it('lockout: um login com sucesso zera o contador de falhas', async () => {
+  it('lockout: a successful login clears the failure counter', async () => {
     await bootstrapAdmin(app);
-    // 4 falhas (abaixo do limiar de 5) não trancam.
+    // Four failures, below the threshold of five, don't lock.
     for (let i = 0; i < 4; i++) {
       expect((await loginAttempt(app, 'password-errada')).statusCode).toBe(401);
     }
     // Entrar com sucesso reinicia a contagem...
     expect((await loginAttempt(app, 'admin-pass-123')).statusCode).toBe(200);
-    // ...por isso mais 4 falhas continuam a não trancar, e ainda se entra.
+    // ...so four more still don't lock, and signing in still works.
     for (let i = 0; i < 4; i++) {
       expect((await loginAttempt(app, 'password-errada')).statusCode).toBe(401);
     }
     expect((await loginAttempt(app, 'admin-pass-123')).statusCode).toBe(200);
   });
 
-  it('lockout: o reset de password por admin destranca a conta', async () => {
+  it('lockout: an admin password reset unlocks the account', async () => {
     const token = await bootstrapAdmin(app);
     const meId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json()
       .id as string;
@@ -113,7 +113,7 @@ describe('auth', () => {
     expect((await loginAttempt(app, 'nova-pass-999')).statusCode).toBe(200);
   });
 
-  it('mudar a própria password revoga os outros dispositivos, mas não o atual', async () => {
+  it('changing your own password revokes other devices but not this one', async () => {
     const tokenA = await bootstrapAdmin(app);
     const tokenB = await login(app, 'admin', 'admin-pass-123');
 
@@ -130,9 +130,9 @@ describe('auth', () => {
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(tokenB) })).statusCode).toBe(200);
   });
 
-  it('limite auth.max_sessions revoga o dispositivo mais antigo ao entrar', async () => {
+  it('the auth.max_sessions limit revokes the oldest device on sign-in', async () => {
     const admin = await bootstrapAdmin(app);
-    const bobToken1 = await createUserAs(app, admin, 'bob', 'member'); // sessão #1
+    const bobToken1 = await createUserAs(app, admin, 'bob', 'member'); // session #1
     const bobId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(bobToken1) })).json()
       .id as string;
 
@@ -152,9 +152,9 @@ describe('auth', () => {
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(bobToken3) })).statusCode).toBe(200);
   });
 
-  // As definições listam as sessões e deixam revogá-las: sem saber qual é a
-  // sua, o cliente não consegue avisar que revogar aquela é sair.
-  it('/auth/me identifica a sessão do próprio pedido', async () => {
+  // Settings lists sessions and allows revoking them: without knowing which is
+  // its own, the client can't warn that revoking that one signs you out.
+  it('/auth/me identifies the session making the request', async () => {
     const token = await bootstrapAdmin(app);
     const me = await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) });
     const sessions = await app.inject({ method: 'GET', url: '/auth/sessions', headers: auth(token) });

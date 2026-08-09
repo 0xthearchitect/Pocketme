@@ -28,15 +28,15 @@ function dosDateTime(date: Date): { time: number; date: number } {
   return { time, date: dosDate };
 }
 
-/** Monta um .zip inteiro em memória, sem dependência externa — para não
+/** Builds a whole .zip in memory, with no external dependency, to avoid
  * repetir o problema (ver a nota de upload em files.ts) de bibliotecas com
- * parsing/streaming próprio a comportar-se de forma diferente sob o binário
- * sidecar compilado (bun --compile) do que sob Node. Usa só `node:zlib`
+ * its own parsing or streaming behaving differently under the compiled sidecar
+ * than under Node. Uses only `node:zlib`
  * (deflateRawSync), que os dois runtimes implementam de raiz. Sem Zip64 —
  * limitado a 4 GiB por entrada e por arquivo. Desde que o upload deixou de ter
- * teto fixo (só a quota de disco trava), isto passou a ser um limite real: uma
- * pasta com um ficheiro acima de 4 GiB, ou cujo total passe 4 GiB, não zipa
- * corretamente aqui — falta Zip64 para lá desse tamanho. */
+ * fixed cap (only the disk quota stops it), this became a real limit: a
+ * a folder holding a file above 4 GiB, or totalling more than 4 GiB, won't zip
+ * correctly here — Zip64 is missing beyond that size. */
 export function buildZip(entries: ZipEntry[]): Buffer {
   const { time, date } = dosDateTime(new Date());
   const localParts: Buffer[] = [];

@@ -1,16 +1,14 @@
--- Quick Share: links públicos para descarregar um ficheiro/pasta sem login.
+-- Quick Share: public links to download a file or folder without signing in.
 --
--- Até aqui toda a leitura no Files passava por RBAC (files:read) — mesmo os
--- <a>/<img> mandam ?token= de uma sessão real. Isto não dava forma de entregar
--- um ficheiro a quem NÃO tem conta no servidor. Um "quick share" é um token que
--- É a capacidade de acesso: quem tem o link descarrega o item apontado, sem
--- autenticação, através de uma rota pública (GET /s/:token/download). O token
--- ignora de propósito a privacidade da pasta (private=1) — o dono criou-o para
--- isso mesmo. Cada link tem prazo (expires_at) escolhido na criação.
+-- Until now every read in Files went through RBAC — even <a> and <img> tags send
+-- a real session's token — which left no way to hand a file to someone with no
+-- account. A quick share is a token that *is* the access: whoever holds the link
+-- downloads the item, unauthenticated, through a public route. The token
+-- deliberately ignores the folder's privacy flag, since the owner created it for
+-- exactly that. Each link expires at a time chosen on creation.
 --
--- ON DELETE CASCADE em file_id: quando o item é apagado definitivamente
--- (purgeSubtree → DELETE FROM files, com foreign_keys=ON), o link vai atrás.
--- created_by ON DELETE SET NULL: o link sobrevive à saída de quem o criou.
+-- Cascading on file_id means the link follows the item when it's purged;
+-- created_by is set to NULL instead, so the link outlives its creator's account.
 CREATE TABLE file_share_links (
   token      TEXT PRIMARY KEY,
   file_id    TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,

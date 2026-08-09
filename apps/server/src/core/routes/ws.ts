@@ -3,9 +3,9 @@ import { hasPermission, resolveToken } from '../auth.js';
 import { canSeeFile } from '../file-visibility.js';
 
 /**
- * Canal de tempo real (docs/08_API.md). Autenticação por token no query
- * string (browsers não enviam headers em WebSocket); eventos filtrados pela
- * permissão exigida por cada evento.
+ * Realtime channel. Authenticates by token in the query string (browsers can't
+ * send headers on a WebSocket handshake); events are filtered by the permission
+ * each one declares.
  */
 export function registerWsRoute(app: FastifyInstance): void {
   app.get('/ws', { websocket: true }, (socket, req) => {
@@ -27,8 +27,8 @@ export function registerWsRoute(app: FastifyInstance): void {
 
     const unsubscribe = app.events.subscribe((event) => {
       if (!hasPermission(user, event.permission)) return;
-      // Um evento sobre um item privado só chega a quem o pode ver — senão o
-      // nome/existência de uma pasta privada vazava pelo tempo real.
+      // An event about a private item only reaches those who can see it, or the
+      // name and existence of a private folder would leak through realtime.
       if (event.visibilityItemId && !canSeeFile(app.db, user, event.visibilityItemId)) return;
       if (socket.readyState !== socket.OPEN) return;
       socket.send(JSON.stringify({ type: event.type, data: event.data }));

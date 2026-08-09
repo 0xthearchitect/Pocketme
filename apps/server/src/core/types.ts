@@ -25,14 +25,14 @@ declare module 'fastify' {
     events: EventBus;
     presence: PresenceTracker;
     storage: StorageTracker;
-    /** Handle do anúncio mDNS. `current` é null nos testes e até main.ts o
-     * preencher (o respondedor só arranca no servidor a sério, não em buildApp). */
+    /** mDNS announcement handle. `current` is null in tests and until main.ts
+     * fills it in — the responder only starts in the real server. */
     mdns: { current: MdnsHandle | null };
-    /** Terminador TLS opcional (HTTPS para apps que o exigem). `current` é null
-     * nos testes/buildApp; `refresh` só existe no servidor a sério (main.ts) e
-     * (re)arranca/para o terminador conforme a setting https.enabled — em
-     * buildApp é undefined, por isso o PUT /settings/https nunca abre um socket
-     * TLS num teste. */
+    /** Optional TLS terminator (HTTPS for apps that require it). `current` is
+     * null in tests/buildApp; `refresh` only exists in the real server and
+     * starts or stops the terminator according to the https.enabled setting. It
+     * is undefined under buildApp, so PUT /settings/https never opens a TLS
+     * socket in a test. */
     https: { current: TlsHandle | null; refresh?: () => Promise<void> };
     activeModules: ModuleManifest[];
     audit: (

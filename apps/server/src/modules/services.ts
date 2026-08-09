@@ -26,18 +26,16 @@ import {
 import { registerServiceProxy } from './service-proxy.js';
 
 /**
- * Services: o centro de aplicações do Pocketme — uma App Store para o servidor.
- * O utilizador instala apps; o Pocketme trata da infraestrutura. Ninguém aqui
- * fala de Docker, volumes ou compose — isso fica escondido (e, por agora,
- * modelado: ver migrations/0012_services.sql para o porquê de não haver ainda
- * uma camada de orquestração real).
+ * Services: Pocketme's app centre — an app store for the server. The user
+ * installs apps and Pocketme handles the infrastructure; nothing here talks
+ * about Docker, volumes or compose in the UI.
  *
- * Duas metades: o CATÁLOGO (constante, as apps oficiais que a loja mostra) e as
- * INSTÂNCIAS (tabela `services`, o que está instalado). Instalar é criar uma
- * instância que aponta para uma entrada do catálogo.
+ * Two halves: the CATALOGUE (constant, the official apps the store shows) and
+ * the INSTANCES (the `services` table, what is installed). Installing means
+ * creating an instance that points at a catalogue entry.
  */
 
-// ── Catálogo ─────────────────────────────────────────────────────────────────
+// ── Catalogue ────────────────────────────────────────────────────────────────
 
 export interface Category {
   id: string;
@@ -45,11 +43,7 @@ export interface Category {
   icon: string;
 }
 
-/**
- * As categorias da loja. Reduzidas a Development enquanto refinamos o ciclo de
- * vida com uma só app (Forgejo). As restantes 12 voltam quando o catálogo
- * crescer — ver git para a lista completa que já existiu aqui.
- */
+/** The store's categories. */
 export const CATEGORIES: Category[] = [
   { id: 'development', label: 'Development', icon: '💻' },
   { id: 'ai', label: 'AI', icon: '🤖' },
@@ -63,7 +57,7 @@ export const CATEGORIES: Category[] = [
 export interface CatalogApp {
   slug: string;
   name: string;
-  /** Ícone emoji — a loja é visual e não carrega imagens externas. */
+  /** Emoji icon — the store is visual and loads no external images. */
   icon: string;
   category: string;
   tagline: string;
@@ -74,123 +68,106 @@ export interface CatalogApp {
   website?: string;
   featured?: boolean;
   /**
-   * Como se chega à app depois de instalada. 'web' (por omissão) — uma app HTTP,
-   * servida pelo reverse-proxy autenticado no botão "Open" (o modelo do Forgejo/
-   * Jellyfin). 'game' — um servidor de rede que fala um protocolo próprio, não
-   * HTTP (ex.: Terraria, TCP na 7777): o proxy não o consegue carregar, por isso
-   * a UI mostra um endereço de ligação (host:porta) para o cliente do jogo em
-   * vez do "Open", e exige a integração public-access para ser alcançável.
+   * How the app is reached once installed. 'web' (the default) is an HTTP app
+   * served through the authenticated reverse-proxy behind the "Open" button.
+   * 'game' is a network server speaking its own protocol, which the proxy can't
+   * carry — the UI shows a host:port connection address instead of "Open", and
+   * it needs the public-access integration to be reachable at all.
    */
   network?: 'web' | 'game';
   /**
-   * Manter o prefixo `/services/:id/app` no caminho reenviado ao container, em
-   * vez de o remover (o default). Só para apps que montam as rotas DEBAIXO do
-   * sub-path quando recebem o caminho completo — o Vaultwarden (DOMAIN com
-   * sub-path) devolve 404 em `/` se o prefixo for removido. Ver keepPrefix em
-   * service-proxy.ts.
+   * Keep the `/services/:id/app` prefix on the path forwarded to the container
+   * instead of stripping it (the default). Only for apps that mount their routes
+   * *under* the sub-path when given the full path, and so 404 on `/` if the
+   * prefix is removed. See keepPrefix in service-proxy.ts.
    */
   proxyKeepsPrefix?: boolean;
   /**
-   * Sub-caminho onde o botão "Open" deve aterrar, em vez da raiz da app.
+   * Sub-path the "Open" button should land on, instead of the app's root.
    *
-   * Existe por causa de um bug de sub-path do próprio n8n (confirmado na 2.33.7,
-   * num browser real): aberto na raiz sem sessão, o guarda de autenticação
-   * redireciona para `/signin?redirect=<location.pathname>` — e o pathname JÁ
-   * inclui o prefixo do proxy. Depois do login, o router do n8n prefixa-o outra
-   * vez e o utilizador cai em `/services/<id>/app/services/<id>/app/` → 404 no
-   * primeiro acesso. Aterrar direto no `/signin` não gera o parâmetro `redirect`,
-   * por isso o login segue para a home certa; e com sessão já iniciada o próprio
-   * n8n manda o /signin para a home. Um caminho, os dois estados corretos.
+   * This exists because of a sub-path bug in n8n itself: opened at the root
+   * without a session, its auth guard redirects to
+   * `/signin?redirect=<location.pathname>`, and that pathname already contains
+   * the proxy prefix. After signing in, n8n's router prefixes it again and the
+   * user lands on a doubled path that 404s. Landing straight on `/signin`
+   * produces no `redirect` parameter, so login goes to the right home — and an
+   * already-signed-in user is sent from /signin to the home by n8n itself.
    */
   openSubPath?: string;
   /**
-   * As variáveis de ambiente desta app dependem de o reverse-proxy estar ligado
-   * ou não — logo, alternar essa integração exige RECRIAR o container (as env
-   * estão baked nele), como já acontecia com o public-access por causa do bind.
+   * This app's environment variables depend on whether the reverse-proxy is on,
+   * so toggling that integration requires recreating the container (env is baked
+   * into it), just as public-access already did because of the bind address.
    *
-   * Para as outras apps atrás do proxy (Forgejo, Roundcube, Vaultwarden) o
-   * sub-path vai na env sempre, ligado ou desligado, e o valor não muda com o
-   * toggle — por isso não precisam disto. O n8n precisa: com proxy, leva
-   * N8N_PATH; sem proxy, o N8N_PATH tem de sair de lá (senão os assets saem
-   * prefixados com um caminho que no acesso direto não existe). Ver provision().
+   * The other proxied apps don't need this: their sub-path env is set
+   * unconditionally and doesn't change with the toggle. See provision().
    */
   envFollowsProxy?: boolean;
   /**
-   * A app exige HTTPS para funcionar (o web vault do Vaultwarden: o SDK do
-   * Bitwarden recusa URLs http). O "Open" destas só está disponível com o HTTPS
-   * ligado nas Definições, e abre numa janela segura da app (ver open_secure_window
-   * no desktop) em vez do browser do sistema. Sem HTTPS a UI mostra uma dica.
+   * The app requires HTTPS to work at all (some web vaults refuse http URLs).
+   * "Open" is only available with HTTPS enabled in Settings, and opens in a
+   * secure app window rather than the system browser; without HTTPS the UI shows
+   * a hint instead.
    */
   requiresHttps?: boolean;
   /**
-   * A app é uma web app que NÃO consegue correr atrás do reverse-proxy num
-   * sub-path — serve os assets em caminhos absolutos da raiz (ex.: o Open WebUI,
-   * uma SPA SvelteKit com o base path fixado em build-time). O "Open" abre o URL
-   * DIRETO da app (http://<host>:<porta>) em vez do proxy: por loopback na
-   * máquina do servidor, ou pela LAN quando a integração public-access está
-   * ligada. A camada de login passa a ser a da própria app. Sem reverse-proxy
-   * (é inútil aqui) — a UI esconde esse toggle, como faz para os jogos.
+   * A web app that *can't* run behind the reverse-proxy on a sub-path, because
+   * it serves assets from absolute root paths. "Open" uses the app's direct URL
+   * instead of the proxy — loopback on the server machine, or the LAN when
+   * public-access is on — and the app's own login becomes the gate. The
+   * reverse-proxy toggle is hidden for these, as it is for games.
    */
   directAccess?: boolean;
-  /** Porta que a app serve no host — de onde se compõe o URL para o botão Open.
-   *  Modelado por agora (sem container real à escuta); ver 0012_services.sql. */
+  /** Port the app serves on the host, used to compose the Open button's URL. */
   port?: number;
-  /** Uma instância só por servidor (o comum em apps self-hosted). Quando true,
-   *  a loja mostra Open/Manage em vez de deixar instalar de novo. */
+  /** One instance per server, the norm for self-hosted apps. When true the
+   *  store shows Open/Manage instead of allowing a second install. */
   singleton?: boolean;
-  /** Como correr a app num container real (módulo docker.ts). Sem isto, a app
-   *  fica no modelo de controlo (estado em BD, sem container). */
+  /** How to run the app in a real container. Without this the app stays in the
+   *  modelled control plane: state in the DB, no container. */
   docker?: {
-    /** Imagem sem tag — a tag é a `version` do catálogo. */
+    /** Image without a tag — the tag is the catalogue's `version`. */
     image: string;
-    /** Porta web dentro do container. */
+    /** Web port inside the container. */
     port: number;
-    /** Caminho de dados a persistir num volume. */
+    /** Data path to persist in a volume. */
     volumePath: string;
-    /** Variáveis de ambiente fixas (as dinâmicas são injetadas na instalação). */
+    /** Fixed environment variables; dynamic ones are injected at install. */
     env?: Record<string, string>;
     /**
-     * A app tira partido de GPU (modelos de IA, transcodificação). Quando true,
-     * o provision passa `--gpus all` ao container SÓ SE o host tiver o
-     * nvidia-container-toolkit (dockerHasGpu()) — senão corre em CPU, sem falhar.
+     * The app benefits from a GPU. When true, provision passes `--gpus all` only
+     * if the host actually has the toolkit (dockerHasGpu()); otherwise it falls
+     * back to CPU rather than failing.
      */
     gpu?: boolean;
   };
   /**
-   * Ponto de montagem dos ficheiros do utilizador dentro do container. Quando a
-   * app declara isto E a integração `files` está ligada, o Pocketme monta uma
-   * pasta partilhada (data/services/<id>) neste caminho — os ficheiros que lá
-   * pões no módulo Files aparecem dentro da app, e vice-versa (ver a view
-   * "Services" em files.ts). Só faz sentido para apps com um conceito de "pasta
-   * de ficheiros do utilizador" (media server, gestor de ficheiros), não para
-   * apps cujos dados são tripas internas (o Forgejo não o declara).
+   * Where the user's files are mounted inside the container. When an app
+   * declares this *and* the `files` integration is on, Pocketme mounts a shared
+   * folder here, so files put there through the Files module appear inside the
+   * app and vice versa. Only meaningful for apps with a real notion of a user
+   * file folder, not for apps whose data is internal plumbing.
    */
   filesMount?: { containerPath: string };
   tags: string[];
-  /** Integrações que o wizard oferece ligar, por omissão sugeridas. */
+  /** Integrations the install wizard offers, suggested by default. */
   integrations: string[];
-  /** Página que a app pode acrescentar à sidebar quando instalada (sidebar
-   *  dinâmica) — o frontend usa-o para o "vais também ganhar 📷 Photos". */
+  /** Page the app adds to the sidebar once installed; the frontend uses it to
+   *  preview what installing will add. */
   addsPage?: { label: string; icon: string };
   changelog?: string;
 }
 
 /**
- * As integrações reais — cada uma muda mesmo alguma coisa no código (ver
- * isProxied/isPublic/isFilesShared acima, e o filtro por 'dashboard' em
- * DashboardView.tsx). Chegou a haver mais (ai/search/backups/notifications/
- * mobile): eram só checkboxes decorativos, sem nenhum código a lê-los — foram
- * removidas para a UI não prometer o que não faz. Uma integração nova só entra
- * aqui quando tiver efeito real, não antes.
+ * The real integrations — each one actually changes behaviour somewhere in the
+ * code. Decorative checkboxes that nothing read were removed so the UI doesn't
+ * promise what it can't do; a new integration only joins this list once it has
+ * a real effect.
  */
 const INTEGRATIONS_ALL = ['files', 'dashboard', 'reverse-proxy', 'public-access'];
 
-/** Catálogo de apps oficiais. Emoji em vez de logótipos para a loja ser 100%
- *  offline (sem pedidos a hosts externos, como o resto do cliente). */
+/** The official app catalogue. */
 export const SERVICE_CATALOG: CatalogApp[] = [
-  // Enquanto refinamos o ciclo de vida, o catálogo tem uma app só: Forgejo —
-  // git self-hosted, um container, um "Open" claro. As restantes ~40 apps
-  // viviam aqui e voltam quando o fluxo estiver polido (ver git).
   {
     slug: 'forgejo',
     name: 'Forgejo',
@@ -213,8 +190,8 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     description:
       'Git repositories, issues and CI on your own server — light, fast and independent. Your self-hosted alternative to GitHub.',
     tags: ['git', 'code', 'ci', 'forge'],
-    // Sem 'files': o Forgejo não tem uma pasta de ficheiros do utilizador para
-    // partilhar — os dados dele são git/BD internos (não declara filesMount).
+    // No 'files': Forgejo has no user file folder to share — its data is git
+    // and internal DB, so it declares no filesMount.
     integrations: ['dashboard', 'reverse-proxy'],
     addsPage: { label: 'Git', icon: '💻' },
     changelog: 'Security fixes, improvements to the code editor and CI actions.',
@@ -225,36 +202,35 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     icon: '🤖',
     category: 'ai',
     featured: true,
-    tagline: 'Chat com IA local, no teu servidor',
+    tagline: 'Local AI chat, on your own server',
     author: 'Open WebUI',
     license: 'BSD-3-Clause',
-    // A tag `ollama` é a imagem bundle (Open WebUI + Ollama num só container).
-    // O catálogo usa `version` como tag da imagem, por isso é 'ollama' e não um
-    // semver — a UI mostra-o como "versão", limitação conhecida do tipo.
+    // The `ollama` tag is the bundled image (Open WebUI + Ollama in one
+    // container). The catalogue uses `version` as the image tag, so this is a
+    // tag name rather than a semver — a known limitation of the field.
     version: 'ollama',
     website: 'https://openwebui.com',
     port: 8080,
     singleton: true,
-    // Acesso direto: é uma SPA que serve os assets na raiz, não corre atrás do
-    // sub-path do proxy — o Open abre http://<host>:8080 (loopback na máquina do
-    // servidor; LAN com public-access ligado). Login: o do próprio Open WebUI.
+    // Direct access: a SPA that serves its assets from the root and won't run
+    // behind the proxy's sub-path, so Open uses the app's own URL and its own
+    // login.
     directAccess: true,
     docker: {
       image: 'ghcr.io/open-webui/open-webui',
       port: 8080,
       volumePath: '/app/backend/data',
-      // Usa a GPU para inferência quando o host a tiver (senão, CPU).
+      // Uses the GPU for inference when the host has one, else CPU.
       gpu: true,
     },
     description:
-      'Uma interface de chat estilo ChatGPT que corre 100% no teu servidor. Traz o Ollama embutido — descarrega modelos abertos (Llama, Mistral, Gemma…) e fala com eles sem enviar nada para a nuvem. Sem subscrições, sem tracking. Abre no browser pelo endereço direto e cria a tua conta na primeira utilização.',
+      'A ChatGPT-style chat interface that runs entirely on your own server. Ollama comes bundled, so you can download open models (Llama, Mistral, Gemma and others) and talk to them without sending anything to the cloud. No subscriptions, no tracking. Opens in your browser at its own address; create your account on first use.',
     tags: ['ai', 'llm', 'chat', 'ollama'],
-    // Só 'dashboard' por omissão: a app fica presa ao loopback (abre na máquina
-    // do servidor). Sem reverse-proxy (não corre em sub-path). O public-access é
-    // opt-in — o toggle existe sempre no painel para a expor na LAN quando se
-    // quiser, mas nunca exposta por omissão.
+    // Only 'dashboard' by default: the app stays on loopback. No reverse-proxy
+    // (it can't run on a sub-path), and public-access stays opt-in — the toggle
+    // is always in the panel, but nothing is exposed unless asked.
     integrations: ['dashboard'],
-    changelog: 'Primeira versão no catálogo Pocketme.',
+    changelog: 'First release in the Pocketme store.',
   },
   {
     slug: 'jellyfin',
@@ -274,8 +250,8 @@ export const SERVICE_CATALOG: CatalogApp[] = [
       port: 8096,
       volumePath: '/config',
     },
-    // A biblioteca de media vive numa pasta partilhada com o módulo Files: pões
-    // um filme na pasta "Services / Jellyfin" do Files e o Jellyfin serve-o.
+    // The media library lives in a folder shared with the Files module: drop a
+    // film into "Services / Jellyfin" in Files and Jellyfin serves it.
     filesMount: { containerPath: '/media' },
     description:
       'Stream the movies, shows and music you own, from your own server — no subscriptions, no tracking. Point it at the media folder in Files and it just shows up.',
@@ -289,16 +265,16 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     icon: '🌳',
     category: 'games',
     featured: true,
-    // Não é uma app web: é um servidor TCP na 7777. Ver o campo `network` e a
-    // apresentação por endereço (host:porta) no frontend, em vez do "Open" HTTP.
+    // Not a web app: a raw TCP game server. See the `network` field and the
+    // host:port presentation in the frontend, instead of an HTTP "Open".
     network: 'game',
     tagline: 'Host a world for your friends',
     author: 'Re-Logic / TShock / ryshe',
     license: 'Proprietary (server free to run)',
-    // A `version` é a TAG da imagem. A imagem ryshe/terraria usa tags com
-    // prefixo (vanilla-/tshock-). Usamos a TShock: além do servidor, traz uma
-    // REST API (loopback, com token) de onde o Pocketme lê a contagem de
-    // jogadores ao vivo — o vanilla não tem forma de a consultar.
+    // `version` is the image TAG. This image uses prefixed tags; we take the
+    // TShock one because, besides the server, it ships a token-protected REST
+    // API on loopback that Pocketme reads the live player count from. Vanilla
+    // has no way to query that.
     version: 'tshock-1.4.5.6-6.1.0',
     website: 'https://terraria.org',
     port: 7777,
@@ -306,18 +282,16 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     docker: {
       image: 'ryshe/terraria',
       port: 7777,
-      // A variante TShock guarda o mundo E os seus ficheiros (config.json,
-      // motd.txt, tshock.sqlite) todos em /root/.local/share/Terraria/Worlds
-      // (hardcoded no tshock/bootstrap.sh, = CONFIGPATH). Montamos aí o volume,
-      // num modelo de um-volume só. O mundo carrega-se via env WORLD_FILENAME +
-      // flags -autocreate/-worldname/-difficulty (ver terrariaWorldArgs); a
-      // config do TShock (REST, slots, password) e o motd semeiam-se no volume
-      // (ver seedTShockFiles). NÃO usa serverconfig.txt (isso era a vanilla).
+      // The TShock variant keeps the world *and* its own files together in this
+      // one directory, hardcoded in its bootstrap. The world is loaded via the
+      // WORLD_FILENAME env plus command args (see terrariaWorldArgs), and the
+      // TShock config and motd are seeded into the volume (seedTShockFiles).
+      // It does not use serverconfig.txt — that was the vanilla image.
       volumePath: '/root/.local/share/Terraria/Worlds',
     },
-    // Sem 'files' (o mundo é estado interno, não uma pasta de ficheiros do
-    // utilizador) e sem 'reverse-proxy' (o proxy é HTTP, o jogo é TCP). O
-    // public-access é o que expõe a porta 7777 na LAN — sem ele, ninguém liga.
+    // No 'files' (the world is internal state, not a user file folder) and no
+    // 'reverse-proxy' (the proxy is HTTP, the game is TCP). public-access is
+    // what exposes the port on the LAN; without it nobody can connect.
     integrations: ['dashboard', 'public-access'],
     description:
       'Run a dedicated Terraria server for you and your friends — your own persistent world, always on. Turn on Public Access and share the connection address; players join from Multiplayer → Join via IP. The world lives on your server and survives restarts and updates. Powered by TShock, so the Game Station shows who is online in real time.',
@@ -333,9 +307,8 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     tagline: 'Your email, in your pocket',
     author: 'The Roundcube Dev Team',
     license: 'GPL-3.0',
-    // A `version` é a TAG da imagem. Usamos a variante `-apache`: serve sozinha
-    // na porta 80 (as `-fpm` precisavam de um servidor web à frente). Ver
-    // roundcube/roundcubemail-docker.
+    // `version` is the image TAG. The `-apache` variant serves on its own; the
+    // `-fpm` ones would need a web server in front.
     version: '1.7.2-apache',
     website: 'https://roundcube.net',
     port: 80,
@@ -343,17 +316,17 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     docker: {
       image: 'roundcube/roundcubemail',
       port: 80,
-      // Só a BD SQLite (metadados de conta, contactos, preferências) precisa de
-      // persistir — a app em si vem na imagem. Modelo de um-volume só, como as
-      // outras apps. As credenciais de email NÃO ficam aqui: o Roundcube é um
-      // cliente, autentica-se ao IMAP a cada sessão do utilizador.
+      // Only the SQLite DB (account metadata, contacts, preferences) needs to
+      // persist; the app itself comes in the image. Email credentials are *not*
+      // stored here — Roundcube is a client and authenticates to IMAP per
+      // session.
       volumePath: '/var/roundcube/db',
-      // Defaults para Gmail — o utilizador entra no ecrã de login do Roundcube
-      // com o endereço Gmail + uma App Password do Google (o login por password
-      // normal está bloqueado em contas com 2FA). Para outro fornecedor de
-      // email, mudam-se estes hosts (por agora fixos; uma configuração por
-      // instalação, ao estilo do Terraria, é uma extensão futura). O prefixo
-      // ssl://tls:// liga IMAPS(993)/STARTTLS(587).
+      // Gmail defaults — the user signs in on Roundcube's own login screen with
+      // their address and an app password (normal password login is blocked on
+      // accounts with 2FA). For another
+      // provider, change these hosts (fixed for now; a per-install setting like
+      // Terraria's is a future extension). The ssl:// and tls:// prefixes select
+      // IMAPS and STARTTLS.
       env: {
         ROUNDCUBEMAIL_DB_TYPE: 'sqlite',
         ROUNDCUBEMAIL_DEFAULT_HOST: 'ssl://imap.gmail.com',
@@ -364,9 +337,9 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     },
     description:
       'A clean, fast webmail client for your existing email accounts — read, write and organize your Gmail (or any IMAP mailbox) right inside your pocket. Set up with a Google App Password and your inbox is one click away, no browser tab needed. Your messages stay on your provider; Roundcube just gives you a nicer window into them.',
-    // Sem 'files': um cliente de webmail não tem uma pasta de ficheiros do
-    // utilizador para partilhar (os anexos são estado interno). Atrás do
-    // reverse-proxy autenticado, como o Forgejo — ver ROUNDCUBEMAIL_REQUEST_PATH
+    // No 'files': a webmail client has no user file folder to share
+    // (attachments are internal state). Behind the authenticated reverse-proxy,
+    // like Forgejo — see ROUNDCUBEMAIL_REQUEST_PATH
     // injetado em provision().
     tags: ['email', 'webmail', 'imap', 'gmail'],
     integrations: ['dashboard', 'reverse-proxy'],
@@ -386,28 +359,26 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     website: 'https://github.com/dani-garcia/vaultwarden',
     port: 80,
     singleton: true,
-    // O Vaultwarden monta as rotas debaixo do sub-path do DOMAIN — o proxy tem
-    // de lhe entregar o caminho completo, senão dá 404 em `/`.
+    // Vaultwarden mounts its routes under the DOMAIN's sub-path, so the proxy
+    // must hand it the full path or it 404s on `/`.
     proxyKeepsPrefix: true,
-    // O web vault não corre sobre http (SDK do Bitwarden + Web Crypto) — precisa
-    // do HTTPS ligado e abre numa janela segura da app. Ver core/tls.ts.
+    // The web vault won't run over http (its SDK plus Web Crypto), so it needs
+    // HTTPS on and opens in a secure app window. See core/tls.ts.
     requiresHttps: true,
     docker: {
       image: 'vaultwarden/server',
-      // O Vaultwarden serve HTTP na 80 dentro do container (Rocket, ROCKET_PORT
-      // default 80). Como a 80 é privilegiada, o host-port cai em ≥1024 —
-      // ver o clamp em findFreePort (docker.ts).
+      // Serves HTTP on 80 inside the container. Since 80 is privileged, the
+      // host port lands at 1024 or above — see the clamp in findFreePort.
       port: 80,
-      // Toda a base (db.sqlite3, anexos, rsa_key, config) vive em /data. Modelo
-      // de um-volume só, como as outras apps.
+      // The whole store (DB, attachments, keys, config) lives in /data.
       volumePath: '/data',
       env: {
-        // Notificações em tempo real (sync entre dispositivos) via WebSocket —
-        // o reverse-proxy do Services já faz bridge de upgrades WS.
+        // Realtime device sync over WebSocket; the Services reverse-proxy
+        // already bridges WS upgrades.
         WEBSOCKET_ENABLED: 'true',
-        // Deixa criar a primeira conta no ecrã de registo do Vaultwarden. É
-        // seguro por omissão: o container está preso ao loopback e o único
-        // caminho até ele é o proxy autenticado do Pocketme (services:read).
+        // Allows creating the first account on the app's own sign-up screen.
+        // Safe by default: the container is loopback-only and the sole way in is
+        // Pocketme's authenticated proxy.
         SIGNUPS_ALLOWED: 'true',
       },
     },
@@ -424,36 +395,36 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     icon: '⚡',
     category: 'automation',
     featured: true,
-    tagline: 'Liga as tuas apps, sem código',
+    tagline: 'Connect your apps, no code needed',
     author: 'n8n GmbH',
-    // Fair-code, não open source: a Sustainable Use License permite uso
-    // interno/pessoal sem limites, mas não revender o n8n como serviço.
+    // Fair-code, not open source: the Sustainable Use License allows unlimited
+    // internal and personal use, but not reselling n8n as a service.
     license: 'Sustainable Use License (fair-code)',
     version: '2.33.7',
     website: 'https://n8n.io',
     port: 5678,
     singleton: true,
-    // O Open aterra no ecrã de login do n8n, não na raiz — ver openSubPath.
+    // Open lands on n8n's sign-in screen, not the root — see openSubPath.
     openSubPath: 'signin',
-    // O N8N_PATH entra/sai da env conforme o reverse-proxy — ver envFollowsProxy.
+    // N8N_PATH enters or leaves the env with the reverse-proxy — see envFollowsProxy.
     envFollowsProxy: true,
     docker: {
       image: 'docker.n8n.io/n8nio/n8n',
       port: 5678,
-      // Tudo (a BD SQLite dos workflows, as credenciais cifradas e a chave de
-      // encriptação gerada no primeiro arranque) vive aqui. Modelo de um-volume
-      // só, como as outras apps. O diretório já vem na imagem com o dono `node`
-      // (uid 1000), por isso o volume novo herda esse dono e o container escreve.
+      // Everything lives here: the workflow DB, the encrypted credentials and
+      // the encryption key generated on first boot. The image already owns this
+      // directory as a non-root user, so a fresh volume inherits that owner and
+      // the container can write.
       volumePath: '/home/node/.n8n',
       env: {
-        // O cookie de sessão do n8n leva a flag Secure por omissão, e o browser
-        // então não o guarda em http:// — o login ficava num ciclo infinito. O
-        // Pocketme serve o proxy em http (o HTTPS local é opcional), por isso
-        // desliga-se. Sem Secure o cookie continua a funcionar em https.
+        // n8n's session cookie carries the Secure flag by default, so a browser
+        // drops it over http:// and login loops forever. Pocketme serves the
+        // proxy over http (local HTTPS is optional), hence this. Without Secure
+        // the cookie still works fine over https.
         N8N_SECURE_COOKIE: 'false',
-        // Nada sai para casa: telemetria e o sino de "há versão nova" (que faz
-        // pedidos periódicos à API do n8n) desligados, no espírito offline-first
-        // do resto do Pocketme. As atualizações fazem-se pela loja.
+        // Nothing phones home: telemetry and the "new version" check, which
+        // polls n8n's API, are both off, in the offline-first spirit of the rest
+        // of Pocketme. Updates go through the store.
         N8N_DIAGNOSTICS_ENABLED: 'false',
         N8N_VERSION_NOTIFICATIONS_ENABLED: 'false',
         N8N_HIRING_BANNER_ENABLED: 'false',
@@ -461,10 +432,10 @@ export const SERVICE_CATALOG: CatalogApp[] = [
     },
     description:
       'A visual automation studio for your server: drag nodes onto a canvas and wire your apps together — "when a file lands here, message me there", "every morning, fetch this and save that". Hundreds of built-in integrations, plus plain HTTP and schedule triggers for everything else. Workflows and credentials stay in your own database, and nothing runs in someone else\'s cloud. Turn on Public Access if you want external services to be able to call your webhooks.',
-    // Sem 'files': os workflows e as credenciais são estado interno, não uma
-    // pasta de ficheiros do utilizador. Atrás do reverse-proxy autenticado, como
-    // o Forgejo — ver N8N_PATH injetado em provision().
-    tags: ['automação', 'workflows', 'integrações', 'no-code'],
+    // No 'files': workflows and credentials are internal state, not a user file
+    // folder. Behind the authenticated reverse-proxy, like Forgejo — see the
+    // N8N_PATH injected in provision().
+    tags: ['automation', 'workflows', 'integrations', 'no-code'],
     integrations: ['dashboard', 'reverse-proxy'],
     changelog: 'n8n 2.33.7 — first release in the Pocketme store.',
   },
@@ -472,7 +443,7 @@ export const SERVICE_CATALOG: CatalogApp[] = [
 
 const BY_SLUG = new Map(SERVICE_CATALOG.map((a) => [a.slug, a]));
 
-// ── Instâncias ───────────────────────────────────────────────────────────────
+// ── Instances ────────────────────────────────────────────────────────────────
 
 interface ServiceRow {
   id: string;
@@ -488,9 +459,9 @@ interface ServiceRow {
 }
 
 interface Stats {
-  /** Segundos desde que a instância arrancou; 0 se parada. */
+  /** Seconds since the instance started; 0 when stopped. */
   uptime: number;
-  /** Métricas reais do container (null quando não há Docker ou não corre). */
+  /** Real container metrics (null with no Docker, or when not running). */
   cpu?: number | null;
   ram?: number | null;
   storage?: number | null;
@@ -498,52 +469,49 @@ interface Stats {
 
 interface InstanceConfig {
   integrations?: string[];
-  /** Porta do host alocada na instalação (para o URL e o mapeamento -p). */
+  /** Host port allocated at install, for the URL and the port mapping. */
   hostPort?: number;
-  /** Marca que a instância já passou pela migração das integrações de rede
-   *  (reverse-proxy/public-access). Ver a migração no register(). */
+  /** Marks that the instance already went through the network-integration
+   *  migration. See the migration in register(). */
   netMigrated?: boolean;
-  /** Config do servidor de jogo, só para instâncias 'game' (Terraria). */
+  /** Game server config, only for 'game' instances. */
   terraria?: TerrariaConfig;
   /**
-   * Porta do host (SEMPRE loopback) mapeada para a REST API do TShock (7878 no
-   * container) e o token que a protege. Só instâncias de Terraria as têm; são
-   * alocadas na primeira provisão (ver provision) e servem a contagem de
-   * jogadores ao vivo. A REST nunca vai para a LAN, mesmo com public-access.
+   * Host port (always loopback) mapped to TShock's REST API, and the token
+   * protecting it. Only Terraria instances have these; they're allocated on
+   * first provision and serve the live player count. The REST API never reaches
+   * the LAN, even with public-access on.
    */
   restPort?: number;
   restToken?: string;
 }
 
-// ── Config do servidor de Terraria (serviço de jogo) ─────────────────────────
+// ── Terraria server config (game service) ────────────────────────────────────
 
 /**
- * As definições do servidor de Terraria que o utilizador controla. Vivem na
- * config da instância (JSON na coluna `config`) e materializam-se no
- * serverconfig.txt do volume a cada provision() — a BD é a fonte da verdade, o
- * ficheiro é derivado. (Uma edição à mão do serverconfig.txt no volume é, por
- * isso, sobreposta no arranque seguinte, agora que tudo isto se controla pela UI.)
+ * The Terraria server settings the user controls. They live in the instance's
+ * config JSON and are materialised into the volume on every provision(), so the
+ * DB is the source of truth and the files are derived.
  *
- * Dois grupos, por QUANDO se aplicam:
- *  - **só à criação** (worldSize, difficulty, worldName): o `autocreate` do
- *    Terraria só dispara se o ficheiro do mundo ainda não existe; mudá-las num
- *    mundo já criado não tem efeito — é preciso um mundo novo (reset-world,
- *    destrutivo).
- *  - **em quente** (maxPlayers, password, motd): reescrevem-se no serverconfig e
- *    valem no arranque seguinte, sem perder o mundo (um PATCH reinicia o servidor).
+ * Two groups, split by *when* they apply:
+ *  - **creation only** (worldSize, difficulty, worldName): Terraria's autocreate
+ *    only fires when the world file is absent, so changing these on an existing
+ *    world does nothing until the world is regenerated (reset-world).
+ *  - **live** (maxPlayers, password, motd): rewritten into the config and applied
+ *    on the next boot, without losing the world.
  */
 export interface TerrariaConfig {
-  /** Tamanho do mundo a criar: 1=pequeno, 2=médio, 3=grande (autocreate). */
+  /** World size to create: 1=small, 2=medium, 3=large (autocreate). */
   worldSize: 1 | 2 | 3;
-  /** Dificuldade do mundo: 0=clássico, 1=expert, 2=master, 3=journey. */
+  /** World difficulty: 0=classic, 1=expert, 2=master, 3=journey. */
   difficulty: 0 | 1 | 2 | 3;
-  /** Nome do mundo mostrado no jogo (fixado à criação). */
+  /** World name shown in game (fixed at creation). */
   worldName: string;
-  /** Jogadores em simultâneo, 1–255. */
+  /** Concurrent players, 1-255. */
   maxPlayers: number;
-  /** Palavra-passe do servidor; vazio = sem palavra-passe. */
+  /** Server password; empty means no password. */
   password: string;
-  /** Mensagem do dia, mostrada ao entrar. */
+  /** Message of the day, shown on join. */
   motd: string;
 }
 
@@ -556,11 +524,11 @@ export const TERRARIA_DEFAULTS: TerrariaConfig = {
   motd: 'Welcome to a Pocketme Terraria server!',
 };
 
-/** O serverconfig.txt é `chave=valor` por linha, e o heredoc que o escreve
- *  partir-se-ia com um valor multi-linha — por isso nada de quebras de linha. */
+/** The config file is one `key=value` per line, and the heredoc that writes it
+ *  would break on a multi-line value — so no line breaks allowed. */
 const oneLine = z.string().regex(/^[^\n\r]*$/, 'no line breaks');
 
-/** Validação da config do Terraria (usada no install e no PATCH). */
+/** Terraria config validation, used by both install and PATCH. */
 export const terrariaConfigSchema = z.object({
   worldSize: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   difficulty: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
@@ -570,13 +538,13 @@ export const terrariaConfigSchema = z.object({
   motd: oneLine.max(200),
 });
 
-/** Config parcial e/ou com campos `undefined` — a forma do body inferido pela
- *  rota (o fastify-type-provider-zod dá os campos como `T | undefined`). */
+/** Partial config, possibly with `undefined` fields — the shape the route's
+ *  inferred body takes under exactOptionalPropertyTypes. */
 type PartialTerraria = { [K in keyof TerrariaConfig]?: TerrariaConfig[K] | undefined };
 
-/** Preenche uma config parcial com os defaults, devolvendo uma completa. `??`
- *  (não spread) para não reintroduzir `undefined` no resultado; `''` (password/
- *  motd vazios) não é nullish, por isso é preservado. */
+/** Fills a partial config with defaults, returning a complete one. Uses `??`
+ *  rather than spread so `undefined` isn't reintroduced; an empty password or
+ *  motd isn't nullish and is therefore preserved. */
 function fillTerraria(t: PartialTerraria | undefined): TerrariaConfig {
   return {
     worldSize: t?.worldSize ?? TERRARIA_DEFAULTS.worldSize,
@@ -588,17 +556,15 @@ function fillTerraria(t: PartialTerraria | undefined): TerrariaConfig {
   };
 }
 
-/** Ficheiro do mundo (fixo) dentro do volume/CONFIGPATH do TShock. worldName só
- *  define o nome mostrado no jogo (-worldname); o ficheiro é sempre este, para o
- *  WORLD_FILENAME e o reset saberem sempre o que carregar/apagar. */
+/** The world file name inside the volume. worldName only sets the in-game name;
+ *  the file is always this, so load and reset always know what to act on. */
 const TERRARIA_WORLD_FILE = 'Pocketme.wld';
 
 /**
- * Flags de linha de comando (CMD) do servidor de Terraria/TShock — a forma de
- * criar o mundo sem cair no prompt interativo "Choose World". Só valem à
- * CRIAÇÃO (`-autocreate` é ignorado quando o mundo já existe); num mundo já
- * criado, o servidor carrega-o pelo WORLD_FILENAME e estas são inertes. O
- * bootstrap acrescenta `-world <path>` por si; nós passamos o resto.
+ * Command-line flags for the game server — how a world gets created without
+ * dropping into the interactive "Choose World" prompt. Creation only:
+ * `-autocreate` is ignored once the world exists, and the server then loads it
+ * via WORLD_FILENAME instead.
  */
 function terrariaWorldArgs(cfg: TerrariaConfig): string[] {
   return [
@@ -617,17 +583,16 @@ function parseConfig(raw: string): InstanceConfig {
 }
 
 /**
- * As duas integrações de rede, que decidem COMO se chega à app:
+ * The two network integrations, which decide *how* the app is reached:
  *
- * - `reverse-proxy` (por omissão ligada): a app é servida pelo proxy
- *   autenticado do Pocketme (service-proxy.ts) em /services/:id/app/*, atrás do
- *   login. É o que faz o botão Open funcionar.
- * - `public-access` (por omissão desligada): o container liga-se a 0.0.0.0 em
- *   vez de 127.0.0.1 — fica alcançável diretamente na LAN por IP:porta, SEM
- *   passar pelo login do Pocketme. Sem ela, o container fica preso ao loopback.
+ * - `reverse-proxy` (on by default): the app is served through Pocketme's
+ *   authenticated proxy, behind the login. This is what makes Open work.
+ * - `public-access` (off by default): the container binds 0.0.0.0 instead of
+ *   loopback, becoming reachable directly on the LAN by IP:port, *without*
+ *   Pocketme's login. Without it the container stays on loopback.
  *
- * As restantes integrações da lista são, por agora, decorativas: têm efeito no
- * código só estas duas, a `files` (pasta partilhada, ver abaixo) e a `dashboard`.
+ * Only these two, plus `files` (the shared folder) and `dashboard`, have any
+ * effect in code today.
  */
 const isProxied = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('reverse-proxy');
 const isPublic = (cfg: InstanceConfig): boolean => (cfg.integrations ?? []).includes('public-access');
@@ -635,24 +600,21 @@ const isFilesShared = (cfg: InstanceConfig): boolean => (cfg.integrations ?? [])
 const bindAddressFor = (cfg: InstanceConfig): string => (isPublic(cfg) ? '0.0.0.0' : '127.0.0.1');
 
 /**
- * Verdade quando a migração de integrações de rede legadas (ver register())
- * deve dar reverse-proxy de graça a uma instância. Só apps 'web' (com docker):
- * antes das integrações de rede existirem, um container web era SEMPRE
- * loopback + proxy, por isso preservamos esse acesso ao introduzir o toggle.
- * Uma app 'game' nunca teve esse acesso implícito (o proxy é HTTP, o jogo é
- * TCP) — extraído à parte para se poder testar sem precisar de Docker real
- * (a migração só corre com useDocker, que os testes Node nunca ligam).
+ * True when the legacy network-integration migration should grant reverse-proxy
+ * to an instance for free. Only 'web' apps: before these integrations existed a
+ * web container was always loopback + proxy, so that access is preserved when
+ * the toggle is introduced. A 'game' app never had it implicitly. Extracted so
+ * it can be tested without real Docker, which Node tests never enable.
  */
 export function legacyGetsReverseProxy(appMeta: Pick<CatalogApp, 'docker' | 'network'> | undefined): boolean {
   return !!appMeta?.docker && appMeta.network !== 'game';
 }
 
 /**
- * Pasta partilhada de uma instância com o módulo Files. Vive em
- * data/services/<id> — fora de data/files/ de propósito (é um espaço à parte,
- * montado no container, não a árvore do Files), mas ainda debaixo de data/, por
- * isso conta para a quota (core/storage.ts percorre data/). O módulo Files
- * mostra-a na view "Services"; o provision monta-a no filesMount da app.
+ * An instance's folder shared with the Files module. It sits outside the Files
+ * tree on purpose — it's a separate space mounted into the container — but still
+ * under the data directory, so it counts towards the disk quota. Files shows it
+ * in its "Services" view; provision mounts it at the app's filesMount.
  */
 export const serviceSharesRoot = (dbPath: string): string => path.join(path.dirname(dbPath), 'services');
 export const serviceShareDir = (dbPath: string, id: string): string =>
@@ -665,7 +627,7 @@ export interface ServiceShare {
   dir: string;
 }
 
-/** As instâncias partilháveis: app com filesMount E integração files ligada. */
+/** The shareable instances: an app with filesMount *and* files integration on. */
 export function listServiceShares(db: DB, dbPath: string): ServiceShare[] {
   const rows = db.prepare('SELECT id, slug, name, config FROM services ORDER BY name').all() as {
     id: string;
@@ -682,7 +644,7 @@ export function listServiceShares(db: DB, dbPath: string): ServiceShare[] {
   return out;
 }
 
-/** Uma instância partilhável por id, ou null se não existe / não é partilhável. */
+/** A shareable instance by id, or null if it doesn't exist or isn't shareable. */
 export function resolveServiceShare(db: DB, dbPath: string, id: string): ServiceShare | null {
   const row = db.prepare('SELECT id, slug, name, config FROM services WHERE id = ?').get(id) as
     | { id: string; slug: string; name: string; config: string }
@@ -697,18 +659,17 @@ const isTransitional = (status: string): boolean =>
   status === 'installing' || status === 'updating' || status === 'error';
 
 /**
- * Caminho do reverse-proxy onde o botão "Open" aterra: a raiz da app, ou o
- * `openSubPath` do catálogo quando a app precisa de entrar por dentro (o n8n, ver
- * o campo). Extraído para se poder testar sem Docker real — como o
- * legacyGetsReverseProxy: só com useDocker é que uma instância ganha openPath, e
- * os testes Node nunca ligam o Docker.
+ * The reverse-proxy path the "Open" button lands on: the app's root, or the
+ * catalogue's `openSubPath` when the app needs to be entered further in.
+ * Extracted so it can be tested without real Docker, since only useDocker gives
+ * an instance an openPath and Node tests never enable Docker.
  */
 export function proxyOpenPath(id: string, appMeta: Pick<CatalogApp, 'openSubPath'> | undefined): string {
   return `/services/${id}/app/${appMeta?.openSubPath ?? ''}`;
 }
 
-/** Uptime modelado: tempo desde installed_at (reposto no start/restart). Usado
- *  quando não há container real de onde ler o State.StartedAt. */
+/** Modelled uptime: time since installed_at, reset on start/restart. Used when
+ *  there's no real container to read the true start time from. */
 function modeledUptime(row: ServiceRow): number {
   const running = row.status === 'running' || row.status === 'updating';
   if (!running) return 0;
@@ -717,24 +678,23 @@ function modeledUptime(row: ServiceRow): number {
 }
 
 /**
- * Junta a linha da BD com a entrada do catálogo — a forma-base que a UI consome.
- * O estado/métricas aqui são os modelados (BD); o presenter com Docker
- * (view() em register) sobrepõe-lhes o estado real do container.
- * Uma instância cujo slug já não existe no catálogo ainda aparece (com o
- * mínimo), para não desaparecer da lista de instalados.
+ * Joins the DB row with its catalogue entry — the base shape the UI consumes.
+ * State and metrics here are the modelled ones; the Docker-aware presenter in
+ * register() overlays the container's real state on top. An instance whose slug
+ * has left the catalogue still appears, with the minimum, so it doesn't vanish
+ * from the installed list.
  */
 function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unknown> {
   const app = BY_SLUG.get(row.slug);
   const cfg = parseConfig(row.config);
   const latest = app?.version ?? row.version;
-  // Só a PORTA do host — o URL é composto no cliente, com o host por onde ele
-  // chegou ao servidor (localhost para o dono, IP do servidor pela LAN). Assim
-  // o botão Open de um cliente remoto não abre o localhost dele.
+  // The host PORT only — the client composes the URL using whichever host it
+  // reached the server on, so a remote client's Open button doesn't try to open
+  // its own localhost.
   const port = cfg.hostPort ?? app?.port ?? null;
-  // Caminho do reverse-proxy autenticado (service-proxy.ts). Quando a instância
-  // corre num container real, o container está preso ao loopback e este é o
-  // único caminho até ele — o cliente compõe o URL absoluto (base + este
-  // caminho + ?token=). Sem container (modelo de controlo), não há app a abrir.
+  // Path through the authenticated reverse-proxy. With a real container the
+  // container is loopback-only and this is the sole way in; the client composes
+  // the absolute URL from it. With no container there's nothing to open.
   const openPath = proxied ? proxyOpenPath(row.id, app) : null;
   return {
     id: row.id,
@@ -748,22 +708,22 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     website: app?.website ?? null,
     port,
     openPath,
-    // 'web' (Open pelo proxy HTTP) ou 'game' (endereço TCP host:porta direto) —
-    // o frontend usa-o para mostrar o cartão de ligação certo. Ver CatalogApp.
+    // 'web' (Open via the HTTP proxy) or 'game' (a direct host:port address) —
+    // the frontend picks the right connection card from this.
     network: app?.network ?? 'web',
-    // Web app que se abre pelo URL direto (http://host:porta), não pelo proxy —
-    // o frontend usa serviceDirectUrl no Open e esconde o toggle reverse-proxy.
+    // Web app opened at its own URL rather than the proxy; the frontend uses
+    // the direct URL for Open and hides the reverse-proxy toggle.
     directAccess: !!app?.directAccess,
-    // A app exige HTTPS (Vaultwarden) — o frontend gate o "Open" à setting
-    // https.enabled e abre-a numa janela segura da app em vez do browser.
+    // The app requires HTTPS — the frontend gates Open on the https setting and
+    // opens it in a secure app window instead of the browser.
     requiresHttps: !!app?.requiresHttps,
-    // Estado das duas integrações de rede, para a UI as mostrar e alternar.
-    // publicAccess=true → o container está exposto na LAN (0.0.0.0), sem login;
-    // reverseProxy=true → alcançável pelo proxy autenticado do Pocketme.
+    // State of the two network integrations, for the UI to show and toggle.
+    // publicAccess: the container is exposed on the LAN, with no login.
+    // reverseProxy: reachable through Pocketme's authenticated proxy.
     reverseProxy: isProxied(cfg),
     publicAccess: isPublic(cfg),
-    // Pasta partilhada com o Files: só as apps que a suportam (filesMount) a
-    // podem ligar; filesShare diz se está ligada nesta instância.
+    // Folder shared with Files: only apps declaring filesMount can enable it;
+    // filesShare says whether it's on for this instance.
     supportsFilesShare: !!app?.filesMount,
     filesShare: !!app?.filesMount && isFilesShared(cfg),
     status: row.status,
@@ -773,9 +733,9 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
     changelog: app?.changelog ?? null,
     favorite: row.favorite === 1,
     integrations: cfg.integrations ?? [],
-    // Config do servidor de jogo (Terraria), para a UI mostrar/editar; null nas
-    // apps que não são de jogo. Instalações anteriores à config (sem cfg.terraria)
-    // caem nos defaults, o mesmo que o servidor semeia.
+    // Game server config, for the UI to show and edit; null for non-game apps.
+    // Installs predating the config fall back to the same defaults the server
+    // seeds.
     terraria: app?.slug === 'terraria' ? { ...TERRARIA_DEFAULTS, ...cfg.terraria } : null,
     addsPage: app?.addsPage ?? null,
     installedAt: row.installed_at,
@@ -783,30 +743,21 @@ function presentModeled(row: ServiceRow, proxied: boolean): Record<string, unkno
   };
 }
 
-/** Nome do container e do volume de uma instância (singleton → um por slug). */
+/** Container and volume names for an instance (singleton, so one per slug). */
 const containerName = (row: { slug: string }): string => `pocketme-${row.slug}`;
 const volumeName = (row: { slug: string }): string => `pocketme_${row.slug}_data`;
 
 /**
- * O Jellyfin não tem um equivalente ao ROOT_URL do Forgejo (nenhuma env var
- * define o sub-path que o proxy usa) — só um ficheiro dentro do próprio volume
- * de dados, config/network.xml, com um elemento <BaseUrl>. Sem isto a app
- * carrega (os assets são relativos, por isso funcionam por si) mas o cliente
- * JS não sabe que está atrás de um sub-path: a app fica presa no ecrã
- * "Selecionar Servidor" a tentar ligar-se a si própria e falha sempre, porque
- * o único caminho até ela é o proxy e o Jellyfin não sabe que existe.
- * Referência: https://jellyfin.org/docs/general/post-install/networking/
+ * Jellyfin has no env var for the sub-path the proxy serves it on — only a
+ * <BaseUrl> element in a file inside its own data volume. Without it the app
+ * loads (its assets are relative) but the JS client doesn't know it sits behind
+ * a sub-path and gets stuck trying to reach itself.
  *
- * Corre-se em CADA provision() (instalação e atualização), não só na
- * primeira: é preciso escrever o ficheiro ANTES do Jellyfin arrancar a
- * primeira vez (senão ele próprio cria um network.xml sem BaseUrl), mas
- * também corrigir instâncias já instaladas antes desta função existir — daí
- * os dois ramos do script: cria do zero se o ficheiro não existe, ou
- * corrige só a linha do BaseUrl se já existe mas está errada/vazia. Nunca
- * mexe no resto do ficheiro (definições de rede feitas à mão sobrevivem).
- * Falha aqui não pode impedir a instalação — só faz o sub-path não
- * funcionar, o resto do Jellyfin continua bom — por isso quem chama isto
- * trata a rejeição como best-effort.
+ * Runs on *every* provision, not just the first: the file has to exist before
+ * Jellyfin's first boot, or it writes its own without a BaseUrl. Hence the two
+ * branches — create when missing, or fix just the BaseUrl line when present —
+ * leaving the rest of the file alone so hand-made settings survive. A failure
+ * here only breaks the sub-path, so callers treat it as best-effort.
  */
 async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
   const basePath = `/services/${id}/app`;
@@ -832,11 +783,11 @@ async function seedJellyfinBaseUrl(volume: string, id: string): Promise<void> {
 }
 
 /**
- * Apaga o ficheiro do mundo (e os backups) do volume para forçar um mundo NOVO
- * no arranque seguinte — sem o ficheiro, o `-autocreate` volta a disparar e gera
- * um mundo com o tamanho/dificuldade/nome atuais. Destrutivo: o mundo atual
- * perde-se. Quem chama deve remover/parar o container ANTES (um servidor a
- * correr tem o mundo em memória e regrava-o na saída). `/data` = raiz do volume.
+ * Deletes the world file and its backups to force a *new* world on next boot:
+ * without the file, autocreate fires again with the current size, difficulty and
+ * name. Destructive — the existing world is lost. Callers must stop the
+ * container first, since a running server holds the world in memory and rewrites
+ * it on shutdown.
  */
 async function resetTerrariaWorld(volume: string): Promise<void> {
   await runInVolume(
@@ -846,19 +797,17 @@ async function resetTerrariaWorld(volume: string): Promise<void> {
   );
 }
 
-// ── TShock: REST API para a contagem de jogadores ao vivo ────────────────────
+// ── TShock: REST API for the live player count ───────────────────────────────
 
-/** Porta da REST API do TShock DENTRO do container. Mapeamo-la para uma porta do
- *  host em loopback (cfg.restPort) — nunca vai para a LAN. */
+/** TShock's REST API port *inside* the container. Mapped to a loopback host
+ *  port; it never reaches the LAN. */
 const TSHOCK_REST_PORT = 7878;
 
 /**
- * O config.json do TShock, lido pela imagem ryshe (CONFIGPATH=/config → o TShock
- * carrega /config/config.json). Liga a REST API num token fixo (o `restToken` da
- * instância) para o Pocketme poder consultar o estado do servidor. Espelha
- * também MaxSlots/ServerPassword da TerrariaConfig para o TShock e o
- * serverconfig.txt não divergirem. Schema TShock 5.x/6.x (envelope `Settings`);
- * chaves desconhecidas são ignoradas, por isso é seguro incluir só o essencial.
+ * TShock's config.json. Enables the REST API on a fixed token so Pocketme can
+ * query server state, and mirrors max players and password from TerrariaConfig
+ * so the two don't drift. Unknown keys are ignored by TShock, so including only
+ * the essentials is safe.
  */
 function tshockConfigFile(cfg: TerrariaConfig, token: string): string {
   return JSON.stringify(
@@ -881,13 +830,12 @@ function tshockConfigFile(cfg: TerrariaConfig, token: string): string {
 }
 
 /**
- * Semeia os ficheiros do TShock na raiz do volume (= CONFIGPATH da imagem):
- * `config.json` (REST + MaxSlots + ServerPassword) e `motd.txt` (a mensagem do
- * dia — no TShock é um ficheiro à parte, não vai no config.json). Escreve sempre
- * (a BD é a fonte da verdade); o TShock lê o config.json ao arrancar, ativa a
- * REST e re-expande o ficheiro com os defaults dos campos que não pomos,
- * preservando os nossos. Best-effort para quem chama: sem isto o servidor joga
- * na mesma, só sem contagem de jogadores / com os defaults do TShock.
+ * Seeds TShock's files into the volume root: config.json (REST, max slots,
+ * password) and motd.txt, which in TShock is a separate file rather than a
+ * config key. Always overwrites, since the DB is the source of truth; TShock
+ * reads the config at boot and re-expands it with its own defaults, preserving
+ * ours. Best-effort — without it the server still plays, just without the player
+ * count and on TShock's defaults.
  */
 async function seedTShockFiles(volume: string, cfg: TerrariaConfig, token: string): Promise<void> {
   const script = [
@@ -909,10 +857,9 @@ export interface PlayersInfo {
 }
 
 /**
- * Consulta a REST API do TShock em 127.0.0.1:<restPort> pela contagem e nomes
- * dos jogadores online. Best-effort: devolve null a qualquer falha (servidor a
- * arrancar, REST ainda em baixo, token errado, timeout) — quem chama trata isso
- * como "indisponível", nunca como erro. Timeout curto: é loopback, é rápido.
+ * Asks TShock's REST API on loopback for the online player count and names.
+ * Best-effort: returns null on any failure — server still booting, REST not up,
+ * wrong token, timeout — which callers treat as "unavailable", never an error.
  */
 async function terrariaPlayers(restPort: number, token: string): Promise<PlayersInfo | null> {
   const ctrl = new AbortController();
@@ -942,7 +889,7 @@ async function terrariaPlayers(restPort: number, token: string): Promise<Players
   }
 }
 
-// ── Módulo ───────────────────────────────────────────────────────────────────
+// ── Module ───────────────────────────────────────────────────────────────────
 
 const ACTIONS = ['start', 'stop', 'restart', 'update', 'repair'] as const;
 
@@ -957,11 +904,11 @@ export const servicesModule: AtlasModule = {
     const r = app.withTypeProvider<ZodTypeProvider>();
     const db = app.db as DB;
 
-    // Docker real só quando ligado na config E o daemon responde. Detetado uma
-    // vez no arranque: sem ele, o módulo cai no modelo de controlo (estado em
-    // BD, sem container) — é o que os testes e o dev usam.
+    // Real Docker only when enabled in config *and* the daemon answers.
+    // Detected once at startup; without it the module falls back to the modelled
+    // control plane, which is what tests and plain dev use.
     const useDocker = app.config.dockerEnabled && (await dockerAvailable());
-    app.log.info({ useDocker }, 'services: modo de runtime');
+    app.log.info({ useDocker }, 'services: runtime mode');
 
     const getRow = (id: string): ServiceRow | null =>
       (db.prepare('SELECT * FROM services WHERE id = ?').get(id) as ServiceRow | undefined) ?? null;
@@ -975,17 +922,15 @@ export const servicesModule: AtlasModule = {
     };
 
     /**
-     * A forma que a UI consome. Sem Docker, é o modelo (BD). Com Docker,
-     * sobrepõe o estado REAL do container: running/stopped por inspeção, uptime
-     * do State.StartedAt, e — só quando `live` (na página de detalhe, não na
-     * lista) — CPU/RAM/disco verdadeiros. Instâncias em estado transitório
-     * (installing/updating/error) mostram o estado da BD, que é a verdade
-     * enquanto o container ainda não existe.
+     * The shape the UI consumes. Without Docker it's the model; with Docker it
+     * overlays the container's real state, plus true CPU/RAM/disk when `live`
+     * (the detail page, not the list). Instances in a transitional state show
+     * the DB's state, which is the truth while no container exists yet.
      */
     const view = async (row: ServiceRow, live = false): Promise<Record<string, unknown>> => {
       const appMeta = BY_SLUG.get(row.slug);
-      // "Proxied" (há um Open pelo Pocketme) exige runtime real E a integração
-      // reverse-proxy ligada. Sem ela, a app não é servida pelo proxy.
+      // "Proxied" (there's an Open through Pocketme) needs a real runtime *and*
+      // the reverse-proxy integration on.
       const proxied = useDocker && !!appMeta?.docker && isProxied(parseConfig(row.config));
       const base = presentModeled(row, proxied);
       if (!useDocker || !appMeta?.docker || isTransitional(row.status)) return base;
@@ -1005,26 +950,26 @@ export const servicesModule: AtlasModule = {
         }
         stats.storage = (await volumeSize(volumeName(row))) || null;
       }
-      // Se a BD e o container divergem (ex.: o container caiu sozinho), o
-      // container manda — e alinhamos a BD para o próximo arranque.
+      // When DB and container disagree (the container died on its own, say),
+      // the container wins, and we realign the DB for next time.
       if (status !== row.status) setStatus(row.id, status);
       return { ...base, status, stats };
     };
 
-    /** Corre a imagem de uma instância (pull + run). Usada na instalação e na
-     *  atualização. Repõe o container do zero, mantendo o volume de dados. */
+    /** Runs an instance's image (pull + run), used by install, update and
+     *  repair. Recreates the container from scratch, keeping the data volume. */
     const provision = async (row: ServiceRow, version: string, hostPort: number): Promise<void> => {
       const appMeta = BY_SLUG.get(row.slug)!;
       const d = appMeta.docker!;
       const cfg = parseConfig(row.config);
       const image = `${d.image}:${version}`;
-      await removeContainer(containerName(row)); // idempotente
+      await removeContainer(containerName(row)); // idempotent
       await pullImage(image);
 
-      // Volume próprio da app (dados internos) + a pasta partilhada com o Files,
-      // se a app a suporta e a integração está ligada. A pasta tem de existir
-      // ANTES do `docker run`: se o Docker a criasse ele, ficava dona do root e
-      // o sidecar (não-root) não lhe escrevia. mkdir cá torna-a do utilizador.
+      // The app's own volume, plus the folder shared with Files when the app
+      // supports it and the integration is on. That folder must exist *before*
+      // `docker run`: if Docker created it, it would be owned by root and the
+      // non-root sidecar couldn't write to it.
       const volumes: [string, string][] = [[volumeName(row), d.volumePath]];
       if (appMeta.filesMount && isFilesShared(cfg)) {
         const share = serviceShareDir(app.config.dbPath, row.id);
@@ -1032,21 +977,18 @@ export const servicesModule: AtlasModule = {
         volumes.push([share, appMeta.filesMount.containerPath]);
       }
 
-      // Ver seedJellyfinBaseUrl: tem de correr ANTES do container arrancar (a
-      // primeira vez que o Jellyfin arranca sem isto, cria o próprio
-      // network.xml sem BaseUrl e a função já não o consegue prevenir, só
-      // corrigir na chamada seguinte). Best-effort: não pode impedir a
-      // instalação/atualização de um Jellyfin que, de resto, funciona bem.
+      // See seedJellyfinBaseUrl: must run *before* the container starts, since
+      // Jellyfin's first boot would otherwise write its own file without a
+      // BaseUrl. Best-effort — it can't block an install that otherwise works.
       if (row.slug === 'jellyfin') {
         await seedJellyfinBaseUrl(volumeName(row), row.id).catch((err) =>
-          app.log.error({ err, id: row.id }, 'services: seed do network.xml do Jellyfin falhou'),
+          app.log.error({ err, id: row.id }, "services: seeding Jellyfin's network.xml failed"),
         );
       }
 
-      // Porta e token da REST API do TShock (contagem de jogadores). Alocados de
-      // forma preguiçosa na primeira provisão que precise deles — assim uma
-      // instância antiga (do tempo do vanilla, sem estes campos) ganha-os ao
-      // atualizar para o TShock, sem migração à parte. Persistem na config.
+      // Port and token for TShock's REST API (the player count). Allocated
+      // lazily on the first provision that needs them, so an older instance
+      // gains them on update without a separate migration.
       const portsLoopback: [number, number][] = [];
       if (row.slug === 'terraria') {
         let changed = false;
@@ -1064,38 +1006,32 @@ export const servicesModule: AtlasModule = {
         portsLoopback.push([cfg.restPort, TSHOCK_REST_PORT]);
       }
 
-      // Config do TShock (config.json + motd.txt) no volume, ANTES do arranque —
-      // o TShock lê-a ao arrancar. Best-effort: sem ela o servidor joga na
-      // mesma, só sem contagem de jogadores / com os defaults do TShock.
+      // TShock's config into the volume before boot, since it's read at start.
+      // Best-effort: without it the server still plays, just without the player
+      // count.
       if (row.slug === 'terraria') {
         await seedTShockFiles(volumeName(row), cfg.terraria ?? TERRARIA_DEFAULTS, cfg.restToken ?? '').catch(
-          (err) => app.log.error({ err, id: row.id }, 'services: seed dos ficheiros do TShock falhou'),
+          (err) => app.log.error({ err, id: row.id }, 'services: seeding TShock files failed'),
         );
       }
 
-      // O Forgejo corre atrás do reverse-proxy, num sub-path por instância. O
-      // ROOT_URL leva esse sub-path para gerar todos os links já prefixados
-      // (assets, redirects, clone); o proxy remove o prefixo antes de
-      // reencaminhar. A porta é a do servidor Pocketme, não a do container. O
-      // host é 127.0.0.1 (o do dono); é cosmético para quem liga por outro host.
+      // Forgejo runs behind the reverse-proxy on a per-instance sub-path.
+      // ROOT_URL carries that sub-path so every generated link (assets,
+      // redirects, clone URLs) comes out prefixed; the proxy strips the prefix
+      // before forwarding. The port is Pocketme's, not the container's.
       const env: Record<string, string> = {
         ...(d.env ?? {}),
         GITEA__server__ROOT_URL: `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`,
       };
-      // O Roundcube também corre atrás do reverse-proxy num sub-path por
-      // instância. Ao contrário do Jellyfin (que precisava de seeding no volume),
-      // tem uma env var nativa para isto: gera todos os links já prefixados e o
-      // proxy remove o prefixo antes de reencaminhar. Sem `git` ou ROOT_URL —
-      // é só o caminho, não o URL completo (defaults a `/`).
+      // Roundcube runs behind the proxy the same way but, unlike Jellyfin, has
+      // a native env var for it. This one takes just the path, not a full URL.
       if (row.slug === 'roundcube') {
         env.ROUNDCUBEMAIL_REQUEST_PATH = `/services/${row.id}/app/`;
       }
-      // O Vaultwarden usa o DOMAIN para compor URLs absolutos (o vault web, os
-      // links de WebAuthn/anexos) — como o ROOT_URL do Forgejo, leva o sub-path.
-      // Com o HTTPS ligado, aponta para o terminador TLS (https://127.0.0.1:8723)
-      // — o único esquema que o SDK do Bitwarden aceita; senão fica em http (a
-      // app só é utilizável com o HTTPS ligado, mas não rejeitamos a instalação).
-      // Alternar o HTTPS obriga a reparar o Vaultwarden para reescrever o DOMAIN.
+      // Vaultwarden composes absolute URLs from DOMAIN, so like Forgejo's
+      // ROOT_URL it carries the sub-path. With HTTPS on it points at the TLS
+      // terminator, the only scheme its SDK accepts; otherwise it stays http.
+      // Toggling HTTPS therefore requires repairing the app to rewrite DOMAIN.
       if (row.slug === 'vaultwarden') {
         env.DOMAIN = isHttpsEnabled(db)
           ? `https://127.0.0.1:${HTTPS_PORT}/services/${row.id}/app`
@@ -1109,53 +1045,50 @@ export const servicesModule: AtlasModule = {
         env.WORLD_FILENAME = TERRARIA_WORLD_FILE;
         command = terrariaWorldArgs(cfg.terraria ?? TERRARIA_DEFAULTS);
       }
-      // n8n: o endereço que a app anuncia de si própria SEGUE a forma como se
-      // chega a ela — e são as duas integrações de rede que a decidem.
+      // n8n: the address the app advertises for itself follows how it's actually
+      // reached, which the two network integrations decide.
       //
-      // Com reverse-proxy, o N8N_PATH dá-lhe o sub-path desta instância. Atenção
-      // ao que o N8N_PATH faz e não faz (verificado na 2.33.7): NÃO muda onde o
-      // n8n serve — continua a servir na raiz —, só lhe diz qual é o prefixo
-      // PÚBLICO, para gerar os URLs dos assets/JS já prefixados. Por isso o proxy
-      // remove o prefixo, como no Forgejo/Roundcube (e não o mantém, como o
-      // Vaultwarden precisa). Precisa da barra final.
+      // With the reverse-proxy on, N8N_PATH gives it this instance's sub-path.
+      // Note what N8N_PATH does *not* do: it doesn't move where n8n serves, which
+      // stays the root — it only declares the public prefix so generated asset
+      // URLs come out prefixed. Hence the proxy strips the prefix here, unlike
+      // the keep-prefix case. The trailing slash matters.
       //
-      // SEM reverse-proxy, o N8N_PATH tem de ficar de fora: os assets sairiam
-      // prefixados com um caminho que, no acesso direto, não existe — o editor
-      // nem arrancava. Trocar qualquer das integrações recria o container (ver
-      // PATCH .../integrations), por isso isto é sempre recalculado.
+      // Without the proxy, N8N_PATH must be left out entirely: assets would be
+      // prefixed with a path that doesn't exist on the direct URL and the editor
+      // wouldn't boot. Toggling either integration recreates the container, so
+      // this is always recomputed.
       if (row.slug === 'n8n') {
         const lanIp = localInterfaces()[0]?.address ?? '127.0.0.1';
-        // Acesso direto ao container: pela LAN se está exposto (public-access),
-        // senão só por loopback, da própria máquina do servidor.
+        // Direct access to the container: over the LAN when exposed, otherwise
+        // loopback only, from the server machine itself.
         const directUrl = `http://${isPublic(cfg) ? lanIp : '127.0.0.1'}:${hostPort}/`;
         const proxyUrl = `http://127.0.0.1:${app.config.port}/services/${row.id}/app/`;
         if (isProxied(cfg)) {
           env.N8N_PATH = `/services/${row.id}/app/`;
         }
-        // Base dos links que o n8n compõe por si (convites, emails). Como o
-        // ROOT_URL do Forgejo, o 127.0.0.1 é o host do dono — cosmético para
-        // quem liga de outra máquina.
+        // Base for links n8n composes itself (invites, emails). Like Forgejo's
+        // ROOT_URL, the loopback host is the owner's and is cosmetic for anyone
+        // connecting from another machine.
         env.N8N_EDITOR_BASE_URL = isProxied(cfg) ? proxyUrl : directUrl;
-        // O endereço dos webhooks é o que o utilizador copia do editor para colar
-        // no serviço externo que os vai chamar — tem de ser um endereço que esse
-        // serviço alcance. Pelo proxy não alcança: o proxy exige login no
-        // Pocketme. Por isso, com public-access ligado, aponta-se ao IP da LAN
-        // (como o link de partilha do Files) — é essa a razão de ligar o
-        // public-access num n8n. Sem ele fica o endereço do editor, que ao menos
-        // responde a quem tem sessão.
+        // The webhook address is what the user copies out of the editor into
+        // whatever external service will call it, so it has to be an address
+        // that service can reach — which the proxy isn't, since it requires a
+        // Pocketme login. With public-access on it therefore points at the LAN
+        // IP; that is the reason to enable public-access for an n8n at all.
         env.WEBHOOK_URL = isPublic(cfg) || !isProxied(cfg) ? directUrl : proxyUrl;
-        // Sem isto o n8n assume America/New_York e os gatilhos agendados (cron)
-        // disparam às horas erradas. Vale também para o relógio do container.
+        // Without this n8n assumes a US timezone and scheduled triggers fire at
+        // the wrong hours. Also sets the container's own clock.
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         if (tz) {
           env.GENERIC_TIMEZONE = tz;
           env.TZ = tz;
         }
       }
-      // Open WebUI: força tudo local (só o Ollama embutido, sem APIs externas) e
-      // desliga a telemetria — no espírito offline-first do resto do Pocketme.
-      // Sem WEBUI_URL: a app abre-se pelo URL direto (host:porta variável por
-      // cliente) e infere o seu URL do cabeçalho Host — fixá-lo só atrapalharia.
+      // Open WebUI: keeps everything local (only the bundled engine, no external
+      // APIs) and turns telemetry off, in the offline-first spirit of the rest of
+      // Pocketme. No WEBUI_URL: the app is opened at its direct address, which
+      // varies per client, and infers its own URL from the Host header.
       if (row.slug === 'open-webui') {
         env.ENABLE_OPENAI_API = 'false';
         env.ANONYMIZED_TELEMETRY = 'false';
@@ -1163,8 +1096,8 @@ export const servicesModule: AtlasModule = {
         env.SCARF_NO_ANALYTICS = 'true';
       }
 
-      // GPU só quando a app o pede E o host tem o nvidia-container-toolkit —
-      // dockerHasGpu() confirma antes, senão `--gpus` faria o `docker run` falhar.
+      // GPU only when the app asks for it *and* the host has the toolkit;
+      // dockerHasGpu() checks first, since `--gpus` would fail the run outright.
       const gpus = d.gpu && (await dockerHasGpu()) ? 'all' : undefined;
 
       await runContainer({
@@ -1173,10 +1106,9 @@ export const servicesModule: AtlasModule = {
         ports: [[hostPort, d.port]],
         portsLoopback,
         volumes,
-        // Bind do container: 127.0.0.1 (privado, só pelo proxy) por omissão, ou
-        // 0.0.0.0 quando a integração public-access está ligada — aí a app fica
-        // exposta na LAN por IP:porta, sem login. Baked no container, por isso
-        // mudar o public-access obriga a recriá-lo (ver PATCH .../integrations).
+        // Container bind: loopback (private, proxy only) by default, or 0.0.0.0
+        // when public-access is on, exposing the app on the LAN without a login.
+        // Baked into the container, so changing it means recreating it.
         bindAddress: bindAddressFor(cfg),
         env,
         ...(command ? { command } : {}),
@@ -1184,16 +1116,13 @@ export const servicesModule: AtlasModule = {
       });
     };
 
-    // Migração das integrações de rede (uma vez por instância): antes destas
-    // integrações, um container WEB era SEMPRE loopback + proxy. Marca-se essas
-    // instâncias legadas com 'reverse-proxy' para o toggle refletir o que já
-    // tinham, e com netMigrated para não voltar a mexer (senão desligar o
-    // reverse-proxy seria desfeito no arranque seguinte). Só se aplica a apps
-    // 'web' (por omissão) — uma app 'game' NUNCA teve acesso implícito pelo
-    // proxy (é HTTP, o jogo é TCP), por isso nunca lhe acrescentamos
-    // reverse-proxy aqui; senão qualquer instalação nova de um jogo apanhava a
-    // integração por engano no arranque seguinte do servidor (aconteceu com o
-    // Terraria — o botão "Open" HTTP reaparecia sozinho).
+    // Network-integration migration, once per instance: before these existed, a
+    // web container was always loopback + proxy, so legacy instances are marked
+    // 'reverse-proxy' to reflect the access they already had, and netMigrated so
+    // this never runs again — otherwise turning the proxy off would be undone on
+    // the next boot. Only for 'web' apps: a game never had implicit proxy
+    // access, and adding it would make a fresh game install sprout an HTTP Open
+    // button on the next restart.
     if (useDocker) {
       const rows = db.prepare('SELECT id, slug, config FROM services').all() as {
         id: string;
@@ -1214,9 +1143,9 @@ export const servicesModule: AtlasModule = {
       }
     }
 
-    // Reverse-proxy autenticado: o caminho de fora até um container privado.
-    // Mapeia a instância → porta de loopback; devolve null (→ 404 no proxy) sem
-    // Docker, sem container, ou com a integração reverse-proxy desligada.
+    // Authenticated reverse-proxy: the way in to a private container. Maps an
+    // instance to its loopback port, returning null (a 404 at the proxy) with no
+    // Docker, no container, or the reverse-proxy integration off.
     registerServiceProxy(app, {
       targetPort: (id) => {
         const row = getRow(id);
@@ -1233,8 +1162,9 @@ export const servicesModule: AtlasModule = {
       },
     });
 
-    // Catálogo da loja: apps oficiais, categorias e destaques. Estático — não
-    // toca na BD, mas exige services:read como tudo o resto do módulo.
+    // The store catalogue: official apps, categories and featured entries.
+    // Static — it never touches the DB, but still requires services:read like
+    // the rest of the module.
     r.get(
       '/services/catalog',
       { schema: { tags: ['services'], summary: 'Store catalog' }, preHandler: requirePermission('services:read') },
@@ -1246,8 +1176,8 @@ export const servicesModule: AtlasModule = {
       }),
     );
 
-    // Instâncias instaladas, com estado real (inspeção) mas sem métricas vivas
-    // (essas só no detalhe — `docker stats` é lento de mais para uma lista).
+    // Installed instances, with real state from inspection but no live metrics
+    // — those are detail-page only, since `docker stats` is too slow for a list.
     r.get(
       '/services',
       { schema: { tags: ['services'], summary: 'Installed apps' }, preHandler: requirePermission('services:read') },
@@ -1268,13 +1198,13 @@ export const servicesModule: AtlasModule = {
       async (req, reply) => {
         const row = getRow(req.params.id);
         if (!row) return reply.code(404).send({ error: 'Service not found' });
-        return view(row, true); // live: métricas reais de CPU/RAM/disco
+        return view(row, true); // live: real CPU/RAM/disk metrics
       },
     );
 
-    // Instalar: cria a instância e provisiona o container. Com Docker o pull da
-    // imagem pode demorar, por isso responde já com status 'installing' e faz o
-    // provisionamento em segundo plano — a UI acompanha por polling.
+    // Install: creates the instance and provisions the container. With Docker
+    // the image pull can be slow, so this answers immediately as 'installing'
+    // and provisions in the background, with the UI polling for progress.
     r.post(
       '/services',
       {
@@ -1295,8 +1225,8 @@ export const servicesModule: AtlasModule = {
       async (req, reply) => {
         const appMeta = BY_SLUG.get(req.body.slug);
         if (!appMeta) return reply.code(404).send({ error: 'App not in catalog' });
-        // App singleton (o comum em self-hosted): uma instância por servidor.
-        // `!= null`, não `!== undefined`: o bun:sqlite do sidecar devolve null
+        // Singleton app (the norm for self-hosted): one instance per server.
+        // `!= null`, not `!== undefined`: the sidecar's bun:sqlite returns null
         // numa .get() sem linha e o `!== undefined` daria sempre "existe".
         if (appMeta.singleton) {
           const already = db.prepare('SELECT 1 FROM services WHERE slug = ?').get(req.body.slug);
@@ -1313,8 +1243,8 @@ export const servicesModule: AtlasModule = {
         const provisionable = useDocker && !!appMeta.docker;
         const hostPort = provisionable ? await findFreePort(appMeta.docker!.port) : (appMeta.port ?? 0);
         const config: InstanceConfig = { integrations, hostPort };
-        // Config do servidor de jogo (só o Terraria a suporta): defaults + o que
-        // o wizard mandou. Materializa-se no serverconfig.txt no provision().
+        // Game server config (only Terraria supports it): defaults plus whatever
+        // the wizard sent. Materialised into the volume by provision().
         if (appMeta.slug === 'terraria') {
           config.terraria = fillTerraria(req.body.terraria);
         }
@@ -1339,14 +1269,14 @@ export const servicesModule: AtlasModule = {
         publish('services.installed', data);
 
         if (provisionable) {
-          // Fire-and-forget: puxa a imagem e arranca o container, depois marca
-          // running (ou error). A UI está em 'installing' e faz polling.
+          // Fire-and-forget: pull the image, start the container, then mark it
+          // running or error. The UI sits on 'installing' and polls.
           void (async () => {
             try {
               await provision(created, appMeta.version, hostPort);
               setStatus(id, 'running');
             } catch (err) {
-              app.log.error({ err, id }, 'services: instalação falhou');
+              app.log.error({ err, id }, 'services: install failed');
               setStatus(id, 'error');
             }
             publish('services.changed', await view(getRow(id)!));
@@ -1356,9 +1286,9 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Ligar/desligar/reiniciar/atualizar. Com Docker, age no container real;
-    // start/stop/restart são síncronos (segundos), o update é em segundo plano
-    // (pull), com status 'updating' entretanto.
+    // Start/stop/restart/update. With Docker these act on the real container:
+    // start, stop and restart are synchronous, while update pulls in the
+    // background and shows 'updating' meanwhile.
     r.post(
       '/services/:id/action',
       {
@@ -1391,7 +1321,7 @@ export const servicesModule: AtlasModule = {
                   'running', latest, now(), row.id,
                 );
               } catch (err) {
-                app.log.error({ err, id: row.id }, 'services: atualização falhou');
+                app.log.error({ err, id: row.id }, 'services: update failed');
                 setStatus(row.id, 'error');
               }
               publish('services.changed', await view(getRow(row.id)!));
@@ -1402,13 +1332,12 @@ export const servicesModule: AtlasModule = {
             );
           }
         } else if (action === 'repair') {
-          // Recriar o container na MESMA versão, mantendo o volume de dados —
-          // para um container corrompido (rede/porta perdidas, p.ex. quando a
-          // porta de loopback foi ocupada por outro processo à hora do `run`) ou
-          // apagado por fora. Ao contrário do 'start', recria SEMPRE, mesmo que
-          // o container ainda exista mas esteja partido; ao contrário do
-          // 'update', não muda de versão. provision faz removeContainer (só o
-          // container, nunca o volume) + pull + run, por isso o setup sobrevive.
+          // Recreate the container at the *same* version, keeping the data
+          // volume — for a container that broke (lost network or port) or was
+          // removed from outside. Unlike 'start' it always recreates, even if a
+          // broken container still exists; unlike 'update' it doesn't change
+          // version. provision removes only the container, never the volume, so
+          // the app's setup survives.
           if (real) {
             setStatus(row.id, 'updating');
             const cfg = parseConfig(row.config);
@@ -1418,7 +1347,7 @@ export const servicesModule: AtlasModule = {
                 await provision(row, row.version, hostPort);
                 setStatus(row.id, 'running');
               } catch (err) {
-                app.log.error({ err, id: row.id }, 'services: reparação falhou');
+                app.log.error({ err, id: row.id }, 'services: repair failed');
                 setStatus(row.id, 'error');
               }
               publish('services.changed', await view(getRow(row.id)!));
@@ -1432,18 +1361,18 @@ export const servicesModule: AtlasModule = {
         } else {
           // start e restart.
           if (real) {
-            // Auto-recuperação: se o container já não existe (removido por fora,
-            // `docker prune`, disco recriado…), `docker start` falharia sobre o
-            // nada e o Start ficava sem efeito — a app presa em 'stopped'. Nesse
-            // caso recria-se o container (mesmo volume de dados, mesma porta de
-            // loopback e ROOT_URL), em vez de só tentar arrancá-lo.
+            // Self-healing: if the container no longer exists (removed
+            // externally, pruned, disk recreated), `docker start` would fail on
+            // nothing and Start would appear to do nothing, leaving the app
+            // stuck as 'stopped'. So recreate it instead, on the same volume,
+            // port and URL.
             const cn = containerName(row);
             const ins = await inspectContainer(cn);
             if (!ins.exists) {
               const cfg = parseConfig(row.config);
               const hostPort = cfg.hostPort ?? appMeta!.docker!.port;
               await provision(row, row.version, hostPort).catch((err) =>
-                app.log.error({ err, id: row.id }, 'services: recriação no start falhou'),
+                app.log.error({ err, id: row.id }, 'services: recreate on start failed'),
               );
             } else {
               const fn = action === 'restart' ? restartContainer : startContainer;
@@ -1485,13 +1414,12 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Alternar as integrações de uma instância. Só as de rede (reverse-proxy,
-    // public-access) têm efeito hoje; guardam-se todas, e mudar o public-access
-    // recria o container (o bind 127.0.0.1↔0.0.0.0 é baked), preservando o
-    // volume e repondo o estado running/stopped anterior. Mudar o reverse-proxy
-    // é normalmente imediato (o proxy lê a config a cada pedido, ver
-    // targetPort) — exceto nas apps com envFollowsProxy (n8n), que também têm
-    // de recriar o container por lhe mudarem as env.
+    // Toggle an instance's integrations. Only the network ones have an effect
+    // today; all are stored. Changing public-access recreates the container,
+    // since the bind address is baked in, preserving the volume and restoring
+    // the previous running/stopped state. Changing the reverse-proxy is usually
+    // immediate (the proxy reads config per request) except for apps with
+    // envFollowsProxy, whose env changes with it.
     r.patch(
       '/services/:id/integrations',
       {
@@ -1520,10 +1448,10 @@ export const servicesModule: AtlasModule = {
           row.id,
         );
 
-        // Recriar o container quando muda algo que está baked nele: o bind
+        // Recreate the container when something baked into it changes: the bind
         // (public-access, 0.0.0.0 ↔ 127.0.0.1), a montagem da pasta partilhada
-        // (files, só se a app tem filesMount) ou — nas apps que o declaram — as
-        // env que seguem o reverse-proxy (n8n, ver envFollowsProxy). Só se já
+        // (files, only when the app has filesMount) or, for apps that declare
+        // it, the env that follows the reverse-proxy. Only when a real
         // existir container real.
         const bindChanged = wasPublic !== isPublic(cfg);
         const mountChanged = !!appMeta?.filesMount && wasShared !== isFilesShared(cfg);
@@ -1532,7 +1460,7 @@ export const servicesModule: AtlasModule = {
           const cn = containerName(row);
           const ins = await inspectContainer(cn);
           if (ins.exists) {
-            const fresh = getRow(row.id)!; // config já atualizada → novo bind
+            const fresh = getRow(row.id)!; // config already updated -> new bind
             const hostPort = cfg.hostPort ?? appMeta!.docker!.port;
             await provision(fresh, row.version, hostPort).catch((err) =>
               app.log.error({ err, id: row.id }, 'services: rebind falhou'),
@@ -1548,12 +1476,11 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Definições de um servidor de jogo (Terraria). Guarda a config na BD (a
-    // fonte da verdade), materializa-a no serverconfig.txt do volume e reinicia
-    // o container para o servidor a reler. As definições "em quente" (max
-    // jogadores, password, motd) valem já; as "só à criação" (tamanho/dificuldade/
-    // nome do mundo) só num mundo novo — ver reset-world. Sem Docker (modelo),
-    // fica só guardada, e aplica-se quando houver runtime real.
+    // A game server's settings. Stores the config in the DB (the source of
+    // truth), materialises it into the volume and restarts the container so the
+    // server re-reads it. Live settings apply at once; creation-only ones only
+    // on a new world — see reset-world. Without Docker it is merely stored, and
+    // applies once there is a real runtime.
     r.patch(
       '/services/:id/game',
       {
@@ -1572,9 +1499,9 @@ export const servicesModule: AtlasModule = {
         if (appMeta?.network !== 'game') return reply.code(400).send({ error: 'Not a game service' });
 
         const cfg = parseConfig(row.config);
-        // O body é uma TerrariaConfig completa (o schema exige todos os campos e
-        // a UI manda sempre o conjunto todo), por isso substitui, não faz merge —
-        // fillTerraria só normaliza o `T | undefined` que a rota infere.
+        // The body is a complete config (the schema requires every field and the
+        // UI always sends the whole set), so this replaces rather than merges —
+        // fillTerraria only normalises the `T | undefined` the route infers.
         cfg.terraria = fillTerraria(req.body);
         db.prepare('UPDATE services SET config = ?, updated_at = ? WHERE id = ?').run(
           JSON.stringify(cfg),
@@ -1589,13 +1516,13 @@ export const servicesModule: AtlasModule = {
             await seedTShockFiles(volumeName(row), cfg.terraria, cfg.restToken ?? '').catch((err) =>
               app.log.error({ err, id: row.id }, 'services: reseed dos ficheiros do TShock falhou'),
             );
-            // Reiniciar para o TShock reler o config.json + motd.txt (lidos ao
-            // arrancar). As definições "em quente" (max jogadores, password,
-            // motd) valem já; o tamanho/dificuldade/nome do mundo só num mundo
-            // novo (reset-world) — mas esses são baked nas flags do container.
+            // Restart so TShock re-reads its config, which it only loads at
+            // boot. The live settings (max players, password, motd) apply at
+            // once; world size, difficulty and name need a new world, and those
+            // are baked into the container's flags.
             if (ins.running)
               await restartContainer(cn).catch((err) =>
-                app.log.error({ err, id: row.id }, 'services: restart após reconfig falhou'),
+                app.log.error({ err, id: row.id }, 'services: restart after reconfig failed'),
               );
           }
         }
@@ -1606,11 +1533,11 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Criar um mundo novo — apaga o mundo atual (destrutivo, daí services:manage,
+    // Create a new world — deletes the current one (destructive, hence
     // como desinstalar) e provisiona de novo, para o container recriar com as
-    // flags de mundo atuais (tamanho/dificuldade/nome novos, que são baked no
+    // the current world flags (new size, difficulty and name, baked into the
     // CMD) e o -autocreate gerar um mundo fresco. Remove o container ANTES de
-    // apagar o mundo — um servidor a correr tem-no em memória e regrava-o na saída.
+    // deleting the world — a running server holds it in memory and rewrites it on exit.
     r.post(
       '/services/:id/reset-world',
       {
@@ -1638,7 +1565,7 @@ export const servicesModule: AtlasModule = {
             await provision(row, row.version, hostPort);
             setStatus(row.id, 'running');
           } catch (err) {
-            app.log.error({ err, id: row.id }, 'services: recriação após reset falhou');
+            app.log.error({ err, id: row.id }, 'services: recreate after reset failed');
             setStatus(row.id, 'error');
           }
         }
@@ -1649,9 +1576,9 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Jogadores online de um servidor de jogo (Terraria/TShock). Lê a REST API
-    // do TShock em loopback; best-effort — `available:false` quando não há Docker,
-    // o servidor está parado, a REST ainda não subiu, ou a instância é antiga
+    // Online players on a game server. Reads TShock's REST API over loopback;
+    // best-effort — `available:false` when there's no Docker, the server is
+    // stopped, the REST API isn't up yet, or the instance predates it
     // (sem restPort/restToken, ainda por atualizar para o TShock). `max` vem
     // sempre da config, para a UI poder mostrar "— / 8" mesmo sem contagem viva.
     r.get(
@@ -1682,9 +1609,9 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Remover uma app é destrutivo e estrutural: services:manage, como apagar
+    // Removing an app is destructive and structural: services:manage, like
     // canais no chat exige chat:manage. Remove o container E o volume — o
-    // frontend avisa que "os dados desta instância são removidos".
+    // the frontend warns that the instance's data will be removed.
     r.delete(
       '/services/:id',
       {
@@ -1699,7 +1626,7 @@ export const servicesModule: AtlasModule = {
           await removeVolume(volumeName(row));
         }
         // A pasta partilhada com o Files vive em data/services/<id> (conta para
-        // a quota); desinstalar leva-a também, como o volume.
+        // the quota); uninstalling takes it too, like the volume.
         fs.rmSync(serviceShareDir(app.config.dbPath, row.id), { recursive: true, force: true });
         db.prepare('DELETE FROM services WHERE id = ?').run(row.id);
         publish('services.uninstalled', { id: row.id, name: row.name });
@@ -1707,8 +1634,8 @@ export const servicesModule: AtlasModule = {
       },
     );
 
-    // Runtime avançado: retrato read-only da infraestrutura. Com Docker reflete
-    // o estado real por inspeção; gated por services:manage.
+    // Advanced runtime: a read-only picture of the infrastructure. With Docker
+    // it reflects real state from inspection; gated on services:manage.
     r.get(
       '/services/runtime',
       { schema: { tags: ['services'], summary: 'Advanced runtime (read-only)' }, preHandler: requirePermission('services:manage') },

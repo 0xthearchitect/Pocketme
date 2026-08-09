@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, login, makeApp } from './helpers.js';
 
-describe('gestão de utilizadores e perfil', () => {
+describe('user management and profile', () => {
   let app: FastifyInstance;
   let admin: string;
 
@@ -38,16 +38,16 @@ describe('gestão de utilizadores e perfil', () => {
     expect(joana.role).toBe('moderator');
   });
 
-  it('desativar um utilizador revoga a sessão e bloqueia o login', async () => {
+  it('deactivating a user revokes the session and blocks login', async () => {
     const id = await createUser('rui', 'member');
     const ruiToken = await login(app, 'rui', 'rui-pass-123');
 
-    // sessão válida antes
+    // valid session before
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(ruiToken) })).statusCode).toBe(200);
 
     await app.inject({ method: 'PATCH', url: `/users/${id}`, headers: auth(admin), payload: { active: false } });
 
-    // sessão revogada
+    // session revoked
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(ruiToken) })).statusCode).toBe(401);
     // login bloqueado
     const relogin = await app.inject({
@@ -57,14 +57,14 @@ describe('gestão de utilizadores e perfil', () => {
     });
     expect(relogin.statusCode).toBe(401);
 
-    // não aparece na lista por omissão, aparece com include_inactive
+    // absent from the default list, present with include_inactive
     const active = await app.inject({ method: 'GET', url: '/users', headers: auth(admin) });
     expect(active.json().some((u: { id: string }) => u.id === id)).toBe(false);
     const all = await app.inject({ method: 'GET', url: '/users?include_inactive=true', headers: auth(admin) });
     expect(all.json().find((u: { id: string }) => u.id === id).active).toBe(0);
   });
 
-  it('admin não se pode desativar a si próprio', async () => {
+  it('an admin cannot deactivate themselves', async () => {
     const me = await app.inject({ method: 'GET', url: '/auth/me', headers: auth(admin) });
     const res = await app.inject({
       method: 'PATCH',
@@ -75,7 +75,7 @@ describe('gestão de utilizadores e perfil', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('admin repõe a password; a nova funciona e a antiga não', async () => {
+  it('the admin resets the password; the new one works and the old does not', async () => {
     await createUser('tita', 'member');
     const id = (await app.inject({ method: 'GET', url: '/users', headers: auth(admin) }))
       .json()
@@ -94,7 +94,7 @@ describe('gestão de utilizadores e perfil', () => {
     expect(neu.statusCode).toBe(200);
   });
 
-  it('o próprio muda nome, cor de avatar e password', async () => {
+  it('a user changes their own name, avatar colour and password', async () => {
     const token = await createUserAs(app, admin, 'zeca', 'member');
     const patch = await app.inject({
       method: 'PATCH',
@@ -126,9 +126,9 @@ describe('gestão de utilizadores e perfil', () => {
     expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { username: 'zeca', password: 'zeca-nova-789' } })).statusCode).toBe(200);
   });
 
-  // A foto chega como data URI (o cliente já a redimensionou) e o campo tem de
-  // aceitar só imagens: é servida de volta para dentro de um style/url().
-  it('o próprio põe e tira foto de avatar', async () => {
+  // The photo arrives as a data URI, already resized by the client, and the
+  // field must accept images only, since it's served back into a style URL.
+  it('a user sets and removes their avatar photo', async () => {
     const token = await createUserAs(app, admin, 'foto', 'member');
     const image = `data:image/jpeg;base64,${Buffer.from('fake-jpeg-bytes').toString('base64')}`;
 
@@ -141,7 +141,7 @@ describe('gestão de utilizadores e perfil', () => {
     expect(set.statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json().avatar_image).toBe(image);
 
-    // A lista mostra as fotos dos outros, e não só a nossa.
+    // The list shows other people's photos, not only our own.
     const list = await app.inject({ method: 'GET', url: '/users', headers: auth(admin) });
     expect(list.json().find((u: { username: string }) => u.username === 'foto').avatar_image).toBe(image);
 
@@ -155,7 +155,7 @@ describe('gestão de utilizadores e perfil', () => {
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json().avatar_image).toBeNull();
   });
 
-  it('recusa um avatar que não seja imagem', async () => {
+  it('rejects an avatar that is not an image', async () => {
     const token = await createUserAs(app, admin, 'mau', 'member');
     const res = await app.inject({
       method: 'PATCH',
@@ -166,7 +166,7 @@ describe('gestão de utilizadores e perfil', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('mexer na foto não desfaz o nome nem a cor', async () => {
+  it('changing the photo does not undo the name or colour', async () => {
     const token = await createUserAs(app, admin, 'parcial', 'member');
     await app.inject({
       method: 'PATCH',
@@ -185,7 +185,7 @@ describe('gestão de utilizadores e perfil', () => {
     expect(me.avatar_color).toBe('#10b981');
   });
 
-  it('membro sem users:manage não edita utilizadores', async () => {
+  it('a member without users:manage cannot edit users', async () => {
     const memberToken = await createUserAs(app, admin, 'simples', 'member');
     const res = await app.inject({
       method: 'PATCH',

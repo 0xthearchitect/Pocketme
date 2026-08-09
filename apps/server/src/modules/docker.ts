@@ -4,16 +4,16 @@ import os from 'node:os';
 import { promisify } from 'node:util';
 
 /**
- * Driver Docker do módulo Services: fala com o daemon pela CLI `docker` (spawn),
- * não pela Engine API — a CLI é portável entre o Node (dev/testes) e o Bun do
- * sidecar compilado sem clientes de socket nem dependências nativas. O
- * utilizador tem de estar no grupo `docker` (ou rootless), como qualquer uso do
- * Docker. Cada função é fina de propósito: a orquestração vive em services.ts.
+ * The Services module's Docker driver: talks to the daemon by spawning the
+ * `docker` CLI rather than using the Engine API, since the CLI is portable
+ * across Node (dev/tests) and the compiled Bun sidecar with no socket clients or
+ * native dependencies. Each function is deliberately thin — orchestration lives
+ * in services.ts.
  */
 
 const exec = promisify(execFile);
 
-/** Timeout generoso: um `pull` de imagem pode demorar minutos à primeira. */
+/** Generous timeout: a first image pull can take minutes. */
 const PULL_TIMEOUT = 15 * 60 * 1000;
 const CMD_TIMEOUT = 2 * 60 * 1000;
 
@@ -27,11 +27,10 @@ export async function dockerAvailable(): Promise<boolean> {
 }
 
 /**
- * Há uma GPU utilizável pelo Docker? Verdadeiro só quando o daemon conhece o
- * runtime `nvidia` (nvidia-container-toolkit instalado) — a condição necessária
- * para `docker run --gpus all` não falhar. Best-effort: qualquer erro → false,
- * para uma app com aceleração cair graciosamente para CPU em vez de rebentar o
- * provisionamento. `docker info` lista os runtimes registados no daemon.
+ * Is a Docker-usable GPU present? True only when the daemon knows the
+ * nvidia runtime, the necessary condition for `docker run --gpus all` not to
+ * fail. Best-effort: any error means false, so an accelerated app degrades to
+ * CPU instead of breaking provisioning.
  */
 export async function dockerHasGpu(): Promise<boolean> {
   try {
@@ -47,34 +46,32 @@ export async function dockerHasGpu(): Promise<boolean> {
 export interface ContainerSpec {
   name: string;
   image: string;
-  /** [porta no host, porta no container] */
+  /** [host port, container port] */
   ports: [number, number][];
   /**
-   * Endereço do host a que as portas se ligam. 127.0.0.1 por omissão: o
-   * container fica alcançável só da própria máquina, nunca da LAN — o acesso de
-   * fora passa obrigatoriamente pelo reverse-proxy autenticado (service-proxy.ts).
-   * Ligar a 0.0.0.0 expõe a app a quem souber IP:porta, sem login: só o fazer
-   * de propósito (integração "public-access"), nunca por omissão.
+   * Host address the ports bind to. Loopback by default, so the container is
+   * reachable only from the machine itself and access from outside must go
+   * through the authenticated reverse-proxy. Binding 0.0.0.0 exposes the app to
+   * anyone who knows IP:port, with no login — only ever on purpose, via the
+   * public-access integration.
    */
   bindAddress?: string;
   /**
-   * Portas SEMPRE ligadas a 127.0.0.1, independentemente de bindAddress — para
-   * serviços auxiliares que têm de ficar privados à máquina mesmo quando a app
-   * está exposta na LAN (public-access). Ex.: a REST API do TShock, que serve
-   * a contagem de jogadores ao Pocketme mas nunca deve ir para fora.
+   * Ports always bound to loopback regardless of bindAddress, for auxiliary
+   * services that must stay private to the machine even when the app itself is
+   * exposed on the LAN.
    */
   portsLoopback?: [number, number][];
-  /** [nome do volume, caminho de montagem] */
+  /** [volume name, mount path] */
   volumes: [string, string][];
   env: Record<string, string>;
-  /** Argumentos de comando (CMD) a passar à imagem, depois do nome. Ex.: as
-   *  flags de criação de mundo do servidor de Terraria (-autocreate, -worldname). */
+  /** Command arguments passed to the image after its name, such as a game
+   *  server's world-creation flags. */
   command?: string[];
   /**
-   * Passa `--gpus <valor>` ao `docker run` (ex.: 'all') para dar acesso à(s)
-   * GPU(s) à app — só faz sentido com o nvidia-container-toolkit instalado no
-   * host. Nunca preencher às cegas: sem o toolkit o `docker run --gpus` FALHA.
-   * Quem provisiona deve confirmar com dockerHasGpu() antes de o pôr.
+   * Passes `--gpus <value>` to `docker run` to give the app GPU access. Never
+   * set this blindly: without the host toolkit, `docker run --gpus` fails
+   * outright. Callers must confirm with dockerHasGpu() first.
    */
   gpus?: string;
 }
@@ -86,11 +83,11 @@ export async function pullImage(image: string): Promise<void> {
 export async function runContainer(spec: ContainerSpec): Promise<void> {
   const args = ['run', '-d', '--name', spec.name, '--restart', 'unless-stopped'];
   const bind = spec.bindAddress ?? '127.0.0.1';
-  // GPU antes das portas/volumes — a ordem das flags do `docker run` é livre, mas
-  // mantém-se junto às outras opções do daemon, antes da imagem.
+  // GPU before ports and volumes: flag order is free, but it belongs with the
+  // other daemon options, ahead of the image.
   if (spec.gpus) args.push('--gpus', spec.gpus);
   for (const [host, container] of spec.ports) args.push('-p', `${bind}:${host}:${container}`);
-  // Portas privadas à máquina (sempre loopback), à parte do bindAddress da app.
+  // Ports private to the machine (always loopback), apart from the app's bind.
   for (const [host, container] of spec.portsLoopback ?? []) args.push('-p', `127.0.0.1:${host}:${container}`);
   for (const [volume, mount] of spec.volumes) args.push('-v', `${volume}:${mount}`);
   for (const [key, value] of Object.entries(spec.env)) args.push('-e', `${key}=${value}`);
@@ -111,16 +108,16 @@ export async function restartContainer(name: string): Promise<void> {
   await exec('docker', ['restart', '-t', '10', name], { timeout: CMD_TIMEOUT });
 }
 
-/** Remove o container (parando-o à força se preciso). Silencioso se não existe. */
+/** Removes the container, forcing a stop if needed. Silent if it doesn't exist. */
 export async function removeContainer(name: string): Promise<void> {
   try {
     await exec('docker', ['rm', '-f', name], { timeout: CMD_TIMEOUT });
   } catch {
-    /* já não existe — objetivo cumprido */
+    /* already gone — goal achieved */
   }
 }
 
-/** Apaga um volume (os dados da app). Silencioso se não existe / está em uso. */
+/** Deletes a volume (the app's data). Silent if absent or still in use. */
 export async function removeVolume(name: string): Promise<void> {
   try {
     await exec('docker', ['volume', 'rm', name], { timeout: CMD_TIMEOUT });
@@ -130,12 +127,10 @@ export async function removeVolume(name: string): Promise<void> {
 }
 
 /**
- * Corre um script `sh` num container Alpine descartável com um volume nomeado
- * montado — a única forma de preparar/corrigir um ficheiro dentro de um volume
- * Docker a partir daqui, já que (ao contrário de uma bind mount) não há um
- * caminho no filesystem do host para lhe mexer diretamente com `fs`. Usado
- * para semear config que uma app não aceita por env var (ver
- * seedJellyfinBaseUrl em services.ts).
+ * Runs a shell script in a throwaway Alpine container with a named volume
+ * mounted — the only way to prepare or fix a file inside a Docker volume from
+ * here, since unlike a bind mount there's no host path to touch with `fs`. Used
+ * to seed config an app won't accept through env vars.
  */
 export async function runInVolume(volume: string, mountPath: string, script: string): Promise<void> {
   await exec('docker', ['run', '--rm', '-v', `${volume}:${mountPath}`, 'alpine', 'sh', '-c', script], {
@@ -173,17 +168,14 @@ export async function inspectContainer(name: string): Promise<Inspect> {
 
 export interface LiveStats {
   /**
-   * Percentagem de CPU relativa ao host TODO (0–100, como o Gestor de Tarefas).
-   * `docker stats` reporta por-núcleo-agregado (100% = 1 núcleo cheio, por isso
-   * um processo que usa pouco mais de um núcleo aparece como "104%" mesmo num
-   * host de 12 núcleos ocioso a 91%) — confuso para quem não lê `docker stats`
-   * todos os dias, e parece um valor absurdo/inconsistente (aconteceu com o
-   * Terraria: o loop de simulação do jogo ocupa ~1 núcleo mesmo sem jogadores,
-   * mesmo dias depois de instalado — não é um pico do arranque). Dividimos pelo
-   * nº de núcleos do host para dar um número que nunca "parece impossível".
+   * CPU percentage relative to the *whole* host (0-100, like a task manager).
+   * `docker stats` reports per-core-aggregated, where 100% means one full core,
+   * so a process using slightly more than one core reads as "104%" on an
+   * otherwise idle many-core host — confusing, and it looks impossible. Dividing
+   * by the host's core count gives a number that never does.
    */
   cpu: number;
-  /** Memória usada, em bytes. */
+  /** Memory used, in bytes. */
   memBytes: number;
 }
 
@@ -206,7 +198,7 @@ export async function containerStats(name: string): Promise<LiveStats | null> {
   }
 }
 
-/** Uso de um volume em bytes (System.df -v). Best-effort — 0 se não der. */
+/** A volume's usage in bytes. Best-effort — 0 if unavailable. */
 export async function volumeSize(name: string): Promise<number> {
   try {
     const { stdout } = await exec(
@@ -222,7 +214,7 @@ export async function volumeSize(name: string): Promise<number> {
   }
 }
 
-/** Converte "123.4MiB", "1.5GB", "512kB", "0B" em bytes. Aceita SI e binário. */
+/** Converts "123.4MiB", "1.5GB", "512kB", "0B" into bytes. SI and binary. */
 function parseSize(text: string): number {
   const match = /([\d.]+)\s*([A-Za-z]*)/.exec(text.trim());
   if (!match) return 0;
@@ -237,17 +229,16 @@ function parseSize(text: string): number {
 }
 
 /**
- * Primeira porta TCP livre a partir de `base` (tenta abrir e fechar um servidor
- * — funciona igual em Node e Bun). Serve para não colidir com o que já escuta no
- * host (o 3000 costuma estar ocupado).
+ * First free TCP port from `base` upwards, found by opening and closing a
+ * server (which behaves the same in Node and Bun), so we don't collide with
+ * whatever already listens on the host.
  */
 export async function findFreePort(base: number, tries = 50): Promise<number> {
-  // O sidecar corre sem root: um processo não-privilegiado NUNCA consegue fazer
-  // bind a uma porta <1024 (EACCES), por isso mapear o host aí é impossível.
-  // Se a porta-alvo do container for privilegiada (ex.: o Roundcube serve na 80),
-  // arranca a procura na primeira porta não-privilegiada — senão a busca varria
-  // só portas que dão sempre EACCES e rebentava com "No free port" (→ 500 no
-  // install). Não afeta as apps com portas altas (3000/7777/7878).
+  // The sidecar runs without root, and an unprivileged process can never bind
+  // below 1024, so mapping the host there is impossible. When the container's
+  // target port is privileged, the search starts at the first unprivileged port
+  // — otherwise it would sweep only ports that always fail and give up with
+  // "No free port".
   const start = Math.max(base, 1024);
   for (let port = start; port < start + tries; port++) {
     if (await isPortFree(port)) return port;

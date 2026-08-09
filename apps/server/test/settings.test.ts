@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
 /**
- * Definições do servidor (core/routes/settings.ts) — hoje o nome mDNS. O anúncio
- * mDNS em si (core/mdns.ts) não é exercitado aqui: startMdns só corre em main.ts,
+ * Server settings (core/routes/settings.ts) — today, the mDNS name. The mDNS
+ * announcement itself isn't exercised here: startMdns only runs in main.ts,
  * nunca em buildApp, por isso nenhum teste abre sockets UDP.
  */
-describe('settings: nome mDNS do servidor', () => {
+describe('settings: the server\'s mDNS name', () => {
   let app: FastifyInstance;
   let token: string;
 
@@ -27,13 +27,13 @@ describe('settings: nome mDNS do servidor', () => {
       interfaces: { name: string; address: string }[];
     };
 
-  it('por omissão o nome mDNS deriva do hostname (sanitizado, nunca vazio)', async () => {
+  it('by default the mDNS name derives from the hostname, sanitised and never empty', async () => {
     const net = await systemNetwork();
     expect(net.mdnsName).toBeTruthy();
     expect(net.mdnsName).toMatch(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/);
   });
 
-  it('definir o nome reflete-se no /system', async () => {
+  it('setting the name shows up in /system', async () => {
     const res = await app.inject({
       method: 'PUT',
       url: '/settings/mdns',
@@ -45,7 +45,7 @@ describe('settings: nome mDNS do servidor', () => {
     expect((await systemNetwork()).mdnsName).toBe('casa-do-samu');
   });
 
-  it('limpar (null) volta ao default do hostname', async () => {
+  it('clearing it (null) reverts to the hostname default', async () => {
     await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: 'temporario' } });
     const cleared = await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: null } });
     expect(cleared.statusCode).toBe(200);
@@ -54,14 +54,14 @@ describe('settings: nome mDNS do servidor', () => {
     expect((await systemNetwork()).mdnsName).toBe(expected);
   });
 
-  it('recusa um nome inválido', async () => {
+  it('refuses an invalid name', async () => {
     for (const bad of ['Casa Local', 'nome_com_underscore', '-comeca-com-hifen', 'MAIUSCULAS', '']) {
       const res = await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: bad } });
       expect(res.statusCode, `"${bad}" devia ser recusado`).toBe(400);
     }
   });
 
-  it('um member sem storage:manage não muda o nome (403)', async () => {
+  it('a member without storage:manage cannot change the name (403)', async () => {
     const member = await createUserAs(app, token, 'joana', 'member');
     const res = await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(member), payload: { name: 'invadido' } });
     expect(res.statusCode).toBe(403);

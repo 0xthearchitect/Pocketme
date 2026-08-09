@@ -13,7 +13,7 @@ function connect(url: string): Promise<WebSocket> {
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-describe('presença', () => {
+describe('presence', () => {
   let app: FastifyInstance;
   let base: string;
   let admin: string;
@@ -28,7 +28,7 @@ describe('presença', () => {
     await app.close();
   });
 
-  it('/presence reflete quem está ligado por WebSocket', async () => {
+  it('/presence reflects who is connected over WebSocket', async () => {
     const meId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(admin) })).json().id;
 
     let presence = await app.inject({ method: 'GET', url: '/presence', headers: auth(admin) });

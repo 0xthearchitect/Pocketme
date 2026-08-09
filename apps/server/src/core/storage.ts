@@ -3,52 +3,49 @@ import { now, type DB } from './db.js';
 import { dataSize, diskTotal } from './system.js';
 
 /**
- * Quota de disco: quanto do computador o Pocketme pode ocupar.
+ * Disk quota: how much of the computer Pocketme may take up.
  *
- * O Pocketme corre na máquina de quem o usa, e uma app que cresce sem teto na
- * pasta de outra pessoa é má educação. A quota é o teto que o dono escolhe, e
- * o servidor recusa escrever quando lá chega — sem isso seria um número
- * decorativo nas definições.
+ * Pocketme runs on its user's own machine, and an app that grows without a
+ * ceiling in someone else's folder is rude. The quota is the ceiling the owner
+ * picks, and the server refuses writes once it's reached.
  *
- * Não é uma fronteira de segurança, é um orçamento, e assume duas folgas: a
- * medição vem de um cache com TTL, e o SQLite cresce por páginas. Passa-se
- * portanto do teto por uma margem pequena antes de o travão pegar. O que
- * importa é não haver crescimento indefinido às escondidas, não o byte exato.
+ * This is a budget, not a security boundary: measurement is cached with a TTL
+ * and SQLite grows in pages, so usage overshoots the ceiling by a small margin
+ * before the brake engages. What matters is that growth can't run away unnoticed.
  */
 
 const LIMIT_KEY = 'storage.limit_bytes';
 
-/** Os métodos que fazem os dados crescer. Ver EXEMPT e o DELETE em falta. */
+/** The methods that make data grow. See EXEMPT, and note DELETE is absent. */
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 
 /**
- * Rotas que continuam a escrever com a quota cheia, porque são a saída dela:
- * /storage é onde se levanta o teto e /auth é como se entra na app para lá
- * chegar. Sem esta lista o limite trancava-te fora do que precisas para o
- * desfazer — um beco sem saída sem ser por linha de comandos.
+ * Routes that keep writing while the quota is full, because they are the way
+ * out of it: /storage raises the ceiling and /auth is how you get in to reach
+ * it. Without this the limit would lock you out of undoing it.
  *
- * Casa o url cru do pedido, e por isso fecha em `/`, `?` ou fim: `/storage` e
- * `/storage?x=1` são a mesma rota, `/storageroom` não é.
+ * Matches the raw request URL and so ends at `/`, `?` or end of string:
+ * `/storage` and `/storage?x=1` are the same route, `/storageroom` is not.
  */
 const EXEMPT = /^\/(auth|storage)([/?]|$)/;
 
-/** Medir a pasta de dados percorre-a toda; fazê-lo a cada escrita seria absurdo. */
+/** Measuring the data folder walks all of it; doing that per write is absurd. */
 const USAGE_TTL_MS = 2000;
 
 export interface StorageStatus {
-  /** Bytes que os dados do Pocketme ocupam no disco. */
+  /** Bytes Pocketme's data takes on disk. */
   used: number;
-  /** Teto escolhido, em bytes. null = sem limite, que é o default. */
+  /** Chosen ceiling, in bytes. null = no limit, the default. */
   limit: number | null;
-  /** Tamanho do disco onde os dados vivem — a escala do teto; null se ilegível. */
+  /** Size of the disk the data lives on; null if unreadable. */
   disk: number | null;
-  /** true quando o servidor já está a recusar escritas. */
+  /** true once the server is refusing writes. */
   full: boolean;
 }
 
 export interface StorageTracker {
   status(): StorageStatus;
-  /** null remove o teto. */
+  /** null removes the ceiling. */
   setLimit(bytes: number | null): void;
 }
 
@@ -58,8 +55,8 @@ function readLimit(db: DB): number | null {
     | undefined;
   if (!row) return null;
   const bytes = Number(row.value);
-  // Um valor corrompido à mão na BD não pode virar um teto absurdo: sem limite
-  // é o default seguro — falha para o lado de a app continuar a funcionar.
+  // A hand-corrupted value in the DB must not become an absurd ceiling: no
+  // limit is the safe default, failing towards the app still working.
   return Number.isFinite(bytes) && bytes > 0 ? bytes : null;
 }
 
@@ -75,12 +72,12 @@ function writeLimit(db: DB, bytes: number | null): void {
 }
 
 /**
- * Decora a app com o tracker da quota e instala o travão das escritas.
+ * Decorates the app with the quota tracker and installs the write brake.
  *
- * O travão é um hook global de preHandler: corre depois do onRequest que
- * resolve o token, e antes do handler da rota. Escritas sem sessão passam por
- * aqui e vão bater ao requirePermission da rota — o 401 é mais informativo do
- * que um 507 a quem nem sequer entrou.
+ * The brake is a global preHandler hook: it runs after the onRequest that
+ * resolves the token and before the route handler, so unauthenticated writes
+ * fall through to the route's own requirePermission — a 401 is more useful than
+ * a 507 to someone who never got in.
  */
 export function registerStorage(app: FastifyInstance): void {
   const { dbPath } = app.config;
@@ -114,8 +111,8 @@ export function registerStorage(app: FastifyInstance): void {
   app.decorate('storage', tracker);
 
   app.addHook('preHandler', async (req, reply) => {
-    // DELETE fica de fora de propósito: recusar apagar a quem está cheio seria
-    // ao contrário do que a pessoa precisa de fazer.
+    // DELETE is deliberately excluded: refusing deletions when full would be
+    // the opposite of what the person needs to do.
     if (!WRITE_METHODS.has(req.method)) return;
     if (!req.user) return;
     if (EXEMPT.test(req.url)) return;

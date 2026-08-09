@@ -3,20 +3,17 @@ import os from 'node:os';
 import path from 'node:path';
 
 /**
- * O que o servidor Pocketme custa à máquina onde corre, para o dashboard.
+ * What the Pocketme server costs the machine it runs on, for the dashboard.
  *
- * Mede-se o *processo do servidor*, não a máquina: saber que o computador está
- * a 40% de CPU não diz nada sobre o Pocketme, e é isso que interessa a quem o
- * aloja. Os totais da máquina entram só como escala — sem eles "124 MB" não se
- * lê como muito nem pouco.
+ * Measures the server *process*, not the machine — the host's own CPU load says
+ * nothing about Pocketme. Machine totals are included only as scale.
  *
- * Tudo é lido localmente (node:os, node:fs, process). Não há aqui nenhuma
- * chamada à internet — nem para IP público, nem para testar ligação: o Pocketme
- * funciona sem rede (docs/01_Visao.md) e um dashboard que falha offline
- * contraria isso.
+ * Everything is read locally (node:os, node:fs, process); there are no network
+ * calls here, since Pocketme works offline and a dashboard that fails without
+ * internet would contradict that.
  */
 
-/** Bytes, como todos os tamanhos daqui — quem mostra é que escolhe a unidade. */
+/** Bytes, like every size here — the caller picks the unit to display. */
 export interface Usage {
   used: number;
   total: number;
@@ -24,47 +21,45 @@ export interface Usage {
 
 export interface SystemInfo {
   cpu: {
-    /** Fração de 0 a 1 da capacidade total da máquina gasta pelo servidor. */
+    /** 0-1 fraction of the machine's total capacity used by the server. */
     usage: number;
     cores: number;
     model: string;
   };
-  /** Memória residente do servidor, sobre a RAM da máquina. */
+  /** The server's resident memory, against the machine's RAM. */
   memory: Usage;
-  /** Dados do Pocketme no disco, sobre o tamanho desse disco. */
+  /** Pocketme's data on disk, against that disk's size. */
   storage: Usage | null;
   network: {
     hostname: string;
-    /** O nome por onde o servidor se anuncia na LAN (mDNS): `<mdnsName>.local`. */
+    /** The name the server announces itself as on the LAN: `<mdnsName>.local`. */
     mdnsName: string;
-    /** IPv4 por onde a máquina é alcançável (sem pontes de contentores). */
+    /** IPv4 addresses the machine is reachable on (container bridges excluded). */
     interfaces: { name: string; address: string }[];
-    /** HTTPS local ligado? (terminador TLS em 127.0.0.1:httpsPort, para apps
-     * como o Vaultwarden que exigem https). */
+    /** Local HTTPS on? (TLS terminator for apps that require https.) */
     httpsEnabled: boolean;
     httpsPort: number;
-    /** A app é servida a browsers? (acesso pelo browser em http://<host>:<porta>
-     * — ver core/web.ts). Desligado por omissão. */
+    /** Is the app served to browsers? (see core/web.ts). Off by default. */
     webEnabled: boolean;
   };
   server: {
     edition: string;
-    /** Segundos desde o arranque do processo do servidor. */
+    /** Seconds since the server process started. */
     uptime: number;
     address: string;
     modules: string[];
-    /** Utilizadores com ligação WebSocket ativa. */
+    /** Users with an active WebSocket connection. */
     online: number;
     platform: string;
   };
 }
 
 /**
- * CPU gasto pelo processo do servidor, como fração da máquina inteira.
+ * CPU used by the server process, as a fraction of the whole machine.
  *
- * process.cpuUsage() dá tempo de CPU acumulado, por isso mede-se o que ele
- * cresce durante uma janela e compara-se com o tempo de relógio dessa janela
- * vezes o número de núcleos — a capacidade que a máquina tinha para dar.
+ * process.cpuUsage() gives cumulative CPU time, so this measures its growth over
+ * a window and compares it against that window's wall time times the core count
+ * — the capacity the machine had to give.
  */
 export async function processCpuUsage(ms: number): Promise<number> {
   const startCpu = process.cpuUsage();
@@ -96,7 +91,7 @@ function dirSize(target: string): number {
   return total;
 }
 
-/** A pasta de dados toda, e não só a BD: é lá que os anexos virão parar. */
+/** The whole data folder, not just the DB — attachments land there too. */
 export function dataSize(dbPath: string): number {
   if (dbPath === ':memory:') return 0;
   try {
@@ -106,7 +101,7 @@ export function dataSize(dbPath: string): number {
   }
 }
 
-/** Espaço do disco onde os dados vivem — a escala do que o Pocketme lá ocupa. */
+/** Size of the disk the data lives on — the scale for what Pocketme uses. */
 export function diskTotal(dbPath: string): number | null {
   const target = dbPath === ':memory:' ? process.cwd() : path.dirname(dbPath);
   try {
@@ -118,12 +113,10 @@ export function diskTotal(dbPath: string): number | null {
 }
 
 /**
- * Pontes e túneis de contentores/VMs: existem na máquina mas não são por onde
- * se lhe chega. O nome é o único sinal portável — não há API que diga "esta é a
- * placa de rede de verdade" —, por isso a lista é conservadora: `br-<hash>` e
- * `docker0` são do Docker, `virbr` do libvirt, `vmnet`/`vboxnet` de VMs, `veth`
- * são as pontas dentro dos contentores. Um `br0` feito à mão não entra aqui, e
- * VPNs (wg, tun) também não: por essas chega-se mesmo ao servidor.
+ * Container and VM bridges: present on the machine, but not how anyone reaches
+ * it. The interface name is the only portable signal — no API says "this is the
+ * real NIC" — so the list stays conservative. A hand-made `br0` is not matched,
+ * and neither are VPNs (wg, tun), which do reach the server.
  */
 const CONTAINER_IFACE = /^(br-|docker|veth|virbr|vmnet|vboxnet)/;
 

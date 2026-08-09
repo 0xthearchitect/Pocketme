@@ -1,18 +1,17 @@
 import { EventEmitter } from 'node:events';
 
 /**
- * Evento de domínio difundido em tempo real. `permission` controla quem o
- * recebe: só sessões cujo RBAC inclui essa permissão (docs/14_Seguranca.md).
+ * A domain event broadcast in realtime. `permission` controls who receives it:
+ * only sessions whose RBAC includes that permission.
  */
 export interface AtlasEvent {
   type: string;
   permission: string;
   data: unknown;
   /**
-   * Id de um item do módulo Files cuja visibilidade também limita a entrega:
-   * mesmo que o utilizador tenha a `permission`, o evento só lhe chega se puder
-   * ver esse item (core/file-visibility.ts). Serve para não vazar a existência
-   * de uma pasta/ficheiro privado por via do canal em tempo real (ws.ts).
+   * Id of a Files item whose visibility also limits delivery: even with the
+   * right `permission`, the event only reaches users who can see that item, so
+   * a private folder or file never leaks through the realtime channel.
    */
   visibilityItemId?: string;
 }

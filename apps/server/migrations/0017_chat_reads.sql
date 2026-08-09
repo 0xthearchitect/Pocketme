@@ -1,6 +1,6 @@
--- Não-lidas por canal: guarda até quando cada utilizador já leu cada canal.
--- O contador de não-lidas é derivado (mensagens depois desta marca, de outros),
--- não uma coluna — assim nunca fica dessincronizado do que há mesmo por ler.
+-- Per-channel unread state: stores how far each user has read each channel. The
+-- unread count is derived from it (messages after this mark, from others) rather
+-- than stored, so it can never drift from what's actually unread.
 CREATE TABLE channel_reads (
   user_id TEXT NOT NULL REFERENCES users(id),
   channel_id TEXT NOT NULL REFERENCES channels(id),

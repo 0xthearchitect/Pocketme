@@ -13,12 +13,12 @@ import {
 import { CORE_PERMISSIONS, permissionKeys } from '../permissions.js';
 
 /**
- * Secção de Segurança — o backend do controlo de acesso, sessões, auditoria e
- * resumo. Os limites de uso vivem no seu próprio ficheiro (limits.ts) mas as
- * suas rotas juntam-se aqui, no mesmo prefixo mental.
+ * Security section — the backend for access control, sessions, audit and the
+ * summary. Usage limits live in their own file (limits.ts) but their routes
+ * join here, under the same mental prefix.
  *
- * Duas permissões governam tudo: security:read para ver, security:manage para
- * mexer. O admin satisfá-las pelo '*'; o moderator só tem :read (0010).
+ * Two permissions govern everything: security:read to view, security:manage to
+ * change. Admin satisfies both through '*'; moderator only gets :read.
  */
 export function registerSecurityRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -32,7 +32,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
   const roleHasWildcard = (roleId: string): boolean =>
     app.db.prepare("SELECT 1 FROM role_permissions WHERE role_id = ? AND permission = '*'").get(roleId) != null;
 
-  // ── Acesso: catálogo ────────────────────────────────────────────────────
+  // ── Access: catalogue ────────────────────────────────────────────────────
   r.get(
     '/permissions',
     {
@@ -42,7 +42,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     async () => CORE_PERMISSIONS,
   );
 
-  // ── Acesso: papéis com as suas permissões ────────────────────────────────
+  // ── Access: roles with their permissions ─────────────────────────────────
   r.get(
     '/roles/detail',
     {
@@ -63,7 +63,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
         return {
           id: role.id,
           name: role.name,
-          // '*' não é editável na matriz: marca o papel como "tem tudo".
+          // '*' isn't editable in the matrix: it just marks the role as "has all".
           wildcard: own.some((g) => g.permission === '*'),
           permissions: own.filter((g) => g.permission !== '*').map((g) => g.permission),
         };
@@ -85,8 +85,8 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const role = roleByName(req.params.name);
       if (!role) return reply.code(404).send({ error: 'Role not found' });
-      // O papel do super-admin ('*') não se edita pela matriz: tirar-lhe uma
-      // permissão seria inócuo ('*' satisfaz tudo) e dá a ilusão de o ter feito.
+      // The super-admin role isn't editable here: removing a permission would
+      // be inert ('*' satisfies everything) while looking like it worked.
       if (roleHasWildcard(role.id)) {
         return reply.code(400).send({ error: "The admin role can't be edited" });
       }
@@ -94,8 +94,8 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
       if (invalid.length) {
         return reply.code(400).send({ error: `Unknown permissions: ${invalid.join(', ')}` });
       }
-      // Anti-lockout: quem está a mexer não pode tirar security:manage ao seu
-      // próprio papel — ficaria sem forma de voltar aqui.
+      // Anti-lockout: you can't strip security:manage from your own role, or
+      // you'd have no way back in here.
       if (req.user!.role === role.name && !req.body.permissions.includes('security:manage')) {
         return reply.code(400).send({ error: "You can't remove security:manage from your own role" });
       }
@@ -160,8 +160,8 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const user = userById(req.params.id);
       if (!user) return reply.code(404).send({ error: 'User not found' });
-      // Um admin ('*') não se ajusta por override: os denies são ignorados na
-      // resolução (loadPermissions protege o '*'), logo seria uma edição morta.
+      // An admin can't be adjusted by override: denies are ignored during
+      // resolution (loadPermissions protects '*'), so the edit would be dead.
       if (roleHasWildcard(user.role_id)) {
         return reply.code(400).send({ error: "An admin's permissions can't be overridden" });
       }
@@ -171,7 +171,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
           .code(400)
           .send({ error: `Unknown permissions: ${invalid.map((o) => o.permission).join(', ')}` });
       }
-      // Anti-lockout: não te negues a ti próprio o acesso a esta secção.
+      // Anti-lockout: don't deny yourself access to this section.
       if (
         user.id === req.user!.id &&
         req.body.overrides.some((o) => o.effect === 'deny' && o.permission.startsWith('security:'))
@@ -287,7 +287,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── Sessões e dispositivos ───────────────────────────────────────────────
+  // ── Sessions and devices ─────────────────────────────────────────────────
   r.get(
     '/users/:id/sessions',
     {
@@ -332,10 +332,10 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     },
   );
 
-  // A auditoria lê-se por GET /audit (core/routes/meta.ts), já com JOIN ao
-  // autor e cursor — não se duplica aqui.
+  // The audit log is read via GET /audit (core/routes/meta.ts), which already
+  // joins the author and paginates — not duplicated here.
 
-  // ── Resumo de segurança ──────────────────────────────────────────────────
+  // ── Security summary ─────────────────────────────────────────────────────
   r.get(
     '/security/overview',
     {

@@ -8,17 +8,17 @@ import { HTTPS_PORT, ensureLocalCert, isHttpsEnabled, startTlsTerminator } from 
 const config = loadConfig();
 const app = await buildApp(config);
 
-// Resolução por nome na LAN — só aqui, no servidor a sério: buildApp() (que os
-// testes usam) nunca abre sockets UDP. Ambos best-effort, não bloqueiam o
-// arranque. mDNS: <nome>.local (Apple/telemóvel/Linux+Avahi). LLMNR: nome
-// simples (Windows nativo). Juntos cobrem cada SO pela sua via nativa.
+// LAN name resolution — only here, in the real server: buildApp(), which tests
+// use, never opens UDP sockets. Both are best-effort and don't block startup.
+// mDNS covers <name>.local (Apple/mobile/Linux+Avahi), LLMNR the plain name
+// (native to Windows), so each OS resolves in the protocol it already speaks.
 app.mdns.current = startMdns(app);
 const llmnr = startLlmnr(app);
 
-// HTTPS opcional (para apps como o Vaultwarden): só aqui, no servidor a sério.
-// `refresh` lê a setting https.enabled e (re)arranca/para o terminador TLS —
-// o PUT /settings/https chama-o para ligar/desligar ao vivo. Em buildApp (testes)
-// esta closure não existe, por isso nenhum teste abre um socket TLS.
+// Optional HTTPS for apps that require it — only here, in the real server.
+// `refresh` reads the https.enabled setting and starts or stops the TLS
+// terminator; PUT /settings/https calls it to toggle live. This closure doesn't
+// exist under buildApp, so no test ever opens a TLS socket.
 app.https.refresh = async () => {
   if (isHttpsEnabled(app.db)) {
     if (!app.https.current) {
@@ -44,8 +44,8 @@ app.addHook('onClose', async () => {
   app.https.current?.close();
 });
 
-// Modo sidecar: termina quando o processo pai (app desktop) morre, mesmo
-// que este não consiga fazer o kill (crash, SIGKILL, SIGTERM sem handler).
+// Sidecar mode: exit when the parent process (the desktop app) dies, even if it
+// couldn't kill us itself (crash, SIGKILL, SIGTERM without a handler).
 const parentPid = Number(process.env.POCKETME_PARENT_PID);
 if (parentPid) {
   setInterval(() => {

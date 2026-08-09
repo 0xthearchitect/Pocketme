@@ -7,13 +7,13 @@ import { resetRateLimits } from '../src/core/ratelimit.js';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
 /**
- * Secção de Segurança: acesso (matriz de papel + overrides por utilizador),
- * limites de uso e as suas fronteiras (auto-lockout, admin imune), sessões.
+ * Security section: access (the role matrix plus per-user overrides), usage
+ * limits and their boundaries (anti-lockout, admin immunity), and sessions.
  *
- * Corre sobre uma BD em ficheiro (não :memory:) porque os testes de quota
- * carregam ficheiros a sério, que vão para data/files/ ao lado da BD.
+ * Runs against a file-backed DB because the quota tests upload real files,
+ * which land on disk next to it.
  */
-describe('segurança', () => {
+describe('security', () => {
   let app: FastifyInstance;
   let admin: string;
   let dir: string;
@@ -55,10 +55,10 @@ describe('segurança', () => {
 
   // ── Acesso ────────────────────────────────────────────────────────────────
 
-  it('override grant dá a um utilizador acesso que o papel não tinha', async () => {
+  it('a grant override gives a user access their role lacked', async () => {
     const member = await createUserAs(app, admin, 'ana', 'member');
     const anaId = await meId(member);
-    // Um member não vê a secção de Segurança.
+    // A member can't see the Security section.
     expect((await app.inject({ method: 'GET', url: '/security/overview', headers: auth(member) })).statusCode).toBe(403);
 
     const put = await app.inject({
@@ -69,12 +69,12 @@ describe('segurança', () => {
     });
     expect(put.statusCode).toBe(200);
 
-    // O MESMO token passa a valer: resolveToken recalcula as permissões a cada
-    // pedido, não é preciso voltar a autenticar.
+    // The same token now works: permissions are recomputed per request, with no
+    // need to authenticate again.
     expect((await app.inject({ method: 'GET', url: '/security/overview', headers: auth(member) })).statusCode).toBe(200);
   });
 
-  it('override deny tira uma permissão que o papel dava', async () => {
+  it('a deny override removes a permission the role granted', async () => {
     const member = await createUserAs(app, admin, 'rui', 'member');
     const ruiId = await meId(member);
     expect((await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(member) })).statusCode).toBe(200);
@@ -88,7 +88,7 @@ describe('segurança', () => {
     expect((await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(member) })).statusCode).toBe(403);
   });
 
-  it("o '*' do admin é imune a overrides", async () => {
+  it("the admin's '*' is immune to overrides", async () => {
     const adminId = await meId(admin);
     const res = await app.inject({
       method: 'PUT',
@@ -99,7 +99,7 @@ describe('segurança', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('a matriz do papel edita-se, mas o papel admin não', async () => {
+  it('the role matrix is editable, but the admin role is not', async () => {
     // Tirar files:manage ao moderator.
     const put = await app.inject({
       method: 'PUT',
@@ -124,7 +124,7 @@ describe('segurança', () => {
     expect(blocked.statusCode).toBe(400);
   });
 
-  it('rejeita permissões desconhecidas', async () => {
+  it('rejects unknown permissions', async () => {
     const res = await app.inject({
       method: 'PUT',
       url: '/roles/member/permissions',
@@ -136,7 +136,7 @@ describe('segurança', () => {
 
   // ── Limites ─────────────────────────────────────────────────────────────────
 
-  it('tamanho máximo de ficheiro por papel trava o upload (413)', async () => {
+  it('a per-role maximum file size blocks the upload (413)', async () => {
     const member = await createUserAs(app, admin, 'zip', 'member');
     await app.inject({
       method: 'PUT',
@@ -176,10 +176,10 @@ describe('segurança', () => {
       headers: auth(admin),
       payload: { values: { 'files.max_file_bytes': 1000 } },
     });
-    expect((await upload(member, 'ok.txt', 'conteúdo maior que dois bytes')).statusCode).toBe(201);
+    expect((await upload(member, 'ok.txt', 'content longer than two bytes')).statusCode).toBe(201);
   });
 
-  it('mensagem grande dá 413 e o flood dá 429', async () => {
+  it('an oversized message gives 413 and flooding gives 429', async () => {
     const member = await createUserAs(app, admin, 'flo', 'member');
     const ch = await app.inject({
       method: 'POST',
@@ -207,9 +207,9 @@ describe('segurança', () => {
     expect((await send(' up')).statusCode).toBe(429); // 3ª mensagem no minuto
   });
 
-  // ── Sessões e auditoria ─────────────────────────────────────────────────────
+  // ── Sessions and audit ──────────────────────────────────────────────────────
 
-  it('o admin vê e revoga sessões de um utilizador', async () => {
+  it('the admin lists and revokes a user\'s sessions', async () => {
     const member = await createUserAs(app, admin, 'ses', 'member');
     const id = await meId(member);
     const sessions = (await app.inject({ method: 'GET', url: `/users/${id}/sessions`, headers: auth(admin) })).json();
@@ -221,11 +221,11 @@ describe('segurança', () => {
       headers: auth(admin),
     });
     expect(del.statusCode).toBe(200);
-    // A sessão revogada deixa de valer.
+    // The revoked session stops working.
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(member) })).statusCode).toBe(401);
   });
 
-  it('a auditoria devolve as ações com o nome do autor', async () => {
+  it('the audit log returns actions with the author\'s name', async () => {
     await createUserAs(app, admin, 'aud', 'member');
     const res = await app.inject({ method: 'GET', url: '/audit?action=user.create', headers: auth(admin) });
     expect(res.statusCode).toBe(200);

@@ -6,10 +6,10 @@ import { EMBEDDED_MIGRATIONS, type EmbeddedMigration } from './migrations-embedd
 export type { EmbeddedMigration };
 
 /**
- * Interface mínima de acesso à base de dados, satisfeita por dois drivers:
+ * Minimal database interface, satisfied by two drivers:
  * - better-sqlite3 em Node (dev, testes, servidor standalone);
- * - bun:sqlite no binário sidecar (bun --compile), onde o better-sqlite3
- *   não funciona (aborta silenciosamente ao abrir a BD).
+ * - bun:sqlite in the compiled sidecar binary, where better-sqlite3
+ *   doesn't work there (it aborts silently when opening the DB).
  */
 export interface Stmt {
   run(...params: unknown[]): { changes: number };
@@ -37,7 +37,7 @@ export async function openDb(dbPath: string, extraMigrations: EmbeddedMigration[
   }
   let db: DB;
   if (process.versions.bun) {
-    // Import dinâmico com nome calculado para o tsc/node não resolverem 'bun:sqlite'.
+    // Dynamic import with a computed name so tsc/node never resolve 'bun:sqlite'.
     const mod = await import(/* @vite-ignore */ 'bun' + ':sqlite');
     db = new mod.Database(dbPath) as DB;
   } else {
@@ -61,7 +61,7 @@ function loadMigrations(dir: string): { version: string; sql: string }[] {
         sql: fs.readFileSync(path.join(dir, file), 'utf8'),
       }));
   } catch {
-    // Binário compilado: a pasta não existe; usa as migrações embebidas.
+    // Compiled binary: the folder doesn't exist; use the embedded migrations.
     return EMBEDDED_MIGRATIONS;
   }
 }
@@ -82,7 +82,7 @@ export function migrate(
       (r) => r.version,
     ),
   );
-  // Migrações do core primeiro; overlays (ex.: business) acrescentam as suas a seguir.
+  // Core migrations first; overlays append their own after.
   for (const { version, sql } of [...loadMigrations(dir), ...extraMigrations]) {
     if (applied.has(version)) continue;
     db.transaction(() => {

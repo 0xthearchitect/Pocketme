@@ -1,7 +1,7 @@
--- A loja de Services abre limpa: nada pré-instalado. Uma versão anterior da
--- 0013 chegou a semear um Forgejo a correr ('svc-seed-forgejo'); numa BD que já
--- a tenha aplicado, essa instância fica lá. Esta migração remove-a, para tanto
--- uma BD nova como uma já migrada convergirem para "sem instâncias".
+-- The Services store opens empty, with nothing pre-installed. An earlier version
+-- of 0013 seeded a running instance; on a database that applied it, that
+-- instance is still there. This removes it, so a fresh database and a migrated
+-- one both converge on "no instances".
 --
--- Forward-only, ao estilo do resto do core (não se edita histórico aplicado).
+-- Forward-only, like the rest of the core.
 DELETE FROM services WHERE id = 'svc-seed-forgejo';

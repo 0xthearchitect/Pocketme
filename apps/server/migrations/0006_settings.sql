@@ -1,8 +1,8 @@
--- Definições do servidor, em chave/valor.
+-- Server settings, as key/value.
 --
--- Chave/valor e não uma coluna por definição: são poucas, esparsas e cada uma
--- nasce sozinha — uma tabela larga obrigaria a uma migração por definição nova.
--- O valor é TEXT e quem lê é que sabe interpretá-lo (ver core/storage.ts).
+-- Key/value rather than a column per setting: they're few, sparse and appear one
+-- at a time, and a wide table would need a migration for each new one. The value
+-- is TEXT and the reader knows how to interpret it.
 
 CREATE TABLE settings (
   key TEXT PRIMARY KEY,

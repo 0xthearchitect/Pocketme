@@ -11,8 +11,8 @@ export interface Config {
   sessionTtlHours: number;
   rateLimit: boolean;
   /**
-   * Ligar apps a containers Docker reais (módulo Services). Desligado por
-   * omissão — os testes e o dev correm no modelo de controlo (sem containers).
+   * Run Services apps as real Docker containers. Off by
+   * default — tests and dev run the modelled control plane, with no containers.
    * O sidecar do desktop liga-o (POCKETME_DOCKER=on, ver src-tauri/src/lib.rs).
    */
   dockerEnabled: boolean;

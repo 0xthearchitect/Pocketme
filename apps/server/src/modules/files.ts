@@ -19,9 +19,8 @@ import { buildZip } from '../core/zip.js';
 import { listServiceShares, resolveServiceShare } from './services.js';
 
 /**
- * Files: o centro de armazenamento (docs/xx). Uma tabela só, ficheiros e
- * pastas na mesma árvore (parent_id), Trash por soft-delete como o resto do
- * core — ver migrations/0008_files.sql para o porquê de cada decisão.
+ * Files: the storage centre. One table, with files and folders in the same tree
+ * via parent_id, and a Trash by soft-delete like the rest of the core.
  */
 
 const RECENT_LIMIT = 50;
@@ -30,9 +29,8 @@ const LARGE_FILE_BYTES = 100 * 1024 * 1024;
 const COLUMNS =
   'id, parent_id, kind, name, mime, size, disk_name, owner_id, private, favorite, created_at, updated_at, deleted_at';
 
-/** Só para listar/procurar: junta o nome de quem é dono, para a sidebar de
- * propriedades não mostrar um uuid. As leituras internas (dono, ciclos,
- * colisão de nome) usam COLUMNS — não precisam do join. */
+/** For listing and search only: joins the owner's name so the properties panel
+ * doesn't show a raw uuid. Internal reads use COLUMNS and skip the join. */
 const LIST_COLUMNS = `
   f.id, f.parent_id, f.kind, f.name, f.mime, f.size, f.owner_id, u.display_name AS owner_name,
   f.private, f.favorite, f.created_at, f.updated_at, f.deleted_at
@@ -66,11 +64,10 @@ function filesRoot(dbPath: string): string {
   return path.join(path.dirname(dbPath), 'files');
 }
 
-// `!= null`, não `!== undefined`: o better-sqlite3 (Node) devolve undefined
-// quando uma .get() não encontra linha, mas o bun:sqlite do binário sidecar
-// devolve null para o mesmo caso — um `!== undefined` isolado dava sempre
-// true nesse driver, e toda a verificação de "já existe" ficava sempre
-// positiva (reproduzido: criar/restaurar qualquer pasta dava sempre 409).
+// `!= null`, not `!== undefined`: better-sqlite3 returns undefined when .get()
+// finds no row, while the sidecar's bun:sqlite returns null. A lone
+// `!== undefined` was always true there, so every "already exists" check
+// passed — creating or restoring any folder always 409'd.
 function parentExists(db: DB, id: string): boolean {
   return db.prepare(`SELECT 1 FROM files WHERE id = ? AND kind = 'folder' AND deleted_at IS NULL`).get(id) != null;
 }
@@ -90,10 +87,9 @@ interface Sized {
   size: number;
 }
 
-/** Tamanho agregado de cada pasta: a soma dos ficheiros em toda a subárvore
- * abaixo dela, não só os filhos diretos. Uma CTE recursiva enumera (raiz,
- * descendente) para as pastas dadas e soma o tamanho dos ficheiros por raiz —
- * um ficheiro em profundidade conta para todos os seus antepassados. */
+/** Each folder's aggregate size: the sum of files in its whole subtree, not
+ * just direct children. A recursive CTE enumerates (root, descendant) pairs and
+ * sums per root, so a deep file counts towards all of its ancestors. */
 function folderSizes(db: DB, ids: string[]): Map<string, number> {
   if (ids.length === 0) return new Map();
   const placeholders = ids.map(() => '?').join(',');
@@ -114,8 +110,8 @@ function folderSizes(db: DB, ids: string[]): Map<string, number> {
   return map;
 }
 
-/** Preenche o `size` das pastas de uma listagem (ficheiros ficam como estão),
- * para a coluna de tamanho não mostrar sempre "—" numa pasta com conteúdo. */
+/** Fills in `size` for folders in a listing (files are left alone), so the size
+ * column doesn't read as empty for a folder with contents. */
 function withFolderSizes<T extends Sized>(db: DB, rows: T[]): T[] {
   const folderIds = rows.filter((row) => row.kind === 'folder').map((row) => row.id);
   const sizes = folderSizes(db, folderIds);
@@ -125,9 +121,9 @@ function withFolderSizes<T extends Sized>(db: DB, rows: T[]): T[] {
   return rows;
 }
 
-/** Como o Finder/Explorer: um upload que colide com um nome existente ganha
- * " (1)", " (2)", ... em vez de recusar — ao contrário de criar pasta/renomear,
- * onde o nome foi escolhido de propósito e um 409 faz mais sentido. */
+/** Like Finder or Explorer: an upload colliding with an existing name gains
+ * " (1)", " (2)" and so on rather than being refused — unlike creating or
+ * renaming a folder, where the name was chosen deliberately and a 409 fits. */
 function uniqueName(db: DB, parentId: string | null, name: string): string {
   if (!nameTaken(db, parentId, name)) return name;
   const dot = name.lastIndexOf('.');
@@ -151,8 +147,8 @@ function wouldCreateCycle(db: DB, folderId: string, newParentId: string): boolea
   return false;
 }
 
-/** Trashar uma pasta arrasta o que está lá dentro — senão o restore da pasta
- * deixava filhos por resolver, ainda vivos mas inalcançáveis a navegar. */
+/** Trashing a folder takes its contents with it, or restoring would leave
+ * children behind: still alive but unreachable by browsing. */
 function cascadeTrash(db: DB, id: string, ts: string): void {
   const children = db.prepare('SELECT id FROM files WHERE parent_id = ? AND deleted_at IS NULL').all(id) as {
     id: string;
@@ -163,8 +159,8 @@ function cascadeTrash(db: DB, id: string, ts: string): void {
   }
 }
 
-/** Só restaura quem foi trashado no mesmo momento (mesmo deleted_at) — não
- * ressuscita algo que já estava no Lixo por conta própria antes disso. */
+/** Only restores what was trashed at the same moment (same deleted_at), so it
+ * never resurrects something that was already in the Trash on its own. */
 function cascadeRestore(db: DB, id: string, ts: string): void {
   const children = db.prepare('SELECT id FROM files WHERE parent_id = ? AND deleted_at = ?').all(id, ts) as {
     id: string;
@@ -175,10 +171,9 @@ function cascadeRestore(db: DB, id: string, ts: string): void {
   }
 }
 
-/** Apagar definitivamente desce a árvore toda: sem isto os filhos ficavam
- * presos no Lixo para sempre, sem forma de os apagar. Filhos primeiro, sempre
- * — foreign_keys=ON (core/db.ts) recusa apagar um pai com filhos a apontar
- * para ele. */
+/** Purging descends the whole tree: without it children would stay in the Trash
+ * forever with no way to remove them. Children first, always — foreign keys
+ * refuse to delete a parent that still has children pointing at it. */
 function purgeSubtree(db: DB, dir: string, id: string): void {
   const children = db.prepare('SELECT id FROM files WHERE parent_id = ?').all(id) as { id: string }[];
   for (const child of children) {
@@ -193,10 +188,10 @@ function purgeSubtree(db: DB, dir: string, id: string): void {
   db.prepare('DELETE FROM files WHERE id = ?').run(id);
 }
 
-/** Enumera os ficheiros (não pastas) de toda a subárvore de uma pasta, com o
- * caminho relativo que cada um deve ocupar dentro do .zip — a pasta raiz
- * entra como primeiro segmento, para o zip abrir sempre numa única pasta de
- * topo em vez de espalhar tudo solto. */
+/** Enumerates the files (not folders) in a folder's whole subtree, with the
+ * relative path each should take inside the zip. The root folder becomes the
+ * first segment, so the archive always opens into a single top folder rather
+ * than scattering its contents. */
 function collectFolderFiles(db: DB, rootId: string, rootName: string): { relPath: string; diskName: string }[] {
   const result: { relPath: string; diskName: string }[] = [];
   const walk = (id: string, prefix: string): void => {
@@ -221,7 +216,7 @@ function contentDisposition(disposition: 'inline' | 'attachment', name: string):
   return `${disposition}; filename="${safe}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
-/** Serve os bytes com suporte a Range (retomar downloads, scrubbing de vídeo/PDF). */
+/** Serves the bytes with Range support (resumable downloads, video/PDF seeking). */
 function sendFile(
   reply: import('fastify').FastifyReply,
   filePath: string,
@@ -263,10 +258,10 @@ function safeJoin(root: string, rel: string): string | null {
   return null;
 }
 
-/** Lista uma pasta real (a view "Services"): pastas primeiro, depois por nome. */
-/** Soma recursiva do conteúdo de uma pasta — como dataSize()/dirSize() em
- *  core/system.ts, mas local (não vale a pena partilhar por uma função tão
- *  pequena). Usada só para o tamanho apresentado; falhas silenciam para 0. */
+/** Lists a real directory (the "Services" view): folders first, then by name. */
+/** Recursive sum of a folder's contents — like dataSize()/dirSize() in
+ *  core/system.ts, but local (not worth sharing for something this
+ *  small). Used only for the displayed size; failures silently become 0. */
 function folderSize(dir: string): number {
   let total = 0;
   let entries: fs.Dirent[];
@@ -289,9 +284,9 @@ function folderSize(dir: string): number {
   return total;
 }
 
-/** Percorre uma pasta real e junta todos os ficheiros (com o caminho relativo
- *  para o .zip). Espelha collectFolderFiles(), mas para o filesystem em vez da
- *  tabela `files` — usado no download de uma pasta de serviço em .zip. */
+/** Walks a real directory and collects every file with its zip-relative path.
+ *  Mirrors collectFolderFiles() but over the filesystem instead of the table,
+ *  for downloading a service folder as a zip. */
 function collectDirFiles(dir: string, prefix: string): { relPath: string; absPath: string }[] {
   const out: { relPath: string; absPath: string }[] = [];
   let entries: fs.Dirent[];
@@ -314,7 +309,7 @@ function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; s
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    return []; // pasta ainda não existe (container nunca arrancou) → vazia
+    return []; // folder doesn't exist yet (container never started) -> empty
   }
   const out: { name: string; kind: 'file' | 'folder'; size: number; modified: string }[] = [];
   for (const d of entries) {
@@ -324,8 +319,8 @@ function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; s
       out.push({
         name: d.name,
         kind: d.isDirectory() ? 'folder' : 'file',
-        // Pastas: soma recursiva do conteúdo (como o resto do Files) — sem
-        // isto toda a pasta mostrava sempre "—", mesmo cheia lá dentro.
+        // Folders: recursive sum of contents, as elsewhere in Files; without
+        // it every folder would show an empty size even when full.
         size: d.isDirectory() ? folderSize(full) : st.size,
         modified: st.mtime.toISOString(),
       });
@@ -337,9 +332,9 @@ function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; s
   return out;
 }
 
-/** Lê um campo de texto do multipart (@fastify/multipart) — os campos que
- *  chegam antes do ficheiro ficam em `parts.fields`. Ignora arrays (campo
- *  repetido) e partes que não sejam de texto. */
+/** Reads a text field from the multipart body — the fields that
+ *  arrive before the file land in `parts.fields`. Ignores arrays (a repeated
+ *  field) and non-text parts. */
 const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: string): string | undefined => {
   const f = fields[name];
   if (!f || Array.isArray(f) || f.type !== 'field') return undefined;
@@ -347,25 +342,23 @@ const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: 
 };
 
 // Prazos aceites para um link de quick-share, em horas: 1h / 1 dia / 7 dias /
-// 30 dias — validados na rota POST (z.union de literais). O UI só oferece estes.
+// Validated in the POST route as a union of literals; the UI offers only these.
 
-/** Base do URL público de um quick-share, do ponto de vista de quem está NA
- * rede — não do dono. O dono chega ao servidor por 127.0.0.1:8722, logo o host
- * da sessão dele não serve para ninguém. Usamos o IP da LAN (o primeiro
- * não-interno; localInterfaces já filtra pontes Docker/VM), NÃO o nome
- * `<x>.local`: um link abre-se num browser qualquer de quem recebe, e o `.local`
- * não resolve em browsers de Windows (esse resolve o nome simples via LLMNR, não
- * mDNS). O IP é o único host que funciona em todos os browsers da LAN. A porta é
- * sempre explícita — um browser vai à 80 se não a vir. */
+/** Base URL of a public quick-share, from the point of view of someone *on the
+ * network* rather than the owner: the owner reaches the server on loopback, so
+ * their session's host is no use to anyone else. Uses the LAN IP rather than the
+ * `.local` name, because a share link is opened in whatever browser the
+ * recipient has and `.local` doesn't resolve on Windows. The port is always
+ * explicit, since a browser would otherwise assume 80. */
 function shareBaseUrl(config: Config): string {
   const ip = localInterfaces()[0]?.address ?? '127.0.0.1';
   return `http://${ip}:${config.port}`;
 }
 
-/** Serve o download de uma linha da tabela `files` — ficheiro (stream com Range)
- * ou pasta (zip em memória) —, publicando o evento files.file.downloaded. É o
- * corpo partilhado por /files/:id/download (autenticado) e /s/:token/download
- * (público, por link): a única diferença é quem descarregou. */
+/** Serves a download for a row in the files table — a file (streamed, with
+ * Range) or a folder (zipped in memory) — and publishes the download event.
+ * Shared by the authenticated route and the public share-link one; the only
+ * difference is who downloaded it. */
 function serveDownload(
   app: FastifyInstance,
   reply: FastifyReply,
@@ -415,25 +408,20 @@ export const filesModule: AtlasModule = {
   async register(app) {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
-    // Upload por streaming: o corpo multipart flui do socket para o disco em
-    // pedaços (`part.file.pipe`), sem nunca ter o ficheiro inteiro em memória.
-    // É o que permite não ter teto por ficheiro (só a quota de disco trava) sem
-    // arriscar OOM — um ficheiro de vários GB usa uns KB de RAM, não vários GB.
+    // Streaming upload: the multipart body flows from socket to disk in chunks,
+    // never holding the whole file in memory. That's what allows no per-file
+    // cap (only the disk quota stops it) without risking OOM — a multi-GB file
+    // uses kilobytes of RAM.
     //
-    // Foi o busboy/@fastify/multipart que, no sidecar `bun --compile`, chegou a
-    // travar o processo inteiro num upload real; a bisecção apontou à camada de
-    // leitura de corpo do node:http do Bun, não a este código, e no Bun 1.3.14
-    // já não reproduz (bug corrigido a montante — ver CLAUDE.md). Daí voltar ao
-    // streaming, a via correta que o bug tinha afastado.
-    //
-    // throwFileSizeLimit:false → ao bater no teto de bytes o busboy TRUNCA e põe
-    // `part.file.truncated`, em vez de atirar um erro; assim apagamos o parcial
-    // e devolvemos 413 (teto por ficheiro) ou 507 (quota) conforme o que bateu.
+    // throwFileSizeLimit:false means busboy *truncates* on hitting the byte cap
+    // and sets `part.file.truncated` instead of throwing, so the handler can
+    // unlink the partial file and return 413 (per-file cap) or 507 (quota),
+    // depending on which bound was binding.
     await app.register(multipart, { throwFileSizeLimit: false });
 
-    /** Rotas de streaming (download/preview): <img>/<iframe>/<a> não conseguem
-     * mandar Authorization, por isso aceitam o token na query — o mesmo truque
-     * do /ws (core/routes/ws.ts). */
+    /** Streaming routes (download/preview): an <img>, <iframe> or <a> can't send
+     * an Authorization header, so these accept the token in the query — the same
+     * trick the WebSocket route uses. */
     const readAuth = async (
       req: import('fastify').FastifyRequest,
       reply: import('fastify').FastifyReply,
@@ -466,8 +454,8 @@ export const filesModule: AtlasModule = {
       },
       async (req, reply) => {
         const { parent_id, view } = req.query;
-        // Filtro de pastas privadas: quem só tem files:read não vê (nem sabe que
-        // existem) os itens privados que não são seus nem lhe foram partilhados.
+        // Private-folder filter: someone with only files:read never sees — or
+        // learns of — private items that aren't theirs or shared with them.
         const vis = fileVisibility(req.user!);
         if (view === 'recent') {
           return app.db
@@ -507,8 +495,8 @@ export const filesModule: AtlasModule = {
         if (parentId !== null && !parentExists(app.db, parentId)) {
           return reply.code(404).send({ error: 'Folder not found' });
         }
-        // 404 (não lista vazia) quando o pai é uma pasta privada sem acesso — não
-        // confirma sequer que existe.
+        // 404 rather than an empty list when the parent is a private folder
+        // without access, so its existence isn't even confirmed.
         if (parentId !== null && !canSeeFile(app.db, req.user!, parentId)) {
           return reply.code(404).send({ error: 'Folder not found' });
         }
@@ -555,8 +543,8 @@ export const filesModule: AtlasModule = {
       },
       async (req) => {
         const status = app.storage.status();
-        // Contagens só do que o utilizador vê — senão o número denunciava que
-        // existem itens escondidos. (A quota em bytes é global; fica igual.)
+        // Counts only what the user can see, or the number itself would reveal
+        // that hidden items exist. The byte quota is global and unaffected.
         const vis = fileVisibility(req.user!);
         const fileCount = (
           app.db
@@ -608,9 +596,9 @@ export const filesModule: AtlasModule = {
       },
       async (req, reply) => {
         // Teto de bytes deste upload = o menor entre o limite por-ficheiro e o
-        // que resta da quota pessoal. Ambos podem ser null (ilimitado) — nesse
-        // caso só a quota de disco global (o preHandler 507 em core/storage.ts)
-        // trava. A quota pessoal é um instantâneo do já ocupado por este dono.
+        // and what's left of the personal quota. Either may be null (unlimited),
+        // in which case only the global disk quota stops it. The personal quota
+        // is a snapshot of what this owner already uses.
         const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
         const quota = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.quota_bytes');
         let remaining = Infinity;
@@ -625,9 +613,9 @@ export const filesModule: AtlasModule = {
           remaining = quota - used;
           if (remaining <= 0) return reply.code(507).send({ error: 'Your personal storage quota is full.' });
         }
-        // `fileSize` é SEMPRE explícito (Infinity = sem teto): omiti-lo faria o
-        // @fastify/multipart cair no bodyLimit global do Fastify (1 MB) e truncar
-        // tudo o que passasse disso.
+        // `fileSize` is always explicit (Infinity = no cap): omitting it makes
+        // @fastify/multipart fall back to Fastify's global 1 MB bodyLimit and
+        // silently truncate anything larger.
         const cap = Math.min(maxFile ?? Infinity, remaining);
 
         let data: import('@fastify/multipart').MultipartFile | undefined;
@@ -643,7 +631,7 @@ export const filesModule: AtlasModule = {
 
         const parentId = fieldValue(data.fields, 'parent_id') ?? null;
         if (parentId !== null && (!parentExists(app.db, parentId) || !canSeeFile(app.db, req.user!, parentId))) {
-          data.file.resume(); // drena o corpo para a ligação não pendurar
+          data.file.resume(); // drain the body so the connection doesn't hang
           return reply.code(404).send({ error: 'Destination folder not found' });
         }
 
@@ -697,8 +685,8 @@ export const filesModule: AtlasModule = {
         if (!row) return reply.code(404).send({ error: 'File not found' });
         if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
 
-        // Teto de downloads/min por utilizador (secção de Segurança). Só na via
-        // autenticada — o quick-share público (/s/:token) não passa por aqui.
+        // Per-user downloads/min cap. Authenticated route only; the public
+        // share link doesn't come through here.
         const rate = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.download_rate_per_min');
         if (rate !== null && !allow(`files-dl:${req.user!.id}`, rate, 60_000)) {
           return reply.code(429).send({ error: 'Too many downloads. Slow down a moment.' });
@@ -752,8 +740,8 @@ export const filesModule: AtlasModule = {
         if (!canSeeFile(app.db, req.user!, row.id)) return reply.code(404).send({ error: 'File not found' });
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't modify someone else's file" });
 
-        // Só pastas podem ser privadas — a privacidade herda para dentro, e um
-        // ficheiro solto não tem subárvore para governar.
+        // Only folders can be private: privacy inherits downwards, and a loose
+        // file has no subtree to govern.
         if (req.body.private !== undefined && row.kind !== 'folder') {
           return reply.code(400).send({ error: 'Only folders can be made private' });
         }
@@ -868,10 +856,10 @@ export const filesModule: AtlasModule = {
       },
     );
 
-    /** Candidatos para o seletor de partilha: todos os utilizadores ativos e
-     * papéis. Vive aqui (gated files:read) porque GET /users e GET /roles
-     * exigem users:read — que o dono de uma pasta (files:write) não tem. Devolve
-     * só o mínimo para desenhar as fichas, sem username/estado/papel do user. */
+    /** Candidates for the share picker: active users and roles. It lives here,
+     * gated on files:read, because the users and roles endpoints require
+     * users:read, which a folder owner doesn't have. Returns only the minimum
+     * needed to draw the chips. */
     r.get(
       '/files/share-candidates',
       {
@@ -956,8 +944,8 @@ export const filesModule: AtlasModule = {
         });
         replace();
 
-        // Aviso aos envolvidos que a partilha mudou — filtrado por visibilidade
-        // como os restantes eventos, para não vazar a existência da pasta.
+        // Tell the parties the sharing changed — visibility-filtered like every
+        // other event, so the folder's existence doesn't leak.
         app.events.publish({
           type: 'files.item.updated',
           permission: 'files:read',
@@ -968,15 +956,15 @@ export const filesModule: AtlasModule = {
       },
     );
 
-    // ── Quick Share: link público para descarregar sem login ────────────────
+    // ── Quick Share: a public link to download without signing in ───────────
     //
-    // O dono gera um token que É a capacidade de acesso a ESTE item: quem tiver
-    // o link descarrega-o pela rota pública GET /s/:token/download, sem sessão.
-    // Gerir o link exige canModify (dono com files:write, ou files:manage) — a
-    // mesma barreira de renomear/apagar. O link ignora de propósito a
-    // privacidade da pasta: foi para isso que o dono o criou.
+    // The owner generates a token that *is* the access capability for this item:
+    // whoever holds the link downloads it through the public route, with no
+    // session. Managing the link requires the same permission as renaming or
+    // deleting, and the link deliberately ignores the folder's privacy flag,
+    // since that is exactly what the owner created it for.
 
-    /** O link ativo (não expirado) de um item, se existir. */
+    /** An item's active (unexpired) link, if any. */
     const activeLink = (fileId: string): { token: string; expires_at: string } | undefined =>
       app.db
         .prepare('SELECT token, expires_at FROM file_share_links WHERE file_id = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1')
@@ -1021,14 +1009,14 @@ export const filesModule: AtlasModule = {
           | undefined;
         if (!row) return reply.code(404).send({ error: 'File not found' });
         if (!canModify(req.user!, row)) return reply.code(403).send({ error: "You can't share this item" });
-        // Uma pasta só faz sentido partilhar se tem conteúdo (o zip seria vazio).
+        // Sharing a folder only makes sense with content; the zip would be empty.
         if (row.kind === 'folder' && collectFolderFiles(app.db, row.id, row.name).length === 0) {
           return reply.code(400).send({ error: 'Folder is empty' });
         }
 
         const token = randomBytes(32).toString('base64url');
         const expiresAt = new Date(Date.now() + req.body.ttl_hours * 3600_000).toISOString();
-        // Um item tem no máximo um link de cada vez: gerar um novo revoga o anterior.
+        // An item has at most one link at a time: a new one revokes the old.
         const replace = app.db.transaction(() => {
           app.db.prepare('DELETE FROM file_share_links WHERE file_id = ?').run(row.id);
           app.db
@@ -1057,9 +1045,9 @@ export const filesModule: AtlasModule = {
       },
     );
 
-    // A rota PÚBLICA, sem preHandler de auth: o token na URL é a única
-    // credencial. Registada em `app` (não em `r`) — não precisa do type-provider
-    // Zod, e fica claro que não herda nenhuma barreira de RBAC.
+    // The public route, with no auth preHandler: the token in the URL is the
+    // only credential. Registered on `app` rather than the typed instance, so
+    // it's obvious it inherits no RBAC barrier.
     app.get<{ Params: { token: string } }>('/s/:token/download', async (req, reply) => {
       const link = app.db.prepare('SELECT file_id, expires_at FROM file_share_links WHERE token = ?').get(req.params.token) as
         | { file_id: string; expires_at: string }
@@ -1072,18 +1060,18 @@ export const filesModule: AtlasModule = {
         | undefined;
       if (!row) return reply.code(404).send({ error: 'File not found' });
 
-      // Sem canSeeFile: o token dá acesso mesmo a pasta privada. O evento vai
-      // com downloaded_by null → o DONO recebe a notificação de download.
+      // No canSeeFile here: the token grants access even to a private folder.
+      // with downloaded_by null, so the *owner* gets the download notification.
       return serveDownload(app, reply, row, req.headers.range, { id: null, name: 'Link partilhado' });
     });
 
-    // ── View "Services": a pasta partilhada de cada serviço ──────────────────
+    // ── "Services" view: each service's shared folder ────────────────────────
     //
     // Backed pelo sistema de ficheiros real (data/services/<id>, a mesma pasta
-    // montada no container do serviço), NÃO pela tabela `files`. É um browser
-    // dessa pasta: pôr um ficheiro aqui é pô-lo dentro da app, e vice-versa.
-    // Não tem Trash nem partilha por utilizador (isso é da árvore do Files) —
-    // é uma pasta partilhada ao nível do serviço, visível a quem tem files:read.
+    // mounted into the service's container, *not* the files table. It's a
+    // browser over that folder: dropping a file here drops it inside the app.
+    // No Trash and no per-user sharing (those belong to the Files tree) — it's a
+    // service-level shared folder, visible to anyone with files:read.
     // Todos os caminhos passam por safeJoin (defesa contra path traversal).
 
     r.get(
@@ -1134,9 +1122,9 @@ export const filesModule: AtlasModule = {
         if (!target || !fs.existsSync(target)) return reply.code(404).send({ error: 'Not found' });
         const stat = fs.statSync(target);
 
-        // Evento igual ao download normal. Sem visibilityItemId (não há linha na
-        // tabela `files`; já gated por files:read) e owner_id null (a pasta
-        // partilhada não tem dono único) → só o "Download complete" dispara.
+        // Same event as a normal download. No visibilityItemId (there's no row
+        // in the files table, and it's already gated on files:read) and a null owner
+        // and a shared folder has no single owner), so only the completion fires.
         const publishDownloaded = (name: string): void => {
           app.events.publish({
             type: 'files.file.downloaded',
@@ -1217,7 +1205,7 @@ export const filesModule: AtlasModule = {
         if (!source || source === path.resolve(share.dir) || !fs.existsSync(source)) {
           return reply.code(404).send({ error: 'Not found' });
         }
-        // O novo nome fica na MESMA pasta do original (renomear, não mover).
+        // The new name stays in the same folder (a rename, not a move).
         const dest = safeJoin(path.dirname(source), name);
         if (!dest) return reply.code(400).send({ error: 'Invalid name' });
         if (fs.existsSync(dest)) return reply.code(409).send({ error: 'A file with that name already exists' });
@@ -1233,8 +1221,8 @@ export const filesModule: AtlasModule = {
           tags: ['files'],
           summary: 'Move a file/folder into another folder in a service\'s shared folder',
           params: z.object({ id: z.string() }),
-          // `path` = item a mover (relativo à raiz da partilha); `dir` = pasta
-          // destino (vazio = raiz). O nome do item mantém-se.
+          // `path` is the item to move, relative to the share root; `dir` is the
+          // destination (empty = root). The item's name is unchanged.
           body: z.object({ path: z.string().min(1), dir: z.string().default('') }),
         },
         preHandler: requirePermission('files:write'),
@@ -1250,14 +1238,14 @@ export const filesModule: AtlasModule = {
         if (!destDir || (fs.existsSync(destDir) && !fs.statSync(destDir).isDirectory())) {
           return reply.code(400).send({ error: 'Destination folder not found' });
         }
-        // Ciclo: não mover uma pasta para dentro de si mesma ou de uma subpasta
+        // Cycle guard: don't move a folder into itself or one of its subfolders
         // sua. Compara os caminhos resolvidos.
         if (fs.statSync(source).isDirectory() && (destDir === source || destDir.startsWith(source + path.sep))) {
           return reply.code(400).send({ error: "Can't move a folder into itself" });
         }
         const dest = safeJoin(destDir, path.basename(source));
         if (!dest) return reply.code(400).send({ error: 'Invalid path' });
-        if (path.dirname(source) === destDir) return { ok: true }; // já lá está
+        if (path.dirname(source) === destDir) return { ok: true }; // already there
         if (fs.existsSync(dest)) return reply.code(409).send({ error: 'An item with that name already exists there' });
         fs.mkdirSync(destDir, { recursive: true });
         fs.renameSync(source, dest);
@@ -1275,11 +1263,11 @@ export const filesModule: AtlasModule = {
         const share = resolveServiceShare(app.db, app.config.dbPath, req.params.id);
         if (!share) return reply.code(404).send({ error: 'Service share not found' });
 
-        // A pasta partilhada não é seguida na tabela `files`, por isso só o teto
+        // The shared folder isn't tracked in the files table, so only the
         // por ficheiro se aplica aqui (a quota de disco global continua no
         // preHandler). null = ilimitado.
         const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
-        // fileSize sempre explícito (Infinity = sem teto) — ver a nota no
+        // fileSize always explicit (Infinity = no cap) — see the note on the
         // /files/upload: omiti-lo cairia no bodyLimit de 1 MB do Fastify.
         const cap = maxFile ?? Infinity;
 
@@ -1310,9 +1298,9 @@ export const filesModule: AtlasModule = {
         }
         const size = fs.statSync(target).size;
 
-        // owner_id = quem fez o upload: é o que faz useAtlasSession não se
+        // owner_id is whoever uploaded, which is what stops the client
         // auto-notificar (o mesmo truque do /files/upload normal), mesmo sem
-        // um "dono" a sério para este ficheiro (é uma pasta partilhada).
+        // a real "owner" for this file, since it's a shared folder.
         app.events.publish({
           type: 'files.file.created',
           permission: 'files:read',

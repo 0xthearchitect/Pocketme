@@ -6,10 +6,9 @@ import { resolveLimit } from '../core/limits.js';
 import type { AtlasModule } from '../core/modules.js';
 import { allow } from '../core/ratelimit.js';
 
-/** Junta sempre o autor: uma mensagem sem nome nem avatar é só um id. Junta
-    também a mensagem citada (reply_to), para o cliente desenhar a citação sem
-    uma segunda ida ao servidor. A estrela NÃO vem daqui — é privada e por
-    utilizador (ver `starredCol`). */
+/** Always joins the author, since a message without a name or avatar is just an
+    id, and the quoted message too, so the client can draw the quote without a
+    second round trip. The star is *not* here — it's private and per user. */
 const MESSAGE_COLUMNS = `
   m.id, m.channel_id, m.author_id, u.username AS author, u.display_name,
   u.avatar_color, u.avatar_image, m.content, m.created_at, m.updated_at,
@@ -27,8 +26,8 @@ const MESSAGE_FROM = `
   LEFT JOIN users ru ON ru.id = rm.author_id
 `;
 
-/** Coluna `starred` (0/1) do ponto de vista de um utilizador. O `?` que
-    injeta tem de ser o PRIMEIRO parâmetro da query (aparece no SELECT). */
+/** The `starred` column from one user's point of view. Its `?` must be the
+    *first* query parameter, since it appears in the SELECT. */
 const starredCol = 'EXISTS(SELECT 1 FROM message_stars s WHERE s.message_id = m.id AND s.user_id = ?) AS starred';
 
 export const chatModule: AtlasModule = {
@@ -46,8 +45,8 @@ export const chatModule: AtlasModule = {
       { schema: { tags: ['chat'], summary: 'List channels' }, preHandler: requirePermission('chat:read') },
       async (req) =>
         // `unread`: mensagens de OUTROS, ainda vivas, chegadas depois da minha
-        // marca de leitura deste canal (created_at é ISO, ordenável como texto,
-        // por isso `> ''` conta tudo quando ainda não li o canal nenhuma vez).
+        // read mark for this channel. Timestamps are ISO and sort as text, so
+        // `> ''` counts everything when the channel was never read.
         app.db
           .prepare(
             `SELECT c.id, c.name, c.topic, c.created_by, c.created_at, c.updated_at,
@@ -95,8 +94,8 @@ export const chatModule: AtlasModule = {
             topic: z.string().max(256).default(''),
           }),
         },
-        // Falar (chat:write) não é o mesmo que decidir a estrutura de canais
-        // que toda a gente vê — isso é gerir o chat, não usá-lo.
+        // Being able to speak isn't the same as deciding the channel structure
+        // everyone sees — that's managing the chat, not using it.
         preHandler: requirePermission('chat:manage'),
       },
       async (req, reply) => {
@@ -170,10 +169,9 @@ export const chatModule: AtlasModule = {
         preHandler: requirePermission('chat:read'),
       },
       async () =>
-        // Os canais são globais e a RBAC é por papel, não por canal: "acesso"
-        // é ter chat:read (ou '*') no papel, não uma lista de membros à parte.
-        // A presença fica de fora — o cliente já a segue por /presence e
-        // presence.changed (usePresence), sem precisar de outra cópia daqui.
+        // Channels are global and RBAC is per role, not per channel: "access"
+        // means holding chat:read, not a separate member list. Presence is left
+        // out, since the client already tracks it through its own endpoint.
         app.db
           .prepare(
             `SELECT DISTINCT u.id, u.username, u.display_name, u.avatar_color, u.avatar_image
@@ -248,8 +246,8 @@ export const chatModule: AtlasModule = {
           .get(req.params.id);
         if (!channel) return reply.code(404).send({ error: 'Channel not found' });
 
-        // Só se pode responder a uma mensagem viva do mesmo canal — senão a
-        // citação apontava para o nada (ou para outra conversa).
+        // You can only reply to a live message in the same channel, or the
+        // quote would point at nothing, or at another conversation.
         if (req.body.reply_to) {
           const target = app.db
             .prepare('SELECT id FROM messages WHERE id = ? AND channel_id = ? AND deleted_at IS NULL')
@@ -257,9 +255,9 @@ export const chatModule: AtlasModule = {
           if (target == null) return reply.code(400).send({ error: 'Reply target not found' });
         }
 
-        // Limites do chat (secção de Segurança): tamanho da mensagem (413) e
-        // anti-flood por janela deslizante (429). O max(10_000) do zod continua
-        // como teto absoluto; este é o configurável, sempre ≤ esse.
+        // Chat limits: message size (413) and sliding-window flood control
+        // (429). The schema's max stays as the absolute ceiling; this is the
+        // configurable one and is always at or below it.
         const maxMsg = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'chat.max_message_bytes');
         if (maxMsg !== null && Buffer.byteLength(req.body.content) > maxMsg) {
           return reply.code(413).send({ error: 'Message exceeds the maximum allowed size.' });
@@ -273,8 +271,8 @@ export const chatModule: AtlasModule = {
         app.db
           .prepare('INSERT INTO messages (id, channel_id, author_id, content, reply_to) VALUES (?, ?, ?, ?, ?)')
           .run(id, req.params.id, req.user!.id, req.body.content, req.body.reply_to ?? null);
-        // starred = 0 no evento: uma mensagem acabada de nascer não está na
-        // estrela de ninguém, logo o valor é o mesmo para todos os recetores.
+        // starred = 0 in the event: a brand-new message is in nobody's stars,
+        // so the value is the same for every recipient.
         const message = app.db
           .prepare(`SELECT ${MESSAGE_COLUMNS}, 0 AS starred ${MESSAGE_FROM} WHERE m.id = ?`)
           .get(id);
@@ -299,8 +297,8 @@ export const chatModule: AtlasModule = {
           .prepare('SELECT id, author_id FROM messages WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id) as { id: string; author_id: string } | undefined;
         if (!message) return reply.code(404).send({ error: 'Message not found' });
-        // Editar é falar por alguém: só quem escreveu pode, mesmo que outros
-        // tenham chat:write — aqui a permissão sozinha não chega.
+        // Editing is speaking as someone: only the author may, even for others
+        // holding chat:write — the permission alone isn't enough here.
         if (message.author_id !== req.user!.id) {
           return reply.code(403).send({ error: "You can't edit someone else's message" });
         }
@@ -343,9 +341,9 @@ export const chatModule: AtlasModule = {
       },
     );
 
-    // Estrela: privada, por utilizador. Basta ver a mensagem (chat:read) para
-    // a poder marcar — não altera nada de partilhado, por isso não há evento
-    // de realtime; o cliente que marca atualiza-se sozinho.
+    // Stars are private and per user. Seeing a message is enough to star it;
+    // nothing shared changes, so there's no realtime event and the client that
+    // starred updates itself.
     r.put(
       '/chat/messages/:id/star',
       {

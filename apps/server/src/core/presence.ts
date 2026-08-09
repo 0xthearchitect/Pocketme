@@ -8,9 +8,9 @@ export interface PresenceTracker {
 }
 
 /**
- * Presença em tempo real por contagem de ligações WebSocket. Publica
- * `presence.changed` na primeira ligação e na última desligação de cada
- * utilizador (permissão chat:read — é informação de equipa).
+ * Realtime presence by WebSocket connection count. Publishes `presence.changed`
+ * on each user's first connect and last disconnect (gated on chat:read, since
+ * it's team information).
  */
 export function registerPresence(app: FastifyInstance): void {
   const counts = new Map<string, number>();

@@ -14,15 +14,15 @@ describe('RBAC', () => {
     await app.close();
   });
 
-  // Os papéis do core são estes três e mais nenhum: caixa e gestor de stock
-  // são do Business e vivem no overlay (ADR-0002).
-  it('o núcleo só conhece admin, moderator e member', async () => {
+  // The core's roles are these three and no others; business roles live in the
+  // overlay (ADR-0002).
+  it('the core knows only admin, moderator and member', async () => {
     const res = await app.inject({ method: 'GET', url: '/roles', headers: auth(adminToken) });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(['admin', 'member', 'moderator']);
   });
 
-  it('um papel que não existe é recusado ao criar e ao atualizar', async () => {
+  it('a role that does not exist is refused on create and on update', async () => {
     const created = await app.inject({
       method: 'POST',
       url: '/users',
@@ -46,7 +46,7 @@ describe('RBAC', () => {
     expect(patched.statusCode).toBe(400);
   });
 
-  it('member não lê auditoria, mas usa o chat', async () => {
+  it('a member cannot read the audit log but can use chat', async () => {
     const memberToken = await createUserAs(app, adminToken, 'membro-audit', 'member');
     const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(memberToken) });
     expect(audit.statusCode).toBe(403);
@@ -66,7 +66,7 @@ describe('RBAC', () => {
     expect(created.statusCode).toBe(201);
   });
 
-  it('member não pode gerir utilizadores; admin pode', async () => {
+  it('a member cannot manage users; an admin can', async () => {
     const memberToken = await createUserAs(app, adminToken, 'membro1', 'member');
 
     const denied = await app.inject({

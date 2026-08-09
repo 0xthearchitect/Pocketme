@@ -3,7 +3,7 @@ import type { Edition } from './config.js';
 
 export interface ModuleManifest {
   name: string;
-  /** Edição mínima em que o módulo está disponível (docs/21_Edicoes.md). */
+  /** Minimum edition the module is available in. */
   edition: Edition;
   description: string;
   permissions: string[];

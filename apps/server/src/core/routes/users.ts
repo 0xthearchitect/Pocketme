@@ -13,9 +13,9 @@ import {
 import { now } from '../db.js';
 
 /**
- * O papel valida-se contra a tabela `roles`, não contra um enum no schema: a
- * lista de papéis é extensível por overlays (ADR-0002), e um enum fixo aqui
- * recusaria os papéis que o Business cria na sua migração.
+ * The role is validated against the `roles` table rather than a schema enum:
+ * overlays extend the role list (ADR-0002), and a fixed enum here would reject
+ * the roles they create in their own migration.
  */
 const roleName = z.string().min(1).max(64);
 
@@ -107,7 +107,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
         .prepare('SELECT id, display_name, role_id FROM users WHERE id = ?')
         .get(id) as { id: string; display_name: string; role_id: string } | undefined;
       if (!user) return reply.code(404).send({ error: 'User not found' });
-      // Evita que um admin se tranque a si próprio fora (desativar/despromover a si).
+      // Stops an admin locking themselves out by deactivating or demoting self.
       if (id === req.user!.id && (req.body.active === false || req.body.role !== undefined)) {
         return reply.code(400).send({ error: "You can't change your own role/status here" });
       }
@@ -137,7 +137,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
           id,
         );
       if (b.active === false) {
-        // Sessões do desativado deixam de valer.
+        // A deactivated user's sessions stop being valid.
         app.db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), id);
       }
       app.audit(req, 'user.update', 'user', id, b);
@@ -161,7 +161,7 @@ export function registerUserRoutes(app: FastifyInstance): void {
       if (!user) return reply.code(404).send({ error: 'User not found' });
       await setPassword(app.db, req.params.id, req.body.password);
       app.db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), req.params.id);
-      // Um reset por admin é também a saída de um lockout: destranca a conta.
+      // An admin reset is also the way out of a lockout: it unlocks the account.
       clearFailedLogins(app.db, req.params.id);
       app.audit(req, 'user.password_reset', 'user', req.params.id);
       return { ok: true };

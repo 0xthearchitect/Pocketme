@@ -1,12 +1,12 @@
--- Responder e marcar com estrela, ao estilo do WhatsApp.
+-- Replies and stars.
 --
--- reply_to: uma mensagem pode apontar para outra (a citada). Fica na própria
--- mensagem porque a citação é pública — toda a gente vê a quem se respondeu.
+-- reply_to: a message can point at another. It lives on the message itself
+-- because a quote is public — everyone sees who was replied to.
 ALTER TABLE messages ADD COLUMN reply_to TEXT REFERENCES messages(id);
 
--- Estrelas: são privadas de cada utilizador (a minha estrela não é a tua),
--- por isso vivem numa tabela à parte e não numa coluna da mensagem, nem
--- viajam nos eventos de realtime — o cliente segue o seu próprio estado.
+-- Stars are private to each user, so they live in their own table rather than a
+-- column on the message, and never travel in realtime events — each client
+-- tracks its own.
 CREATE TABLE message_stars (
   user_id TEXT NOT NULL REFERENCES users(id),
   message_id TEXT NOT NULL REFERENCES messages(id),

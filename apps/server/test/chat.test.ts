@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
-describe('chat: mensagens e canais', () => {
+describe('chat: messages and channels', () => {
   let app: FastifyInstance;
   let token: string;
   let channelId: string;
@@ -34,17 +34,17 @@ describe('chat: mensagens e canais', () => {
     (await app.inject({ method: 'GET', url: `/chat/channels/${channelId}/messages`, headers: auth(as) })).json();
 
   it('a mensagem vem com o autor: nome, cor e foto', async () => {
-    await send('Olá!');
+    await send('Hello!');
     const [message] = await listMessages();
-    expect(message).toMatchObject({ author: 'admin', content: 'Olá!' });
+    expect(message).toMatchObject({ author: 'admin', content: 'Hello!' });
     expect(message).toHaveProperty('display_name');
     expect(message).toHaveProperty('avatar_color');
     expect(message).toHaveProperty('avatar_image');
     expect(message.updated_at).toBe(message.created_at);
   });
 
-  it('o autor edita a própria mensagem — updated_at muda, created_at não', async () => {
-    const created = await send('primeira versão');
+  it('the author edits their own message — updated_at changes, created_at does not', async () => {
+    const created = await send('first version');
     const id = created.json().id;
     const before = (await listMessages())[0];
 
@@ -52,18 +52,18 @@ describe('chat: mensagens e canais', () => {
       method: 'PATCH',
       url: `/chat/messages/${id}`,
       headers: auth(token),
-      payload: { content: 'versão corrigida' },
+      payload: { content: 'corrected version' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().content).toBe('versão corrigida');
+    expect(res.json().content).toBe('corrected version');
 
     const after = (await listMessages())[0];
-    expect(after.content).toBe('versão corrigida');
+    expect(after.content).toBe('corrected version');
     expect(after.created_at).toBe(before.created_at);
     expect(after.updated_at).not.toBe(before.updated_at);
   });
 
-  it('outro utilizador não pode editar a mensagem — nem sequer quem modera', async () => {
+  it('another user cannot edit the message — not even a moderator', async () => {
     const moderator = await createUserAs(app, token, 'mod-edit', 'moderator');
     const created = await send('mensagem do admin');
     const res = await app.inject({
@@ -75,7 +75,7 @@ describe('chat: mensagens e canais', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('o autor apaga a própria mensagem — soft delete, some da listagem', async () => {
+  it('the author deletes their own message — soft delete, gone from the listing', async () => {
     const created = await send('para apagar');
     const res = await app.inject({
       method: 'DELETE',
@@ -86,7 +86,7 @@ describe('chat: mensagens e canais', () => {
     expect(await listMessages()).toHaveLength(0);
   });
 
-  it('um member não pode apagar a mensagem de outro, mas o admin pode moderar', async () => {
+  it('a member cannot delete another\'s message, but the admin can moderate', async () => {
     const member = await createUserAs(app, token, 'membro-chat', 'member');
     const created = await send('mensagem do admin', token);
 
@@ -105,7 +105,7 @@ describe('chat: mensagens e canais', () => {
     expect(allowedByAdmin.statusCode).toBe(200);
   });
 
-  it('editar/apagar uma mensagem inexistente dá 404', async () => {
+  it('editing or deleting a missing message gives 404', async () => {
     const patch = await app.inject({
       method: 'PATCH',
       url: '/chat/messages/does-not-exist',
@@ -121,16 +121,16 @@ describe('chat: mensagens e canais', () => {
     expect(del.statusCode).toBe(404);
   });
 
-  it('atualiza o tópico do canal', async () => {
+  it('updates the channel topic', async () => {
     const res = await app.inject({
       method: 'PATCH',
       url: `/chat/channels/${channelId}`,
       headers: auth(token),
-      payload: { topic: 'Novo tópico' },
+      payload: { topic: 'New topic' },
     });
     expect(res.statusCode).toBe(200);
     const list = await app.inject({ method: 'GET', url: '/chat/channels', headers: auth(token) });
-    expect(list.json().find((c: { id: string }) => c.id === channelId).topic).toBe('Novo tópico');
+    expect(list.json().find((c: { id: string }) => c.id === channelId).topic).toBe('New topic');
   });
 
   it('quem criou o canal apaga-o — desaparece da listagem', async () => {
@@ -144,9 +144,9 @@ describe('chat: mensagens e canais', () => {
     expect(list.json()).toHaveLength(0);
   });
 
-  // chat:write é falar, não decidir a estrutura de canais de toda a gente —
-  // isso é gerir o chat (chat:manage), só de moderator/admin.
-  it('um member não cria, não edita o tópico, nem apaga canais', async () => {
+  // chat:write is speaking, not deciding everyone's channel structure — that's
+  // managing the chat, and belongs to moderator and admin.
+  it('a member cannot create, retopic or delete channels', async () => {
     const member = await createUserAs(app, token, 'membro-canais', 'member');
 
     const create = await app.inject({
@@ -176,7 +176,7 @@ describe('chat: mensagens e canais', () => {
     expect(list.json()).toHaveLength(1);
   });
 
-  it('um moderator cria, edita o tópico e apaga canais — mesmo os que não criou', async () => {
+  it('a moderator creates, retopics and deletes channels, including others\'', async () => {
     const moderator = await createUserAs(app, token, 'mod-canais', 'moderator');
     const own = await app.inject({
       method: 'POST',
@@ -201,7 +201,7 @@ describe('chat: mensagens e canais', () => {
     expect(deleteOther.statusCode).toBe(200);
   });
 
-  it('quem modera apaga a mensagem de outro; um member não', async () => {
+  it('a moderator deletes another\'s message; a member cannot', async () => {
     const created = await send('mensagem do admin');
     const member = await createUserAs(app, token, 'membro-msg', 'member');
     const denied = await app.inject({
@@ -220,7 +220,7 @@ describe('chat: mensagens e canais', () => {
     expect(allowed.statusCode).toBe(200);
   });
 
-  it('sem sessão não edita o tópico — mesmo caminho do resto da RBAC', async () => {
+  it('no session, no topic edit — the same path as the rest of RBAC', async () => {
     const patch = await app.inject({
       method: 'PATCH',
       url: `/chat/channels/${channelId}`,

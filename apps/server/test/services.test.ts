@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { legacyGetsReverseProxy, proxyOpenPath, SERVICE_CATALOG } from '../src/modules/services.js';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
-describe('Services — centro de aplicações', () => {
+describe('Services — the app centre', () => {
   let app: FastifyInstance;
 
   afterEach(async () => {
     await app.close();
   });
 
-  it('serve o catálogo (Forgejo + Jellyfin) com destaques e categorias', async () => {
+  it('serves the catalogue with featured apps and categories', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const res = await app.inject({ method: 'GET', url: '/services/catalog', headers: auth(token) });
@@ -22,11 +22,11 @@ describe('Services — centro de aplicações', () => {
     expect(body.featured.every((a: { featured?: boolean }) => a.featured)).toBe(true);
     expect(body.categories.some((c: { id: string }) => c.id === 'development')).toBe(true);
     expect(body.categories.some((c: { id: string }) => c.id === 'media')).toBe(true);
-    // O Jellyfin declara uma pasta de ficheiros do utilizador; o Forgejo não.
+    // Jellyfin declares a user file folder; Forgejo doesn't.
     const jelly = body.apps.find((a: { slug: string }) => a.slug === 'jellyfin');
     expect(jelly.filesMount.containerPath).toBe('/media');
-    // O Terraria é um serviço de jogo (TCP): categoria Games, network 'game', e
-    // não oferece reverse-proxy (o proxy é HTTP) — só dashboard + public-access.
+    // Terraria is a game service (TCP): Games category, network 'game', and it
+    // offers no reverse-proxy since the proxy is HTTP.
     expect(slugs).toContain('terraria');
     expect(body.categories.some((c: { id: string }) => c.id === 'games')).toBe(true);
     const terraria = body.apps.find((a: { slug: string }) => a.slug === 'terraria');
@@ -36,31 +36,30 @@ describe('Services — centro de aplicações', () => {
     expect(terraria.integrations).toContain('public-access');
   });
 
-  it('instalar o Terraria traz network:"game" e não fica atrás do reverse-proxy', async () => {
+  it('installing Terraria yields network:"game" and no reverse-proxy', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const install = await app.inject({
       method: 'POST',
       url: '/services',
       headers: auth(token),
-      payload: { slug: 'terraria', name: 'Meu Mundo' },
+      payload: { slug: 'terraria', name: 'My World' },
     });
     expect(install.statusCode).toBe(201);
     const svc = install.json();
     expect(svc.network).toBe('game');
-    expect(svc.port).toBe(7777); // porta do host; o cliente do jogo liga a host:7777
-    // Sem reverse-proxy: não há caminho HTTP "Open" (openPath) para um jogo TCP.
+    expect(svc.port).toBe(7777); // host port; the game client connects to host:7777
+    // Without the reverse-proxy there's no HTTP "Open" path for a TCP game.
     expect(svc.reverseProxy).toBe(false);
     expect(svc.openPath).toBeNull();
   });
 
-  it('a migração de integrações de rede legadas nunca dá reverse-proxy a uma app de jogo', () => {
-    // Regressão: instalar o Terraria e reiniciar o servidor (em modo Docker)
-    // fazia a migração "instâncias antigas eram sempre loopback+proxy" apanhar
-    // a instância nova por engano — o botão "Open" HTTP reaparecia sozinho
-    // numa app TCP que nunca teve acesso pelo proxy. A migração só corre com
-    // Docker ligado (useDocker), que os testes Node nunca ligam — por isso
-    // testamos a decisão em si (legacyGetsReverseProxy), não o fluxo completo.
+  it('the legacy network-integration migration never grants reverse-proxy to a game app', () => {
+    // Regression: installing a game and restarting the server made the "legacy
+    // instances were always loopback+proxy" migration catch the new instance by
+    // mistake, so an HTTP Open button reappeared on a TCP app. The migration
+    // only runs with Docker on, which Node tests never enable, so this tests the
+    // decision itself rather than the whole flow.
     const terraria = SERVICE_CATALOG.find((a) => a.slug === 'terraria')!;
     const forgejo = SERVICE_CATALOG.find((a) => a.slug === 'forgejo')!;
     expect(legacyGetsReverseProxy(terraria)).toBe(false);
@@ -68,7 +67,7 @@ describe('Services — centro de aplicações', () => {
     expect(legacyGetsReverseProxy(undefined)).toBe(false);
   });
 
-  it('o n8n está na loja como app de automação atrás do proxy autenticado', async () => {
+  it('n8n is in the store as an automation app behind the authenticated proxy', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const body = (await app.inject({ method: 'GET', url: '/services/catalog', headers: auth(token) })).json();
@@ -76,34 +75,34 @@ describe('Services — centro de aplicações', () => {
     const n8n = body.apps.find((a: { slug: string }) => a.slug === 'n8n');
     expect(n8n.category).toBe('automation');
     expect(n8n.docker.port).toBe(5678);
-    // App web pelo proxy autenticado (não é jogo nem acesso direto), e o proxy
-    // REMOVE o prefixo: o N8N_PATH só faz o n8n gerar URLs prefixados, ele
-    // continua a servir na raiz (ao contrário do Vaultwarden).
+    // A web app behind the authenticated proxy (neither a game nor direct
+    // access), and the proxy *strips* the prefix: N8N_PATH only makes n8n
+    // generate prefixed URLs, it still serves at the root.
     expect(n8n.network ?? 'web').toBe('web');
     expect(n8n.integrations).toContain('reverse-proxy');
     expect(n8n.directAccess).toBeUndefined();
     expect(n8n.proxyKeepsPrefix).toBeUndefined();
   });
 
-  it('o "Open" do n8n aterra no /signin (contorna o bug de sub-path do n8n)', () => {
-    // Regressão: aberto na raiz sem sessão, o n8n redireciona para
-    // /signin?redirect=<pathname JÁ com o prefixo do proxy> e, depois do login,
-    // o router prefixa outra vez → /services/<id>/app/services/<id>/app/ → 404.
-    // Aterrar direto no /signin não gera o parâmetro redirect. Só instâncias com
-    // Docker real ganham openPath, e os testes Node nunca ligam o Docker — por
-    // isso testa-se a composição do caminho (como em legacyGetsReverseProxy).
+  it("n8n's Open lands on /signin, working around its sub-path bug", () => {
+    // Regression: opened at the root without a session, n8n redirects to
+    // /signin?redirect=<pathname that already carries the proxy prefix>, and
+    // after login its router prefixes it again, giving a doubled path that 404s.
+    // Landing straight on /signin produces no redirect parameter. Only instances
+    // with real Docker get an openPath, and Node tests never enable Docker, so
+    // this tests the path composition instead.
     const n8n = SERVICE_CATALOG.find((a) => a.slug === 'n8n')!;
     const forgejo = SERVICE_CATALOG.find((a) => a.slug === 'forgejo')!;
     expect(proxyOpenPath('abc', n8n)).toBe('/services/abc/app/signin');
     expect(proxyOpenPath('abc', forgejo)).toBe('/services/abc/app/');
     expect(proxyOpenPath('abc', undefined)).toBe('/services/abc/app/');
-    // As env do n8n dependem do reverse-proxy, por isso alternar essa integração
-    // tem de recriar o container (ver envFollowsProxy); as outras apps não.
+    // n8n's env depends on the reverse-proxy, so toggling that integration must
+    // recreate the container (see envFollowsProxy); other apps don't.
     expect(n8n.envFollowsProxy).toBe(true);
     expect(forgejo.envFollowsProxy).toBeUndefined();
   });
 
-  it('instalar o Terraria com config guarda-a e devolve-a', async () => {
+  it('installing Terraria with a config stores and returns it', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const custom = await app.inject({
@@ -112,29 +111,29 @@ describe('Services — centro de aplicações', () => {
       headers: auth(token),
       payload: {
         slug: 'terraria',
-        name: 'Mundo Grande',
-        terraria: { worldSize: 3, difficulty: 1, worldName: 'Aventura', maxPlayers: 16, password: 'segredo', motd: 'Olá!' },
+        name: 'Big World',
+        terraria: { worldSize: 3, difficulty: 1, worldName: 'Adventure', maxPlayers: 16, password: 'secret', motd: 'Hello!' },
       },
     });
     expect(custom.statusCode).toBe(201);
     expect(custom.json().terraria).toEqual({
       worldSize: 3,
       difficulty: 1,
-      worldName: 'Aventura',
+      worldName: 'Adventure',
       maxPlayers: 16,
-      password: 'segredo',
-      motd: 'Olá!',
+      password: 'secret',
+      motd: 'Hello!',
     });
   });
 
-  it('os defaults do Terraria aparecem quando se instala sem config', async () => {
+  it('Terraria defaults appear when installing without a config', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const install = await app.inject({
       method: 'POST',
       url: '/services',
       headers: auth(token),
-      payload: { slug: 'terraria', name: 'Padrão' },
+      payload: { slug: 'terraria', name: 'Default' },
     });
     expect(install.statusCode).toBe(201);
     expect(install.json().terraria).toEqual({
@@ -147,7 +146,7 @@ describe('Services — centro de aplicações', () => {
     });
   });
 
-  it('PATCH /game atualiza a config (em quente e do mundo) e reflete-se no GET', async () => {
+  it('PATCH /game updates the config and it shows up on GET', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const id = (
@@ -155,7 +154,7 @@ describe('Services — centro de aplicações', () => {
         method: 'POST',
         url: '/services',
         headers: auth(token),
-        payload: { slug: 'terraria', name: 'Meu Mundo' },
+        payload: { slug: 'terraria', name: 'My World' },
       })
     ).json().id;
 
@@ -163,7 +162,7 @@ describe('Services — centro de aplicações', () => {
       method: 'PATCH',
       url: `/services/${id}/game`,
       headers: auth(token),
-      payload: { worldSize: 1, difficulty: 2, worldName: 'Novo', maxPlayers: 4, password: 'pw', motd: 'MOTD' },
+      payload: { worldSize: 1, difficulty: 2, worldName: 'New', maxPlayers: 4, password: 'pw', motd: 'MOTD' },
     });
     expect(patch.statusCode).toBe(200);
     expect(patch.json().terraria.maxPlayers).toBe(4);
@@ -172,14 +171,14 @@ describe('Services — centro de aplicações', () => {
     expect(got.terraria).toEqual({
       worldSize: 1,
       difficulty: 2,
-      worldName: 'Novo',
+      worldName: 'New',
       maxPlayers: 4,
       password: 'pw',
       motd: 'MOTD',
     });
   });
 
-  it('PATCH /game valida (worldSize fora do intervalo → 400) e recusa apps não-jogo', async () => {
+  it('PATCH /game validates (out-of-range worldSize -> 400) and rejects non-game apps', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const terrariaId = (
@@ -206,7 +205,7 @@ describe('Services — centro de aplicações', () => {
     expect(notGame.statusCode).toBe(400);
   });
 
-  it('reset-world responde ao admin e recusa quem só tem services:read', async () => {
+  it('reset-world answers the admin and refuses services:read only', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const id = (
@@ -216,7 +215,7 @@ describe('Services — centro de aplicações', () => {
     const ok = await app.inject({ method: 'POST', url: `/services/${id}/reset-world`, headers: auth(token) });
     expect(ok.statusCode).toBe(200);
 
-    // Um member só tem services:read: nem edita a config (write) nem cria mundo (manage).
+    // A member only has services:read: neither editing config nor a new world.
     const memberToken = await createUserAs(app, token, 'jogador', 'member');
     const denyPatch = await app.inject({
       method: 'PATCH',
@@ -229,7 +228,7 @@ describe('Services — centro de aplicações', () => {
     expect(denyReset.statusCode).toBe(403);
   });
 
-  it('players: sem Docker devolve indisponível, com o max da config', async () => {
+  it('players: without Docker reports unavailable, with max from config', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const id = (
@@ -243,12 +242,12 @@ describe('Services — centro de aplicações', () => {
 
     const res = await app.inject({ method: 'GET', url: `/services/${id}/players`, headers: auth(token) });
     expect(res.statusCode).toBe(200);
-    // Sem Docker (modelo), não há REST para consultar: indisponível, mas o max
-    // vem da config para a UI poder mostrar "— / 12".
+    // Without Docker there's no REST API to query: unavailable, but max still
+    // comes from config so the UI can show "— / 12".
     expect(res.json()).toEqual({ available: false, online: 0, max: 12, players: [] });
   });
 
-  it('players: recusa apps não-jogo (400) e instância inexistente (404)', async () => {
+  it('players: rejects non-game apps (400) and a missing instance (404)', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const forgejoId = (
@@ -260,7 +259,7 @@ describe('Services — centro de aplicações', () => {
     expect(missing.statusCode).toBe(404);
   });
 
-  it('arranca sem instâncias — a loja abre limpa', async () => {
+  it('starts with no instances — the store opens empty', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const res = await app.inject({ method: 'GET', url: '/services', headers: auth(token) });
@@ -268,7 +267,7 @@ describe('Services — centro de aplicações', () => {
     expect(res.json()).toHaveLength(0);
   });
 
-  it('uma instância recém-instalada traz métricas e fica na versão do catálogo', async () => {
+  it('a freshly installed instance has metrics and the catalogue version', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const install = await app.inject({
@@ -279,16 +278,16 @@ describe('Services — centro de aplicações', () => {
     });
     const forgejo = install.json();
     expect(forgejo.status).toBe('running');
-    expect(forgejo.version).toBe('10.0'); // versão do catálogo
+    expect(forgejo.version).toBe('10.0'); // catalogue version
     expect(forgejo.updateAvailable).toBe(false);
-    expect(forgejo.port).toBe(3000); // porta do host; o URL é composto no cliente
+    expect(forgejo.port).toBe(3000); // host port; the URL is composed client-side
     expect(forgejo.stats.uptime).toBeGreaterThanOrEqual(0);
-    // Sem motor real, não se inventam métricas: só uptime é exposto.
+    // With no real engine, no metrics are invented: only uptime is exposed.
     expect(forgejo.stats.cpu).toBeUndefined();
     expect(forgejo.stats.storage).toBeUndefined();
   });
 
-  it('app singleton não se instala duas vezes', async () => {
+  it('a singleton app cannot be installed twice', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const first = await app.inject({
@@ -307,7 +306,7 @@ describe('Services — centro de aplicações', () => {
     expect(second.statusCode).toBe(409);
   });
 
-  it('instala, atua sobre e desinstala uma instância', async () => {
+  it('installs, acts on and uninstalls an instance', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
 
@@ -343,7 +342,7 @@ describe('Services — centro de aplicações', () => {
     expect(gone.statusCode).toBe(404);
   });
 
-  it('repair recoloca uma instância parada em running (no modelo, sem Docker)', async () => {
+  it('repair brings a stopped instance back to running (modelled, no Docker)', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const install = await app.inject({
@@ -365,7 +364,7 @@ describe('Services — centro de aplicações', () => {
     expect(repair.json().status).toBe('running');
   });
 
-  it('rejeita nome duplicado e slug fora do catálogo', async () => {
+  it('rejects a duplicate name and a slug outside the catalogue', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     await app.inject({
@@ -385,32 +384,32 @@ describe('Services — centro de aplicações', () => {
       method: 'POST',
       url: '/services',
       headers: auth(token),
-      payload: { slug: 'immich' }, // já não está no catálogo
+      payload: { slug: 'immich' }, // no longer in the catalogue
     });
     expect(bogus.statusCode).toBe(404);
   });
 
-  it('o reverse-proxy de uma app exige sessão: sem token dá 401', async () => {
+  it("an app's reverse-proxy requires a session: no token gives 401", async () => {
     app = await makeApp();
     await bootstrapAdmin(app);
     // Sem qualquer credencial — o estranho na rede que sabe o caminho.
     const root = await app.inject({ method: 'GET', url: '/services/qualquer/app/' });
     expect(root.statusCode).toBe(401);
-    // Um sub-recurso (asset) é igualmente barrado, não só a raiz.
+    // A sub-resource (an asset) is barred too, not only the root.
     const asset = await app.inject({ method: 'GET', url: '/services/qualquer/app/assets/css/index.css' });
     expect(asset.statusCode).toBe(401);
-    // Token inválido também não entra.
+    // An invalid token doesn't get in either.
     const bogus = await app.inject({ method: 'GET', url: '/services/qualquer/app/?token=nope' });
     expect(bogus.statusCode).toBe(401);
   });
 
-  it('integrações de rede: reverse-proxy vem ligada do catálogo, e alternam-se', async () => {
+  it('network integrations: reverse-proxy comes on from the catalogue, and both toggle', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const inst = (
       await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'forgejo', name: 'Fj' } })
     ).json();
-    expect(inst.reverseProxy).toBe(true); // o catálogo liga-a por omissão
+    expect(inst.reverseProxy).toBe(true); // the catalogue enables it by default
     expect(inst.publicAccess).toBe(false);
 
     // Ligar public-access.
@@ -435,10 +434,10 @@ describe('Services — centro de aplicações', () => {
     expect(noproxy.json().publicAccess).toBe(true);
   });
 
-  it('a view Services do Files lista só apps com filesMount + integração files, e barra path traversal', async () => {
+  it("Files' Services view lists only apps with filesMount plus the files integration, and blocks path traversal", async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
-    // Forgejo não tem filesMount → não aparece; Jellyfin tem e traz files ligada.
+    // Forgejo has no filesMount so it doesn't appear; Jellyfin does, with files on.
     await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'forgejo', name: 'Fj' } });
     const jelly = (
       await app.inject({ method: 'POST', url: '/services', headers: auth(token), payload: { slug: 'jellyfin', name: 'Media' } })
@@ -455,7 +454,7 @@ describe('Services — centro de aplicações', () => {
     expect(ls.statusCode).toBe(200);
     expect(ls.json().entries).toEqual([]);
 
-    // Path traversal barrado (400), nunca serve fora da pasta do serviço.
+    // Path traversal blocked (400); never serves outside the service folder.
     const bad = await app.inject({
       method: 'GET',
       url: `/files/services/${jelly.id}?path=${encodeURIComponent('../../etc')}`,
@@ -463,7 +462,7 @@ describe('Services — centro de aplicações', () => {
     });
     expect(bad.statusCode).toBe(400);
 
-    // Desligar a integração files → o serviço deixa de aparecer na view.
+    // Turning the files integration off removes the service from the view.
     await app.inject({
       method: 'PATCH',
       url: `/services/${jelly.id}/integrations`,
@@ -474,7 +473,7 @@ describe('Services — centro de aplicações', () => {
     expect(list2.json()).toHaveLength(0);
   });
 
-  it('alterar integrações exige services:write — o member leva 403', async () => {
+  it('changing integrations requires services:write — a member gets 403', async () => {
     app = await makeApp();
     const adminToken = await bootstrapAdmin(app);
     const memberToken = await createUserAs(app, adminToken, 'member1', 'member');
@@ -490,11 +489,11 @@ describe('Services — centro de aplicações', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('o reverse-proxy autentica antes de olhar o alvo: com sessão mas sem container, 404 (não revela existência a quem não entra)', async () => {
+  it('the reverse-proxy authenticates before looking at the target: with a session but no container, 404', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
-    // Autenticado (services:read via admin), mas em modo de teste não há Docker:
-    // nenhuma instância é reencaminhável → 404 (e não 401, que é o de fora).
+    // Authenticated, but in test mode there's no Docker: no instance is
+    // forwardable, so 404 rather than the 401 an outsider would get.
     const res = await app.inject({
       method: 'GET',
       url: '/services/inexistente/app/',
@@ -503,7 +502,7 @@ describe('Services — centro de aplicações', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it('respeita o RBAC: member lê mas não instala, e não vê o Runtime', async () => {
+  it('respects RBAC: a member reads but cannot install, and cannot see Runtime', async () => {
     app = await makeApp();
     const adminToken = await bootstrapAdmin(app);
     const memberToken = await createUserAs(app, adminToken, 'member1', 'member');
@@ -522,7 +521,7 @@ describe('Services — centro de aplicações', () => {
     const runtime = await app.inject({ method: 'GET', url: '/services/runtime', headers: auth(memberToken) });
     expect(runtime.statusCode).toBe(403);
 
-    // admin instala e vê o Runtime com o container correspondente.
+    // The admin installs and sees Runtime with the matching container.
     await app.inject({
       method: 'POST',
       url: '/services',

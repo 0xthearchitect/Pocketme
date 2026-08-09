@@ -3,28 +3,25 @@ import type { DB } from './db.js';
 import type { AuthUser } from './types.js';
 
 /**
- * Visibilidade das pastas privadas do módulo Files (migration 0011). Partilhado
- * de propósito entre o módulo (src/modules/files.ts, que injeta o filtro em
- * todas as queries de leitura) e o canal WS (core/routes/ws.ts, que o usa para
- * não difundir a existência de itens privados a quem não lhes tem acesso). A
- * tabela `files`/`file_shares` é definida pelas migrações do core, por isso o
- * filtro mora aqui, no core, tal como core/storage.ts já conhece data/files/.
+ * Visibility of the Files module's private folders. Deliberately shared between
+ * the module, which injects the filter into every read query, and the WebSocket
+ * channel, which uses it so private items aren't announced to people without
+ * access. The tables come from core migrations, so the filter lives in core.
  *
- * `gates`  = pastas privadas a que o utilizador NÃO tem acesso: não é dono, nem
- *            lhe foi partilhada (por utilizador nem por papel).
- * `blocked` = essas pastas E toda a subárvore por baixo delas — a privacidade
- *            herda para dentro, por isso um ficheiro fundo numa pasta privada
- *            fica escondido na mesma.
+ * `gates`   = private folders the user has no access to: not the owner, and not
+ *             shared with them by user or by role.
+ * `blocked` = those folders and their whole subtree — privacy inherits
+ *             downwards, so a file deep inside a private folder stays hidden.
  *
- * Quem tem files:manage (ou '*') vê tudo — filtro vazio, comportamento idêntico
- * ao anterior a esta funcionalidade.
+ * Anyone with files:manage (or '*') sees everything: an empty filter, behaving
+ * exactly as before this feature existed.
  */
 export interface Visibility {
-  /** Prefixo `WITH RECURSIVE …` a colar antes do SELECT (define `blocked`). */
+  /** `WITH RECURSIVE …` prefix to place before the SELECT (defines `blocked`). */
   cte: string;
-  /** Cláusula ` AND f.id NOT IN (…)` a juntar ao WHERE (alias `f` obrigatório). */
+  /** ` AND f.id NOT IN (…)` clause to append to the WHERE (alias `f` required). */
   clause: string;
-  /** Parâmetros da CTE — vão SEMPRE antes dos parâmetros próprios da query. */
+  /** CTE parameters — these always precede the query's own parameters. */
   params: unknown[];
 }
 
@@ -49,10 +46,10 @@ export function fileVisibility(user: AuthUser): Visibility {
 }
 
 /**
- * Um item concreto é visível para o utilizador? Usa a mesma CTE `blocked`: o id
- * é visível se NÃO estiver bloqueado. `== null` (não `!== undefined`) porque o
- * bun:sqlite do sidecar devolve null e o better-sqlite3 devolve undefined
- * quando a .get() não encontra linha (ver nota no CLAUDE.md).
+ * Is a given item visible to the user? Uses the same `blocked` CTE: the id is
+ * visible when it isn't blocked. `== null` rather than `!== undefined` because
+ * the sidecar's bun:sqlite returns null and better-sqlite3 undefined when
+ * .get() finds no row.
  */
 export function canSeeFile(db: DB, user: AuthUser, id: string): boolean {
   if (hasPermission(user, 'files:manage')) return true;

@@ -3,8 +3,8 @@ import { buildApp } from '../src/app.js';
 import type { Config, Edition } from '../src/core/config.js';
 
 /**
- * `dbPath` só é preciso a quem mede o disco (a quota): com :memory: não há
- * pasta de dados para medir e o tamanho é sempre 0.
+ * `dbPath` is only needed by tests that measure disk usage: with :memory:
+ * there's no data folder to measure and the size is always 0.
  */
 export async function makeApp(
   edition: Edition = 'personal',

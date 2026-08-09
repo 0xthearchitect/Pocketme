@@ -1,4 +1,4 @@
--- Plataforma: identidade, RBAC, sessões, auditoria (docs/14_Seguranca.md)
+-- Platform: identity, RBAC, sessions, audit.
 
 CREATE TABLE roles (
   id TEXT PRIMARY KEY,
@@ -27,7 +27,7 @@ CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
   token_hash TEXT NOT NULL UNIQUE,
-  device_name TEXT NOT NULL DEFAULT 'desconhecido',
+  device_name TEXT NOT NULL DEFAULT 'unknown',
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   last_used_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   expires_at TEXT NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE sessions (
 );
 CREATE INDEX idx_sessions_user ON sessions(user_id);
 
--- Registo imutável: sem UPDATE/DELETE na aplicação
+-- Immutable log: never updated or deleted by the application.
 CREATE TABLE audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -49,16 +49,15 @@ CREATE TABLE audit_log (
 CREATE INDEX idx_audit_user ON audit_log(user_id);
 CREATE INDEX idx_audit_action ON audit_log(action);
 
--- Papéis do MVP (docs/03, docs/04)
+-- Initial roles.
 INSERT INTO roles (id, name) VALUES
   ('role-admin', 'admin'),
   ('role-manager', 'manager'),
   ('role-member', 'member'),
   ('role-cashier', 'cashier');
 
--- Permissões do núcleo open-source (Personal). As permissões business
--- (products/stock/sales/customers) são concedidas pela migração do overlay
--- business (0003), para o core não referir capacidades proprietárias.
+-- Open-source core permissions. Business permissions are granted by the
+-- overlay's own migration, so the core never names proprietary capabilities.
 INSERT INTO role_permissions (role_id, permission) VALUES
   ('role-admin', '*'),
 

@@ -5,23 +5,22 @@ import type { DB } from './db.js';
 import { localInterfaces } from './system.js';
 
 /**
- * Anúncio mDNS: faz o servidor responder por `<nome>.local` na LAN, para se
- * ligar a ele por um nome em vez de um IP cru (login e acesso a serviços).
+ * mDNS announcement: makes the server answer to `<name>.local` on the LAN, so
+ * it can be reached by name instead of a raw IP.
  *
- * Vive no servidor, não no Rust do desktop: o nome é uma definição em runtime
- * (tabela `settings`) que o servidor já possui, e o respondedor relê-a a cada
- * query — sem plumbing web→Rust nem IPC. Arranca só em main.ts (o servidor a
- * sério), nunca em buildApp() — assim os testes não abrem sockets UDP.
+ * It lives in the server rather than the desktop's Rust because the name is a
+ * runtime setting the server already owns, and the responder re-reads it on
+ * every query. Started only from main.ts, never from buildApp(), so tests never
+ * open UDP sockets.
  *
- * É best-effort: se o socket não liga (o Avahi ocupa a UDP 5353 em Linux, ou o
- * multicast está bloqueado), regista um aviso e degrada para no-op — o login
- * por IP e o painel de endereços nas Definições continuam a funcionar.
+ * Best-effort: if the socket won't bind (Avahi holds UDP 5353 on Linux, or
+ * multicast is blocked) it logs a warning and degrades to a no-op.
  */
 
 const MDNS_NAME_KEY = 'mdns.name';
 
-/** Reduz um texto a um rótulo mDNS válido: minúsculas, só `[a-z0-9-]`, sem
- * hífen nas bordas. `''` quando não sobra nada aproveitável. */
+/** Reduces text to a valid mDNS label: lowercase, `[a-z0-9-]` only, no leading
+ * or trailing hyphen. `''` when nothing usable is left. */
 export function sanitizeName(input: string): string {
   return input
     .toLowerCase()
@@ -30,9 +29,9 @@ export function sanitizeName(input: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** O nome efetivo por onde o servidor se anuncia: a definição `mdns.name`,
- * senão o hostname da máquina sanitizado, senão 'pocketme'. É a fonte única —
- * usada pelo respondedor e pelo /system. */
+/** The effective name the server announces: the `mdns.name` setting, else the
+ * sanitised machine hostname, else 'pocketme'. Single source of truth, used by
+ * both the responder and /system. */
 export function effectiveMdnsName(db: DB): string {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(MDNS_NAME_KEY) as
     | { value: string }
@@ -53,7 +52,7 @@ export function writeMdnsName(db: DB, name: string | null): void {
 }
 
 export interface MdnsHandle {
-  /** Reanuncia o nome atual (resposta gratuita) — chamado quando o nome muda. */
+  /** Re-announces the current name (gratuitous response), on name change. */
   announce(): void;
   stop(): void;
 }
@@ -64,16 +63,15 @@ export function startMdns(app: FastifyInstance): MdnsHandle {
   const db = app.db;
   const port = app.config.port;
 
-  /** O IPv4 da LAN por onde responder (o primeiro não-interno). null se só há
-   * loopback — nesse caso não há nada de útil a anunciar. */
+  /** The LAN IPv4 to answer with (first non-internal). null when there's only
+   * loopback, in which case there is nothing useful to announce. */
   const address = (): string | null => localInterfaces()[0]?.address ?? null;
 
   try {
-    // `interface` fixa o socket à placa da LAN, em vez de deixar o multicast-dns
-    // escolher por omissão. É determinante em máquinas multi-placa (Windows com
-    // adaptadores virtuais de WSL/Hyper-V, ou este servidor com pontes Docker):
-    // por omissão o anúncio saía por uma NIC que não é a da LAN e nunca chegava
-    // aos outros dispositivos. Ligado a este IP, sai pela interface certa.
+    // `interface` pins the socket to the LAN NIC instead of letting
+    // multicast-dns pick. This decides it on multi-NIC machines (Windows with
+    // WSL/Hyper-V adapters, or this server with Docker bridges), where the
+    // default sent announcements out of a NIC nobody could hear.
     const bindIp = address();
     const mdns = bindIp ? makeMdns({ interface: bindIp }) : makeMdns();
 
@@ -86,9 +84,9 @@ export function startMdns(app: FastifyInstance): MdnsHandle {
     mdns.on('query', (query) => {
       const target = `${effectiveMdnsName(db)}.local`;
       for (const q of query.questions ?? []) {
-        // 'ANY' (QTYPE 255) não está na união de tipos do dns-packet, mas chega
-        // no fio — daí comparar como string. Só o NOSSO nome: <hostname>.local
-        // é do Avahi, não lhe pisamos os pés.
+        // 'ANY' (QTYPE 255) isn't in dns-packet's type union but does arrive on
+        // the wire, hence the string compare. Only our own name — <hostname>.local
+        // belongs to Avahi and we don't step on it.
         const type = q.type as string;
         if ((type === 'A' || type === 'ANY') && q.name.toLowerCase() === target) {
           const answers = answersFor(target);
@@ -98,7 +96,7 @@ export function startMdns(app: FastifyInstance): MdnsHandle {
     });
 
     mdns.on('error', (err) => {
-      app.log.warn({ err }, 'mDNS: erro no socket — anúncio por nome indisponível');
+      app.log.warn({ err }, 'mDNS: socket error — name announcement unavailable');
     });
 
     const announce = (): void => {
@@ -112,9 +110,9 @@ export function startMdns(app: FastifyInstance): MdnsHandle {
       }
     };
 
-    // Anúncio inicial, para as caches da LAN saberem de nós sem esperar por uma query.
+    // Initial announcement, so LAN caches learn about us without a query first.
     announce();
-    app.log.info(`mDNS: a anunciar ${effectiveMdnsName(db)}.local → :${port}`);
+    app.log.info(`mDNS: announcing ${effectiveMdnsName(db)}.local -> :${port}`);
 
     return {
       announce,
@@ -122,12 +120,12 @@ export function startMdns(app: FastifyInstance): MdnsHandle {
         try {
           mdns.destroy();
         } catch {
-          /* já fechado */
+          /* already closed */
         }
       },
     };
   } catch (err) {
-    app.log.warn({ err }, 'mDNS: não arrancou (a UDP 5353 pode estar ocupada) — a seguir sem anúncio por nome');
+    app.log.warn({ err }, 'mDNS: did not start (UDP 5353 may be taken) — continuing without name announcement');
     return NOOP;
   }
 }

@@ -51,7 +51,7 @@ describe('websocket', () => {
     await app.close();
   });
 
-  it('sem token a ligação é fechada com 4401', async () => {
+  it('without a token the connection closes with 4401', async () => {
     const { ws } = await connect(`${base}/ws`);
     const code = await new Promise<number>((resolve) => ws.once('close', resolve));
     expect(code).toBe(4401);
@@ -73,17 +73,17 @@ describe('websocket', () => {
       method: 'POST',
       url: `/chat/channels/${channel.json().id}/messages`,
       headers: auth(token),
-      payload: { content: 'olá em tempo real' },
+      payload: { content: 'hello in realtime' },
     });
     const event = await next();
     expect(event.type).toBe('chat.message');
-    expect(event.data.content).toBe('olá em tempo real');
+    expect(event.data.content).toBe('hello in realtime');
     expect(event.data.author).toBe('admin');
     ws.close();
   });
 
-  it('eventos são filtrados pela permissão do utilizador (RBAC)', async () => {
-    // member não tem dashboard:read (é do admin), mas tem chat:read.
+  it('events are filtered by the user\'s permission (RBAC)', async () => {
+    // A member has no dashboard:read (that's the admin's) but does have chat:read.
     const memberToken = await createUserAs(app, token, 'membro-ws', 'member');
     const { ws, next } = await connect(`${base}/ws?token=${memberToken}`);
     const hello = await next();

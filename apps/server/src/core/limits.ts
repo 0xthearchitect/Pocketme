@@ -1,16 +1,17 @@
 import type { DB } from './db.js';
 
 /**
- * Limites de uso — teto por chave, com o mesmo princípio do acesso:
+ * Usage limits — a ceiling per key, resolved the same way access is:
  *
- *     override_user(key) ?? valor_papel(key) ?? default_no_código(key)
+ *     user override ?? role value ?? default in code
  *
- * Guardados na tabela `limits` (scope_type 'role'|'user'). Uma linha com value
- * NULL é um "sem limite" *explícito* neste nível (trava a resolução), diferente
- * de não haver linha nenhuma (cai para o nível seguinte). null final = ilimitado.
+ * Stored in the `limits` table (scope_type 'role'|'user'). A row with a NULL
+ * value is an *explicit* "no limit" at that level and stops resolution, unlike
+ * no row at all, which falls through to the next level. A final null is
+ * unlimited.
  *
- * A quota global de disco (core/storage.ts) é outra coisa — é o teto da máquina;
- * estes são por pessoa/papel e mais apertados.
+ * The global disk quota (core/storage.ts) is a different thing: that one is the
+ * machine's ceiling, these are per person/role and tighter.
  */
 
 export type LimitKind = 'bytes' | 'count' | 'rate';
@@ -20,7 +21,7 @@ export interface LimitMeta {
   module: 'files' | 'chat' | 'auth';
   kind: LimitKind;
   label: string;
-  /** Default quando nada foi configurado. null = ilimitado. */
+  /** Default when nothing is configured. null = unlimited. */
   default: number | null;
 }
 
@@ -47,8 +48,8 @@ export const CORE_LIMITS: LimitMeta[] = [
     default: null,
   },
   {
-    // O teto absoluto do schema (zod max 10_000) continua a valer como sanidade;
-    // este é o limite configurável e nunca deve ser maior do que ele.
+    // The schema's absolute cap still applies as a sanity check; this is the
+    // configurable limit and must never exceed it.
     key: 'chat.max_message_bytes',
     module: 'chat',
     kind: 'bytes',
@@ -56,9 +57,8 @@ export const CORE_LIMITS: LimitMeta[] = [
     default: 10_000,
   },
   {
-    // Teto de sessões ativas por utilizador. Ao logar-se num dispositivo novo,
-    // as sessões mais antigas acima do teto são revogadas (core/auth.ts →
-    // enforceSessionCap). null = sem teto.
+    // Cap on active sessions per user. Signing in on a new device revokes the
+    // oldest sessions above the cap (see enforceSessionCap). null = no cap.
     key: 'auth.max_sessions',
     module: 'auth',
     kind: 'count',
@@ -66,9 +66,8 @@ export const CORE_LIMITS: LimitMeta[] = [
     default: null,
   },
   {
-    // Downloads por minuto por utilizador (janela deslizante, como o rate do
-    // chat). Vale para /files/:id/download autenticado, não para o quick-share
-    // público por token. null = sem teto.
+    // Downloads per minute per user (sliding window, like the chat rate).
+    // Applies to authenticated downloads, not the public share-link route.
     key: 'files.download_rate_per_min',
     module: 'files',
     kind: 'rate',
@@ -82,11 +81,11 @@ const DEFAULTS = new Map(CORE_LIMITS.map((l) => [l.key, l.default] as const));
 export const limitKeys = (): Set<string> => new Set(CORE_LIMITS.map((l) => l.key));
 
 /**
- * Lê o limite de um nível. `undefined` = não há linha (cai para o nível
- * seguinte); `null` = linha com "sem limite"; número = o teto.
+ * Reads one level's limit. `undefined` = no row, so fall through; `null` = a row
+ * meaning "no limit"; a number = the ceiling.
  *
- * `row == null` (não `!== undefined`) porque o bun:sqlite devolve null e o
- * better-sqlite3 undefined quando a .get() não acerta em nada (ver CLAUDE.md).
+ * `row == null` rather than `!== undefined` because bun:sqlite returns null and
+ * better-sqlite3 undefined when .get() matches nothing.
  */
 function readScope(
   db: DB,
@@ -101,7 +100,7 @@ function readScope(
   return row.value == null ? null : Number(row.value);
 }
 
-/** O limite efetivo de uma chave para um utilizador. null = ilimitado. */
+/** The effective limit of a key for a user. null = unlimited. */
 export function resolveLimit(
   db: DB,
   userId: string,
@@ -115,7 +114,7 @@ export function resolveLimit(
   return DEFAULTS.get(key) ?? null;
 }
 
-/** Os valores configurados de um dado scope, como mapa key→value (só linhas existentes). */
+/** A scope's configured values as a key->value map (existing rows only). */
 export function scopeLimits(db: DB, scopeType: 'role' | 'user', scopeId: string): Record<string, number | null> {
   const rows = db
     .prepare('SELECT key, value FROM limits WHERE scope_type = ? AND scope_id = ?')
@@ -126,10 +125,9 @@ export function scopeLimits(db: DB, scopeType: 'role' | 'user', scopeId: string)
 }
 
 /**
- * Substitui *todos* os limites de um scope pelos indicados (semântica de PUT,
- * como o /roles/:name/permissions): as chaves presentes ficam com o seu valor
- * (número = teto, null = "sem limite" explícito), e qualquer chave ausente é
- * apagada — volta a herdar do nível seguinte.
+ * Replaces *all* of a scope's limits with the ones given (PUT semantics): keys
+ * present take their value, and any key absent is deleted, so it goes back to
+ * inheriting from the next level.
  */
 export function replaceScopeLimits(
   db: DB,

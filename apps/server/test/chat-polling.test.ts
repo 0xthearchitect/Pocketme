@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, makeApp } from './helpers.js';
 
-describe('chat: polling incremental', () => {
+describe('chat: incremental polling', () => {
   let app: FastifyInstance;
   let token: string;
 
@@ -14,7 +14,7 @@ describe('chat: polling incremental', () => {
     await app.close();
   });
 
-  it('canal, mensagens e polling com ?after=', async () => {
+  it('channel, messages and polling with ?after=', async () => {
     const channel = await app.inject({
       method: 'POST',
       url: '/chat/channels',
@@ -27,7 +27,7 @@ describe('chat: polling incremental', () => {
       method: 'POST',
       url: `/chat/channels/${channelId}/messages`,
       headers: auth(token),
-      payload: { content: 'Olá!' },
+      payload: { content: 'Hello!' },
     });
 
     const list = await app.inject({

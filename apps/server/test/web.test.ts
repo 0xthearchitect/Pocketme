@@ -3,19 +3,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
 /**
- * Acesso pelo browser: servir a UI por HTTP, opt-in nas definições. O que
- * interessa garantir aqui não é o conteúdo do bundle (isso é o build do Vite) —
- * é que o interruptor manda, que ligá-lo não abre nada da API a quem não tem
- * sessão, e que esta camada nunca rouba um caminho a uma rota real.
+ * Browser access: serving the UI over HTTP, opt-in from settings. What matters
+ * here isn't the bundle's contents (that's Vite's build) but that the toggle
+ * rules, that turning it on opens no API to anyone without a session, and that
+ * this layer never steals a path from a real route.
  */
-describe('acesso pelo browser', () => {
+describe('browser access', () => {
   let app: FastifyInstance;
 
   afterEach(async () => {
     await app.close();
   });
 
-  it('desligado por omissão: a raiz responde 404, como se não existisse', async () => {
+  it('off by default: the root answers 404, as if it never existed', async () => {
     app = await makeApp();
     await bootstrapAdmin(app);
     const res = await app.inject({ method: 'GET', url: '/' });
@@ -23,78 +23,79 @@ describe('acesso pelo browser', () => {
     expect(res.json().error).toBe('Not Found');
   });
 
-  it('ligado, serve o index.html na raiz — sem exigir sessão (é só o bundle)', async () => {
+  it('on, serves index.html at the root without a session — it is only the bundle', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const on = await app.inject({ method: 'PUT', url: '/settings/web', headers: auth(token), payload: { enabled: true } });
     expect(on.statusCode).toBe(200);
     expect(on.json().enabled).toBe(true);
 
-    // Sem cabeçalho de autenticação nenhum: é o browser a pedir a página.
+    // No authentication header at all: this is a browser asking for the page.
     const res = await app.inject({ method: 'GET', url: '/' });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('<div id="root">');
   });
 
-  it('desligar volta a fechar, sem reiniciar o servidor', async () => {
+  it('turning it off closes it again, with no server restart', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     await app.inject({ method: 'PUT', url: '/settings/web', headers: auth(token), payload: { enabled: true } });
     expect((await app.inject({ method: 'GET', url: '/' })).statusCode).toBe(200);
 
     await app.inject({ method: 'PUT', url: '/settings/web', headers: auth(token), payload: { enabled: false } });
-    // Mesmíssima instância do servidor — a setting lê-se a cada pedido.
+    // The very same server instance — the setting is read per request.
     expect((await app.inject({ method: 'GET', url: '/' })).statusCode).toBe(404);
   });
 
-  it('nunca sombreia a API: uma rota real continua a ser a rota real', async () => {
+  it('never shadows the API: a real route stays the real route', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     await app.inject({ method: 'PUT', url: '/settings/web', headers: auth(token), payload: { enabled: true } });
 
-    // Rota que existe: responde ela, não o index.html.
+    // A route that exists answers itself, not index.html.
     const health = await app.inject({ method: 'GET', url: '/health' });
     expect(health.statusCode).toBe(200);
     expect(health.json().status).toBe('ok');
 
-    // Rota protegida continua protegida — servir o bundle não abre dados.
+    // A protected route stays protected: serving the bundle opens no data.
     const files = await app.inject({ method: 'GET', url: '/files' });
     expect(files.statusCode).toBe(401);
 
-    // Um caminho de API que não existe continua a dar 404 JSON, não uma página.
-    const missing = await app.inject({ method: 'GET', url: '/nao-existe', headers: { accept: 'application/json' } });
+    // An API path that doesn't exist still gives a JSON 404, not a page.
+    const missing = await app.inject({ method: 'GET', url: '/does-not-exist', headers: { accept: 'application/json' } });
     expect(missing.statusCode).toBe(404);
     expect(missing.json().error).toBe('Not Found');
   });
 
-  it('rota da SPA: navegação de browser recebe o index.html; um asset em falta dá 404', async () => {
+  it('SPA route: a browser navigation gets index.html; a missing asset gives 404', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     await app.inject({ method: 'PUT', url: '/settings/web', headers: auth(token), payload: { enabled: true } });
 
-    // O browser a abrir uma rota interna da app (sem ficheiro correspondente).
-    const deep = await app.inject({ method: 'GET', url: '/qualquer/rota', headers: { accept: 'text/html' } });
+    // The browser opening an internal app route, with no matching file.
+    const deep = await app.inject({ method: 'GET', url: '/some/route', headers: { accept: 'text/html' } });
     expect(deep.statusCode).toBe(200);
     expect(deep.headers['content-type']).toContain('text/html');
 
-    // Um ficheiro que não existe é um erro, não a página — senão um <script>
-    // partido chegava ao browser como HTML e o erro só aparecia lá dentro.
-    const asset = await app.inject({ method: 'GET', url: '/assets/nao-existe.js', headers: { accept: 'text/html' } });
+    // A missing file is an error, not the page — otherwise a broken <script>
+    // would reach the browser as HTML and the error would surface only inside.
+    const asset = await app.inject({ method: 'GET', url: '/assets/missing.js', headers: { accept: 'text/html' } });
     expect(asset.statusCode).toBe(404);
   });
 
-  it('não serve nada fora do bundle (path traversal)', async () => {
+  it('serves nothing outside the bundle (path traversal)', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     await app.inject({ method: 'PUT', url: '/settings/web', headers: auth(token), payload: { enabled: true } });
     const index = (await app.inject({ method: 'GET', url: '/' })).body;
 
-    // O que se garante NÃO é um 404 a cada tentativa — é que nunca sai um byte
-    // de fora do bundle. Um `/../../../etc/passwd` normaliza para o RELATIVO
-    // `etc/passwd`, que é juntado por baixo da pasta do bundle e por isso nunca
-    // chega ao ficheiro do sistema; não existindo lá, é só mais uma rota
-    // desconhecida e o browser recebe o index.html, como em qualquer outra.
+    // What's guaranteed is not a 404 per attempt but that no byte from outside
+    // the bundle ever leaves. A `/../../../etc/passwd` normalises to the
+    // *relative* `etc/passwd`, which is joined under the bundle folder and so
+    // never reaches
+    // the system file; not existing there, it's just another unknown route and
+    // the browser gets index.html, as with any other.
     for (const url of [
       '/../../../etc/passwd',
       '/%2e%2e%2f%2e%2e%2fetc%2fpasswd',
@@ -104,10 +105,10 @@ describe('acesso pelo browser', () => {
       const res = await app.inject({ method: 'GET', url, headers: { accept: 'text/html' } });
       expect(res.body).not.toContain('root:');
       expect([200, 404]).toContain(res.statusCode);
-      if (res.statusCode === 200) expect(res.body).toBe(index); // a app, nada mais
+      if (res.statusCode === 200) expect(res.body).toBe(index); // the app, nothing else
     }
 
-    // Com extensão de ficheiro não há sequer fallback: é 404 seco.
+    // With a file extension there's no fallback at all: a plain 404.
     const asset = await app.inject({
       method: 'GET',
       url: '/assets/../../../../etc/hosts.css',
@@ -116,10 +117,10 @@ describe('acesso pelo browser', () => {
     expect(asset.statusCode).toBe(404);
   });
 
-  it('só o dono da máquina liga isto: um member leva 403', async () => {
+  it('only the machine owner turns this on: a member gets 403', async () => {
     app = await makeApp();
     const adminToken = await bootstrapAdmin(app);
-    const memberToken = await createUserAs(app, adminToken, 'membro', 'member');
+    const memberToken = await createUserAs(app, adminToken, 'member1', 'member');
     const res = await app.inject({
       method: 'PUT',
       url: '/settings/web',
@@ -127,11 +128,11 @@ describe('acesso pelo browser', () => {
       payload: { enabled: true },
     });
     expect(res.statusCode).toBe(403);
-    // E continua desligado.
+    // And it stays off.
     expect((await app.inject({ method: 'GET', url: '/' })).statusCode).toBe(404);
   });
 
-  it('o estado aparece no /system, para a UI o poder mostrar', async () => {
+  it('the state appears in /system so the UI can show it', async () => {
     app = await makeApp();
     const token = await bootstrapAdmin(app);
     const before = await app.inject({ method: 'GET', url: '/system', headers: auth(token) });

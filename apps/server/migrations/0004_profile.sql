@@ -1,3 +1,3 @@
--- Perfil de utilizador: cor do avatar (o avatar é iniciais + cor; sem upload
--- de ficheiro nesta fase). docs/14_Seguranca.md, docs/17_UI_UX.md.
+-- User profile: avatar colour. The avatar is initials plus a colour, with no
+-- file upload at this stage.
 ALTER TABLE users ADD COLUMN avatar_color TEXT;

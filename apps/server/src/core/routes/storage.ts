@@ -5,17 +5,16 @@ import { requirePermission } from '../auth.js';
 import type { StorageStatus } from '../storage.js';
 
 /**
- * A quota de disco (core/storage.ts) exposta às definições.
+ * The disk quota (core/storage.ts) exposed to settings.
  *
- * É uma definição da máquina, não da conta: quem manda no disco é quem aloja o
- * servidor, por isso pede permissões próprias — que hoje só o admin tem, pelo
- * seu '*'. O dashboard já mostra o espaço usado a quem tem dashboard:read;
- * mexer no teto é outra conversa.
+ * A machine setting, not an account one: the disk belongs to whoever hosts the
+ * server, so it takes its own permission. The dashboard already shows usage to
+ * anyone with dashboard:read; changing the ceiling is another matter.
  */
 
 /**
- * Teto mínimo. A BD vazia com o WAL já pesa alguns MB, e um teto abaixo disso
- * punha a app cheia logo no primeiro arranque — não é um limite, é um tijolo.
+ * Minimum ceiling. An empty DB with its WAL already weighs a few MB, and a
+ * ceiling below that would report the app full on first boot.
  */
 const MIN_LIMIT = 64 * 1024 * 1024;
 
@@ -42,8 +41,8 @@ export function registerStorageRoutes(app: FastifyInstance): void {
       preHandler: requirePermission('storage:manage'),
     },
     async (req): Promise<StorageStatus> => {
-      // Um teto abaixo do que já está ocupado é legítimo: quer dizer "para de
-      // crescer", e a app fica cheia até o dono libertar espaço ou o subir.
+      // A ceiling below current usage is legitimate: it means "stop growing",
+      // and the app stays full until space is freed or the ceiling is raised.
       app.storage.setLimit(req.body.limit);
       app.audit(req, 'storage.limit', 'settings', 'storage.limit_bytes', { limit: req.body.limit });
       return app.storage.status();

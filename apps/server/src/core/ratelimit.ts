@@ -1,16 +1,16 @@
 /**
- * Rate-limit em memória, janela deslizante por chave (ex.: userId no chat).
+ * In-memory rate limit, sliding window per key (e.g. userId in chat).
  *
- * Não é uma fronteira de segurança dura — o contador vive no processo e
- * reinicia com ele. Serve o que precisa: travar flood de mensagens. Um servidor
- * pessoal tem poucos utilizadores, por isso o custo de memória é irrelevante.
+ * Not a hard security boundary — the counter lives in the process and resets
+ * with it — but enough for what it's for: stopping message floods. A personal
+ * server has few users, so the memory cost is irrelevant.
  */
 const hits = new Map<string, number[]>();
 
 /**
- * Regista uma tentativa e diz se cabe no limite: até `perWindow` acessos por
- * `windowMs`. Uma tentativa rejeitada não conta para a janela (não te empurra o
- * desbloqueio para a frente por bateres à porta).
+ * Records an attempt and says whether it fits the limit: up to `perWindow` per
+ * `windowMs`. A rejected attempt doesn't count towards the window, so knocking
+ * repeatedly never pushes the unlock further away.
  */
 export function allow(key: string, perWindow: number, windowMs: number): boolean {
   const at = Date.now();
@@ -25,7 +25,7 @@ export function allow(key: string, perWindow: number, windowMs: number): boolean
   return true;
 }
 
-/** Só para testes: limpa o estado entre casos. */
+/** Test-only: clears the state between cases. */
 export function resetRateLimits(): void {
   hits.clear();
 }

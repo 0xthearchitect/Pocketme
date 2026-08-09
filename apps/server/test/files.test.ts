@@ -6,9 +6,9 @@ import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
-/** Lê de volta as entradas de um .zip gerado por core/zip.ts, para os testes
- * não precisarem de nenhuma ferramenta externa (unzip) nem dependência nova —
- * só percorre os local file headers, que é tudo o que buildZip escreve antes
+/** Reads back the entries of a zip produced by core/zip.ts, so the tests need
+ * no external tool or new dependency — it only walks the local file headers,
+ * which is all buildZip writes before
  * da central directory. */
 function readZipEntries(buf: Buffer): { path: string; data: string }[] {
   const entries: { path: string; data: string }[] = [];
@@ -29,8 +29,8 @@ function readZipEntries(buf: Buffer): { path: string; data: string }[] {
 }
 
 /**
- * Files (src/modules/files.ts). Corre sobre uma BD em ficheiro — os blobs vão
- * parar a data/files/, ao lado da BD, e é isso que se está a testar.
+ * Files (src/modules/files.ts). Runs against a file-backed DB, since the blobs
+ * land next to it on disk and that's what's being tested.
  */
 
 const MIN_LIMIT = 64 * 1024 * 1024;
@@ -50,8 +50,8 @@ describe('files: o centro de armazenamento', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  /** Constrói um corpo multipart a sério com o FormData nativo do Node — sem
-   * precisar de nenhuma dependência extra só para os testes. */
+  /** Builds a real multipart body with Node's native FormData, with no extra
+   * dependency just for the tests. */
   async function uploadBody(
     filename: string,
     content: string,
@@ -90,15 +90,15 @@ describe('files: o centro de armazenamento', () => {
     });
 
   it('envia e descarrega um ficheiro — os bytes voltam iguais', async () => {
-    const res = await upload('nota.txt', 'conteúdo de teste');
+    const res = await upload('note.txt', 'test content');
     expect(res.statusCode).toBe(201);
     const { id } = res.json();
 
     const download = await app.inject({ method: 'GET', url: `/files/${id}/download`, headers: auth(token) });
     expect(download.statusCode).toBe(200);
-    expect(download.body).toBe('conteúdo de teste');
+    expect(download.body).toBe('test content');
     expect(download.headers['content-disposition']).toMatch(/attachment/);
-    expect(download.headers['content-disposition']).toMatch(/nota\.txt/);
+    expect(download.headers['content-disposition']).toMatch(/note\.txt/);
 
     const preview = await app.inject({ method: 'GET', url: `/files/${id}/preview`, headers: auth(token) });
     expect(preview.headers['content-disposition']).toMatch(/inline/);
@@ -122,50 +122,50 @@ describe('files: o centro de armazenamento', () => {
     expect((await dl()).statusCode).toBe(429);
   });
 
-  it('download aceita o token pela query — <img>/<iframe> não mandam Authorization', async () => {
-    const res = await upload('nota.txt', 'olá');
+  it('download accepts the token in the query — <img>/<iframe> send no Authorization', async () => {
+    const res = await upload('note.txt', 'hi');
     const { id } = res.json();
     const download = await app.inject({ method: 'GET', url: `/files/${id}/download?token=${token}` });
     expect(download.statusCode).toBe(200);
-    expect(download.body).toBe('olá');
+    expect(download.body).toBe('hi');
   });
 
-  it('descarregar uma pasta vazia dá 400', async () => {
+  it('downloading an empty folder gives 400', async () => {
     const folder = await mkdir('vazia');
     const { id } = folder.json();
     const download = await app.inject({ method: 'GET', url: `/files/${id}/download`, headers: auth(token) });
     expect(download.statusCode).toBe(400);
   });
 
-  it('descarregar uma pasta compacta o conteúdo em .zip, com subpastas preservadas', async () => {
-    const root = (await mkdir('projeto')).json();
+  it('downloading a folder zips its contents, preserving subfolders', async () => {
+    const root = (await mkdir('project')).json();
     const sub = (await mkdir('docs', root.id)).json();
-    await upload('leiame.txt', 'raiz', { parent_id: root.id });
-    await upload('notas.txt', 'dentro da subpasta', { parent_id: sub.id });
+    await upload('readme.txt', 'root', { parent_id: root.id });
+    await upload('notes.txt', 'inside the subfolder', { parent_id: sub.id });
 
     const download = await app.inject({ method: 'GET', url: `/files/${root.id}/download`, headers: auth(token) });
     expect(download.statusCode).toBe(200);
     expect(download.headers['content-type']).toBe('application/zip');
-    expect(download.headers['content-disposition']).toMatch(/projeto\.zip/);
+    expect(download.headers['content-disposition']).toMatch(/project\.zip/);
 
     const entries = readZipEntries(download.rawPayload);
-    expect(entries).toContainEqual({ path: 'projeto/leiame.txt', data: 'raiz' });
-    expect(entries).toContainEqual({ path: 'projeto/docs/notas.txt', data: 'dentro da subpasta' });
+    expect(entries).toContainEqual({ path: 'project/readme.txt', data: 'root' });
+    expect(entries).toContainEqual({ path: 'project/docs/notes.txt', data: 'inside the subfolder' });
   });
 
-  it('quota cheia: o upload dá 507', async () => {
+  it('quota full: upload gives 507', async () => {
     fs.writeFileSync(path.join(dir, 'blob.bin'), Buffer.alloc(MIN_LIMIT));
     await app.inject({ method: 'PUT', url: '/storage', headers: auth(token), payload: { limit: MIN_LIMIT } });
-    const res = await upload('nota.txt', 'x');
+    const res = await upload('note.txt', 'x');
     expect(res.statusCode).toBe(507);
   });
 
-  it('files:manage mexe em ficheiros de outra pessoa; o dono também pode', async () => {
+  it("files:manage touches someone else's files; the owner can too", async () => {
     const member = await createUserAs(app, token, 'joana', 'member');
     const moderator = await createUserAs(app, token, 'rui', 'moderator');
     const mine = (await upload('meu.txt', 'x', {}, member)).json();
 
-    // O próprio dono pode renomear o que é seu.
+    // The owner can rename their own.
     const ownRename = await app.inject({
       method: 'PATCH',
       url: `/files/${mine.id}`,
@@ -188,7 +188,7 @@ describe('files: o centro de armazenamento', () => {
     expect(moderatorAttempt.statusCode).toBe(200);
   });
 
-  it('um member sem files:manage não apaga o ficheiro de outro member', async () => {
+  it('a member without files:manage cannot delete another member\'s file', async () => {
     const alice = await createUserAs(app, token, 'alice', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
     const file = (await upload('alice.txt', 'x', {}, alice)).json();
@@ -197,7 +197,7 @@ describe('files: o centro de armazenamento', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('renomear/mover: 409 em colisão de nome, evento files.item.updated', async () => {
+  it('rename/move: 409 on a name collision, files.item.updated event', async () => {
     const a = (await upload('a.txt', 'a')).json();
     await upload('b.txt', 'b');
 
@@ -219,11 +219,11 @@ describe('files: o centro de armazenamento', () => {
     expect(ok.json()).toMatchObject({ name: 'a-renomeado.txt' });
   });
 
-  it('upload deduplica nomes como o Finder: "nota.txt" vira "nota (1).txt"', async () => {
-    await upload('nota.txt', 'primeira');
-    const second = await upload('nota.txt', 'segunda');
+  it('upload de-duplicates names like Finder: "note.txt" becomes "note (1).txt"', async () => {
+    await upload('note.txt', 'primeira');
+    const second = await upload('note.txt', 'segunda');
     expect(second.statusCode).toBe(201);
-    expect(second.json().name).toBe('nota (1).txt');
+    expect(second.json().name).toBe('note (1).txt');
   });
 
   it('mover para Lixo e restaurar', async () => {
@@ -246,7 +246,7 @@ describe('files: o centro de armazenamento', () => {
   });
 
   it('trashar uma pasta arrasta os filhos; restaurar traz-os de volta', async () => {
-    const folder = (await mkdir('projetos')).json();
+    const folder = (await mkdir('projects')).json();
     const file = (await upload('plano.txt', 'x', { parent_id: folder.id })).json();
 
     await app.inject({ method: 'DELETE', url: `/files/${folder.id}`, headers: auth(token) });
@@ -261,7 +261,7 @@ describe('files: o centro de armazenamento', () => {
   });
 
   it('apagar definitivamente exige estar no Lixo primeiro, e remove o blob do disco', async () => {
-    const file = (await upload('a.txt', 'conteúdo')).json();
+    const file = (await upload('a.txt', 'content')).json();
 
     const tooEarly = await app.inject({ method: 'DELETE', url: `/files/${file.id}/permanent`, headers: auth(token) });
     expect(tooEarly.statusCode).toBe(409);
@@ -275,7 +275,7 @@ describe('files: o centro de armazenamento', () => {
     expect(fs.readdirSync(path.join(dir, 'files'))).toHaveLength(0);
   });
 
-  it('procura por nome em toda a árvore, mesmo dentro de subpastas', async () => {
+  it('searches by name across the whole tree, including subfolders', async () => {
     const folder = (await mkdir('docs')).json();
     await upload('docker-compose.yml', 'x', { parent_id: folder.id });
     await upload('outro.txt', 'x');
@@ -286,15 +286,15 @@ describe('files: o centro de armazenamento', () => {
     expect(names).toEqual(['docker-compose.yml']);
   });
 
-  it('a listagem devolve o tamanho de uma pasta como a soma recursiva do conteúdo', async () => {
+  it('a listing reports a folder size as the recursive sum of its contents', async () => {
     const outer = (await mkdir('outer')).json();
     const inner = (await mkdir('inner', outer.id)).json();
     await upload('a.txt', 'aaaaa', { parent_id: outer.id }); // 5 bytes, filho direto
-    await upload('b.txt', 'bbb', { parent_id: inner.id }); // 3 bytes, um nível abaixo
+    await upload('b.txt', 'bbb', { parent_id: inner.id }); // 3 bytes, one level down
 
     const root = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
     const outerRow = root.json().find((f: { id: string }) => f.id === outer.id);
-    expect(outerRow.size).toBe(8); // soma toda a subárvore, não só os filhos diretos
+    expect(outerRow.size).toBe(8); // sums the whole subtree, not just direct children
 
     const insideOuter = await app.inject({ method: 'GET', url: `/files?parent_id=${outer.id}`, headers: auth(token) });
     const innerRow = insideOuter.json().find((f: { id: string }) => f.id === inner.id);
@@ -303,7 +303,7 @@ describe('files: o centro de armazenamento', () => {
     const empty = (await mkdir('vazia')).json();
     const rootAgain = await app.inject({ method: 'GET', url: '/files', headers: auth(token) });
     const emptyRow = rootAgain.json().find((f: { id: string }) => f.id === empty.id);
-    expect(emptyRow.size).toBe(0); // pasta sem conteúdo fica a 0 (a UI mostra "—")
+    expect(emptyRow.size).toBe(0); // an empty folder is 0 (the UI shows a dash)
   });
 
   const ids = (res: { json(): { id: string }[] }): string[] => res.json().map((f) => f.id);
@@ -314,13 +314,13 @@ describe('files: o centro de armazenamento', () => {
   const setShares = (id: string, body: { user_ids?: string[]; role_ids?: string[] }, as = token) =>
     app.inject({ method: 'PUT', url: `/files/${id}/shares`, headers: auth(as), payload: body });
 
-  /** ids dos candidatos a partilha, pela vista do dono (não precisa users:read). */
+  /** Share-candidate ids from the owner's view (needs no users:read). */
   const candidates = async (as = token) =>
     (
       await app.inject({ method: 'GET', url: '/files/share-candidates', headers: auth(as) })
     ).json() as { users: { id: string; display_name: string }[]; roles: { id: string; name: string }[] };
 
-  it('pasta privada: escondida de quem não é dono, nem partilhado, nem tem files:manage', async () => {
+  it('private folder: hidden from non-owners without a share or files:manage', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
 
@@ -328,13 +328,13 @@ describe('files: o centro de armazenamento', () => {
     const inside = (await upload('plano.txt', 'x', { parent_id: folder.id }, ana)).json();
     expect((await setPrivate(folder.id, true, ana)).statusCode).toBe(200);
 
-    // bob (member, sem partilha) não vê a pasta na raiz…
+    // bob (member, no share) doesn't see the folder at the root...
     expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(bob) }))).not.toContain(folder.id);
-    // …nem o ficheiro lá dentro na pesquisa…
+    // ...nor the file inside it in search...
     expect(ids(await app.inject({ method: 'GET', url: '/files/search?q=plano', headers: auth(bob) }))).not.toContain(
       inside.id,
     );
-    // …nem consegue descarregá-lo (404, não 403 — não confirma a existência)…
+    // ...nor can he download it (404, not 403 — existence isn't confirmed)...
     expect((await app.inject({ method: 'GET', url: `/files/${inside.id}/download`, headers: auth(bob) })).statusCode).toBe(
       404,
     );
@@ -343,16 +343,16 @@ describe('files: o centro de armazenamento', () => {
       404,
     );
 
-    // o dono vê; o admin (files:manage via '*') vê sempre.
+    // the owner sees it; the admin always does.
     expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(ana) }))).toContain(folder.id);
     expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(token) }))).toContain(folder.id);
   });
 
-  it('partilhar por utilizador dá acesso de leitura; despartilhar tira-o', async () => {
+  it('sharing with a user grants read access; unsharing removes it', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
     const folder = (await mkdir('cofre', null, ana)).json();
-    const doc = (await upload('doc.txt', 'conteúdo', { parent_id: folder.id }, ana)).json();
+    const doc = (await upload('doc.txt', 'content', { parent_id: folder.id }, ana)).json();
     await setPrivate(folder.id, true, ana);
 
     const bobId = (await candidates(ana)).users.find((u) => u.display_name === 'bob')!.id;
@@ -372,35 +372,35 @@ describe('files: o centro de armazenamento', () => {
     expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(bob) }))).not.toContain(folder.id);
   });
 
-  it('partilhar por papel dá acesso a todos os desse papel', async () => {
+  it('sharing with a role grants access to everyone in it', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const carla = await createUserAs(app, token, 'carla', 'member');
     const folder = (await mkdir('equipa', null, ana)).json();
-    await upload('nota.txt', 'x', { parent_id: folder.id }, ana);
+    await upload('note.txt', 'x', { parent_id: folder.id }, ana);
     await setPrivate(folder.id, true, ana);
 
     const memberRoleId = (await candidates(ana)).roles.find((r) => r.name === 'member')!.id;
     await setShares(folder.id, { role_ids: [memberRoleId] }, ana);
 
-    // carla é member → passa a ver, sem ter sido nomeada individualmente.
+    // carla is a member, so she can now see it without being named.
     expect(ids(await app.inject({ method: 'GET', url: '/files', headers: auth(carla) }))).toContain(folder.id);
   });
 
-  it('quem não é dono nem tem files:manage não pode gerir a partilha', async () => {
+  it('someone who is neither owner nor files:manage cannot manage sharing', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
     const folder = (await mkdir('meu', null, ana)).json();
     await setPrivate(folder.id, true, ana);
 
     const bobId = (await candidates(ana)).users.find((u) => u.display_name === 'bob')!.id;
-    // bob não vê a pasta e, mesmo com o id, não pode alterar a partilha dela.
+    // bob can't see the folder and, even with the id, can't change its sharing.
     expect((await setShares(folder.id, { user_ids: [bobId] }, bob)).statusCode).toBe(403);
   });
 
   it('a privacidade herda: subpasta e ficheiros fundos ficam escondidos', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
-    const outer = (await mkdir('projeto', null, ana)).json();
+    const outer = (await mkdir('project', null, ana)).json();
     const inner = (await mkdir('interno', outer.id, ana)).json();
     const deep = (await upload('fundo.txt', 'x', { parent_id: inner.id }, ana)).json();
     await setPrivate(outer.id, true, ana);
@@ -408,11 +408,11 @@ describe('files: o centro de armazenamento', () => {
     const bobSearch = ids(await app.inject({ method: 'GET', url: '/files/search?q=fundo', headers: auth(bob) }));
     expect(bobSearch).not.toContain(deep.id);
     expect(bobSearch).not.toContain(inner.id);
-    // bob não descarrega o ficheiro fundo numa pasta privada, mesmo dois níveis abaixo.
+    // bob can't download a file deep inside a private folder, two levels down.
     expect((await app.inject({ method: 'GET', url: `/files/${deep.id}/download`, headers: auth(bob) })).statusCode).toBe(404);
   });
 
-  it('o resumo de armazenamento não conta itens escondidos', async () => {
+  it('the storage summary does not count hidden items', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
     const folder = (await mkdir('privada', null, ana)).json();
@@ -420,7 +420,7 @@ describe('files: o centro de armazenamento', () => {
     await setPrivate(folder.id, true, ana);
 
     const bobStorage = (await app.inject({ method: 'GET', url: '/files/storage', headers: auth(bob) })).json();
-    // Downloads (semeada) conta; a pasta privada e o ficheiro lá dentro não.
+    // The seeded Downloads folder counts; the private folder and its file don't.
     expect(bobStorage.fileCount).toBe(0);
     expect(bobStorage.folderCount).toBe(1);
 
@@ -429,12 +429,12 @@ describe('files: o centro de armazenamento', () => {
     expect(anaStorage.folderCount).toBe(2); // Downloads + a sua pasta privada
   });
 
-  it('só pastas podem ser privadas — um ficheiro dá 400', async () => {
+  it('only folders can be private — a file gives 400', async () => {
     const file = (await upload('solto.txt', 'x')).json();
     expect((await setPrivate(file.id, true)).statusCode).toBe(400);
   });
 
-  // ── Quick Share: link público para descarregar sem login ──────────────────
+  // ── Quick Share: a public link to download without signing in ─────────────
 
   const quickShare = (id: string, ttl_hours = 24, as = token) =>
     app.inject({ method: 'POST', url: `/files/${id}/quick-share`, headers: auth(as), payload: { ttl_hours } });
@@ -442,7 +442,7 @@ describe('files: o centro de armazenamento', () => {
   /** O token na URL do quick-share (…/s/<token>/download). */
   const tokenOf = (url: string): string => url.replace(/^.*\/s\/([^/]+)\/download$/, '$1');
 
-  it('cria um link e descarrega o ficheiro SEM qualquer autenticação', async () => {
+  it('creates a link and downloads the file with no authentication at all', async () => {
     const file = (await upload('publico.txt', 'toda a gente')).json();
     const res = await quickShare(file.id);
     expect(res.statusCode).toBe(201);
@@ -455,14 +455,14 @@ describe('files: o centro de armazenamento', () => {
     const got = (await app.inject({ method: 'GET', url: `/files/${file.id}/quick-share`, headers: auth(token) })).json();
     expect(got.token).toBe(link.token);
 
-    // Download público: sem header Authorization nenhum.
+    // Public download: no Authorization header at all.
     const dl = await app.inject({ method: 'GET', url: `/s/${tokenOf(link.url)}/download` });
     expect(dl.statusCode).toBe(200);
     expect(dl.body).toBe('toda a gente');
     expect(dl.headers['content-disposition']).toMatch(/publico\.txt/);
   });
 
-  it('só quem tem files:share cria links públicos — um member não, um moderator sim', async () => {
+  it('only files:share creates public links — a member cannot, a moderator can', async () => {
     const member = await createUserAs(app, token, 'zoe', 'member');
     const moder = await createUserAs(app, token, 'mod', 'moderator');
 
@@ -488,8 +488,8 @@ describe('files: o centro de armazenamento', () => {
     });
     expect(grant.statusCode).toBe(200);
 
-    // A permissão resolve-se a cada pedido (resolveToken → loadPermissions), por
-    // isso a mesma sessão já a tem — sem re-login.
+    // Permissions resolve per request, so the same session already has it with
+    // no need to sign in again.
     expect((await quickShare(file.id, 24, member)).statusCode).toBe(201);
   });
 
@@ -512,8 +512,8 @@ describe('files: o centro de armazenamento', () => {
     const folder = (await mkdir('cofre', null, ana)).json();
     await upload('segredo.txt', 'shh', { parent_id: folder.id }, ana);
     await setPrivate(folder.id, true, ana);
-    // O link é criado por quem tem files:share (o admin gere qualquer ficheiro);
-    // o que este teste prova é o download público ignorar o private, não quem cria.
+    // The link is created by someone with files:share; what this proves is that
+    // the public download ignores the private flag, not who may create it.
     const link = (await quickShare(folder.id, 24)).json();
 
     const dl = await app.inject({ method: 'GET', url: `/s/${tokenOf(link.url)}/download` });
@@ -521,18 +521,18 @@ describe('files: o centro de armazenamento', () => {
     expect(dl.headers['content-type']).toBe('application/zip');
   });
 
-  it('revogar mata o link (404); um link expirado dá 410; ficheiro no Lixo dá 404', async () => {
+  it('revoking kills the link (404); an expired one gives 410; a trashed file 404', async () => {
     const file = (await upload('efemero.txt', 'x')).json();
     const link = (await quickShare(file.id)).json();
     const tk = tokenOf(link.url);
 
-    // Revogar → o download público passa a 404.
+    // Revoked: the public download becomes a 404.
     expect((await app.inject({ method: 'DELETE', url: `/files/${file.id}/quick-share`, headers: auth(token) })).statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: `/s/${tk}/download` })).statusCode).toBe(404);
     // E o GET deixa de ter link ativo.
     expect((await app.inject({ method: 'GET', url: `/files/${file.id}/quick-share`, headers: auth(token) })).json().token).toBeNull();
 
-    // Link com expiração no passado (metido à mão) → 410.
+    // A link with an expiry in the past (set by hand) gives 410.
     const past = new Date(Date.now() - 3600_000).toISOString();
     app.db.prepare('INSERT INTO file_share_links (token, file_id, created_by, expires_at) VALUES (?, ?, ?, ?)').run('velho', file.id, null, past);
     expect((await app.inject({ method: 'GET', url: '/s/velho/download' })).statusCode).toBe(410);
@@ -543,7 +543,7 @@ describe('files: o centro de armazenamento', () => {
     expect((await app.inject({ method: 'GET', url: `/s/${tokenOf(link2.url)}/download` })).statusCode).toBe(404);
   });
 
-  it('token inexistente dá 404; e um member que não é dono não cria link (403)', async () => {
+  it('an unknown token gives 404, and a non-owner member cannot create a link (403)', async () => {
     expect((await app.inject({ method: 'GET', url: '/s/naoexiste/download' })).statusCode).toBe(404);
 
     const ana = await createUserAs(app, token, 'ana', 'member');
@@ -557,9 +557,9 @@ describe('files: o centro de armazenamento', () => {
     expect((await quickShare(file.id, 5)).statusCode).toBe(400);
   });
 
-  it('o link usa o IP da LAN (não um nome .local — abre-se num browser qualquer)', async () => {
-    // De propósito o IP e não <nome>.local: um link de download abre-se no
-    // browser de quem recebe, e o .local não resolve em browsers de Windows.
+  it('the link uses the LAN IP, not a .local name, so any browser can open it', async () => {
+    // The IP on purpose rather than <name>.local: a download link is opened in
+    // the recipient's browser, and .local doesn't resolve on Windows.
     const file = (await upload('legivel.txt', 'x')).json();
     const link = (await quickShare(file.id)).json();
     expect(link.url).toMatch(/^http:\/\/(\d{1,3}\.){3}\d{1,3}:\d+\/s\/.+\/download$/);

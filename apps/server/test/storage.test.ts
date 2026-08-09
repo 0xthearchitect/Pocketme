@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, login, makeApp } from './helpers.js';
 
 /**
- * A quota de disco (src/core/storage.ts). Ao contrário do resto da suite, isto
+ * The disk quota (src/core/storage.ts). Unlike the rest of the suite, this
  * corre sobre uma BD em ficheiro: a quota mede a pasta de dados, e com
- * :memory: não há pasta nenhuma para medir.
+ * :memory: there's no folder to measure.
  *
- * Encher-se atinge-se pondo um blob na pasta e o teto no mínimo — é o que o
- * servidor vê, sem esperar que a app cresça de verdade.
+ * Fullness is reached by dropping a blob in the folder and setting the ceiling
+ * to the minimum — what the server sees, without waiting for real growth.
  */
 
 const MIN_LIMIT = 64 * 1024 * 1024;
@@ -41,16 +41,16 @@ describe('quota de disco', () => {
   const newItem = (as = token) =>
     app.inject({ method: 'POST', url: '/files/folders', headers: auth(as), payload: { name: `pasta-${folderSeq++}` } });
 
-  /** Põe o uso acima do teto mínimo, para o servidor se ver cheio. */
+  /** Pushes usage above the minimum ceiling so the server sees itself full. */
   const fillDisk = (): void => {
     fs.writeFileSync(path.join(dir, 'blob.bin'), Buffer.alloc(MIN_LIMIT));
   };
 
-  it('sem teto por omissão — o Pocketme não se limita sozinho', async () => {
+  it('no ceiling by default — Pocketme does not limit itself', async () => {
     const res = await app.inject({ method: 'GET', url: '/storage', headers: auth(token) });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ limit: null, full: false });
-    // A BD acabada de criar já ocupa alguma coisa: se desse 0, não se estaria a
+    // A freshly created DB already takes some space: a 0 would mean we weren't
     // medir a pasta de dados de verdade.
     expect(res.json().used).toBeGreaterThan(0);
   });
@@ -61,7 +61,7 @@ describe('quota de disco', () => {
     expect(res.json()).toMatchObject({ limit: 10 * GIB, full: false });
   });
 
-  it('recusa um teto abaixo do mínimo — seria um tijolo, não um limite', async () => {
+  it('refuses a ceiling below the minimum — that would be a brick, not a limit', async () => {
     expect((await setLimit(1024)).statusCode).toBe(400);
   });
 
@@ -70,7 +70,7 @@ describe('quota de disco', () => {
     expect((await newItem()).statusCode).toBe(201);
   });
 
-  it('cheio: escrever dá 507', async () => {
+  it('full: writing gives 507', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
     const res = await newItem();
@@ -78,7 +78,7 @@ describe('quota de disco', () => {
     expect(res.json().error).toMatch(/limit/i);
   });
 
-  it('cheio: ler continua a passar — os dados são de quem lá os pôs', async () => {
+  it('full: reads still pass — the data belongs to whoever put it there', async () => {
     await setLimit(10 * GIB);
     const item = (await newItem()).json();
     fillDisk();
@@ -89,7 +89,7 @@ describe('quota de disco', () => {
     expect(res.json().some((f: { id: string }) => f.id === item.id)).toBe(true);
   });
 
-  it('cheio: apagar continua a passar — é o que a pessoa precisa de fazer', async () => {
+  it('full: deletes still pass — that is what the person needs to do', async () => {
     await setLimit(10 * GIB);
     const item = (await newItem()).json();
     fillDisk();
@@ -103,7 +103,7 @@ describe('quota de disco', () => {
     expect(res.statusCode).toBe(200);
   });
 
-  // As duas saídas do beco: levantar o teto, e entrar na app para lá chegar.
+  // The two ways out: raising the ceiling, and signing in to get there.
   it('cheio: levantar o teto continua a passar, e volta a deixar escrever', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
@@ -119,13 +119,13 @@ describe('quota de disco', () => {
     await expect(login(app, 'admin', 'admin-pass-123')).resolves.toBeTruthy();
   });
 
-  it('o teto é da máquina: um member não o lê nem lhe mexe', async () => {
+  it('the ceiling belongs to the machine: a member neither reads nor changes it', async () => {
     const member = await createUserAs(app, token, 'joana', 'member');
     expect((await app.inject({ method: 'GET', url: '/storage', headers: auth(member) })).statusCode).toBe(403);
     expect((await setLimit(10 * GIB, member)).statusCode).toBe(403);
   });
 
-  it('sem sessão é 401, não 507 — quem nem entrou não tem culpa do disco', async () => {
+  it('no session gives 401, not 507 — someone who never got in is not the cause', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
     const res = await app.inject({ method: 'POST', url: '/files/folders', payload: { name: 'x' } });

@@ -4,32 +4,27 @@ import WebSocket from 'ws';
 import { hasPermission, resolveToken } from '../core/auth.js';
 
 /**
- * Reverse-proxy autenticado para as apps do módulo Services.
+ * Authenticated reverse-proxy for the Services module's apps.
  *
- * O problema que resolve: um container publica uma porta no host e, ligado a
- * 0.0.0.0, qualquer um na LAN que saiba IP:porta entrava na app sem nunca
- * passar pelo login do Pocketme. Agora o container fica preso ao loopback
- * (127.0.0.1, ver docker.ts/runContainer) — inalcançável de fora da máquina — e
- * o ÚNICO caminho até ele é por aqui: `/<prefixo>/services/:id/app/*`, atrás do
- * mesmo RBAC do resto do servidor (exige services:read).
+ * The problem it solves: a container publishing a port on 0.0.0.0 let anyone on
+ * the LAN who knew IP:port into the app without ever passing Pocketme's login.
+ * Containers are now bound to loopback, unreachable from outside the machine,
+ * and this is the only way in — behind the same RBAC as everything else.
  *
- * Contrato de sub-path (validado com Forgejo): a app corre no seu próprio root
- * mas gera links prefixados com este sub-path (via ROOT_URL, ver services.ts) —
- * por isso o proxy REMOVE o prefixo antes de reencaminhar. O browser pede
- * `/services/<id>/app/assets/x.css`, nós reencaminhamos `/assets/x.css` para
- * `http://127.0.0.1:<hostPort>/`.
+ * Sub-path contract: the app runs at its own root but generates links prefixed
+ * with this sub-path, so the proxy *strips* the prefix before forwarding. Some
+ * apps instead mount their routes under the sub-path — see keepPrefix.
  *
- * Autenticação sem header: o "Open" abre a app no browser do sistema, que não
- * tem a sessão do Pocketme nem manda Authorization. Por isso o primeiro pedido
- * traz `?token=` (o mesmo truque do /ws e dos downloads do Files); trocamo-lo
- * por um cookie httpOnly com o âmbito deste caminho e redirecionamos para tirar
- * o token do URL. Os pedidos seguintes (CSS/JS/imagens) autenticam-se pelo
- * cookie.
+ * Authentication without a header: "Open" launches the app in the system
+ * browser, which has no Pocketme session and sends no Authorization. So the
+ * first request carries `?token=`, which is exchanged for a path-scoped
+ * httpOnly cookie before redirecting to clean the URL; everything after
+ * authenticates by cookie.
  */
 
 const PREFIX = '/services';
 
-/** Cabeçalhos hop-by-hop (RFC 7230): não se reencaminham entre saltos. */
+/** Hop-by-hop headers (RFC 7230): never forwarded between hops. */
 const HOP = new Set([
   'connection',
   'keep-alive',
@@ -56,48 +51,45 @@ function parseCookies(header: string | undefined): Record<string, string> {
 }
 
 export interface ServiceProxyDeps {
-  /** A porta de loopback de uma instância, ou null se não for reencaminhável
-   *  (sem Docker, sem container, ou id desconhecido). */
+  /** An instance's loopback port, or null when it isn't forwardable (no
+   *  Docker, no container, or an unknown id). */
   targetPort: (id: string) => number | null;
   /**
-   * Se o prefixo `/services/:id/app` deve ser MANTIDO no caminho reenviado ao
-   * upstream (em vez de removido, o comportamento por omissão). O contrato-base
-   * é remover: a app serve no seu root e só gera links prefixados (Forgejo via
-   * ROOT_URL, Roundcube via REQUEST_PATH). Mas algumas apps montam mesmo as
-   * rotas DEBAIXO do sub-path quando lhes damos o caminho completo (Vaultwarden
-   * com DOMAIN a incluir o sub-path) — a essas o strip dava 404, porque não têm
-   * rota em `/`. Devolve true para essas. Ver `proxyKeepsPrefix` no catálogo.
+   * Whether the `/services/:id/app` prefix should be *kept* on the forwarded
+   * path instead of stripped. Stripping is the base contract: the app serves at
+   * its root and merely generates prefixed links. But some apps genuinely mount
+   * their routes under the sub-path when handed the full path, and stripping
+   * makes those 404 on `/`. See `proxyKeepsPrefix` in the catalogue.
    */
   keepPrefix?: (id: string) => boolean;
 }
 
 /**
- * Regista o proxy num contexto encapsulado (plugin próprio), para o parser de
- * content-type "cru" — que deixa o corpo passar como stream em vez de o tentar
- * interpretar como JSON — valer só aqui e não contaminar as rotas normais.
+ * Registers the proxy in its own encapsulated plugin, so the raw content-type
+ * parser — which lets the body pass through as a stream instead of being parsed
+ * as JSON — applies only here and doesn't leak into the normal routes.
  */
 export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDeps): void {
   void app.register(async (scope) => {
-    // O corpo de QUALQUER pedido tem de chegar intacto ao upstream. Um parser
-    // que o leia (o JSON embutido do Fastify, o multipart do módulo Files, …)
-    // consome o stream e o reencaminhamento falha — reproduzido: um POST de
-    // JSON pelo proxy dava 502 no sidecar Bun (o wizard do Jellyfin), enquanto
-    // o urlencoded passava por cair no catch-all. removeAll limpa os herdados;
-    // o catch-all `*` fica com tudo, sem ler nada, deixando o corpo para stream.
+    // Every request body must reach the upstream intact. Any parser that reads
+    // it — Fastify's built-in JSON, the Files module's multipart — consumes the
+    // stream and forwarding fails. removeAll clears the inherited parsers, and
+    // the `*` catch-all takes everything without reading it, leaving the body
+    // to be streamed.
     scope.removeAllContentTypeParsers();
     scope.addContentTypeParser('*', (_req, payload, done) => done(null, payload));
 
     const handler = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
       const id = (req.params as { id: string }).id;
 
-      // Autenticação primeiro (antes de sequer olhar para o alvo): um estranho
-      // não autenticado leva sempre 401 e nunca descobre que serviços existem.
+      // Authenticate first, before even looking at the target: an unauthenticated
+      // stranger always gets 401 and never learns which services exist.
       // Token na query (primeiro acesso) ou cookie (pedidos seguintes).
       const q = (req.query as { token?: string }).token;
       const cookies = parseCookies(req.headers.cookie);
       const token = (typeof q === 'string' && q) || cookies[cookieName(id)] || null;
-      // req.user já vem resolvido do Bearer (hook global), como no /ws — o token
-      // na query/cookie é o caminho de quem não pode mandar Authorization (o
+      // req.user is already resolved from the Bearer token by the global hook;
+      // in the query or cookie is the path for clients that can't send an
       // browser do sistema que o "Open" abre).
       const user = req.user ?? (token ? resolveToken(app.db, token) : null);
       if (!user || !hasPermission(user, 'services:read')) {
@@ -119,8 +111,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
       const wildcard = (req.params as Record<string, string>)['*'] ?? '';
       const search = stripToken(req.raw.url ?? '');
 
-      // Token veio no URL: troca-o por um cookie de âmbito e limpa o URL (só faz
-      // sentido num GET de navegação; num POST segue direto).
+      // Token came in the URL: swap it for a scoped cookie and clean the URL.
+      // Only meaningful on a navigation GET; a POST goes straight through.
       if (typeof q === 'string' && q) {
         reply.header(
           'set-cookie',
@@ -134,8 +126,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
       const prefix = deps.keepPrefix?.(id) ? `${PREFIX.slice(1)}/${id}/app/` : '';
       const target = `http://127.0.0.1:${port}/${prefix}${wildcard}${search}`;
 
-      // Cabeçalhos: tudo menos host, hop-by-hop e o nosso cookie de auth (a app
-      // upstream não tem nada que ver com ele).
+      // Headers: everything except host, hop-by-hop ones and our auth cookie,
+      // which is none of the upstream app's business.
       const headers: Record<string, string> = {};
       for (const [k, v] of Object.entries(req.headers)) {
         const lk = k.toLowerCase();
@@ -155,30 +147,31 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
       const init: RequestInit = { method: req.method, headers, redirect: 'manual' };
       if (hasBody) {
         init.body = Readable.toWeb(req.raw) as ReadableStream;
-        // `duplex: 'half'` é obrigatório para um corpo em stream (Node/undici),
-        // mas ainda não está nos tipos do DOM lib — daí o cast.
+        // `duplex: 'half'` is required for a streamed body but isn't in the DOM
+        // lib's types yet, hence the cast.
         (init as RequestInit & { duplex: 'half' }).duplex = 'half';
       }
       let upstream: Response;
       try {
         upstream = await fetch(target, init);
       } catch (err) {
-        app.log.error({ err, id, target }, 'service-proxy: upstream inalcançável');
+        app.log.error({ err, id, target }, 'service-proxy: upstream unreachable');
         return reply.code(502).send({ error: 'The app is not responding' });
       }
 
       // A partir daqui tomamos conta do socket cru: hijack para transmitir a
-      // resposta tal e qual, sem a serialização do Fastify.
+      // response through untouched, bypassing Fastify's serialisation.
       reply.hijack();
       const raw = reply.raw;
       const out: Record<string, string | string[]> = {};
       upstream.headers.forEach((value, key) => {
         const lk = key.toLowerCase();
         if (HOP.has(lk) || lk === 'set-cookie') return;
-        // `fetch()` já descomprimiu o corpo ao lê-lo (gzip/br/deflate), mas o
-        // upstream mandou content-encoding/content-length a descrever a versão
-        // comprimida. Reencaminhá-los enganava o browser (tentava descomprimir
-        // o que já vem em claro → JS/CSS a falhar). Deixa cair ambos: o corpo
+        // fetch() already decompressed the body while reading it, but the
+        // upstream's content-encoding/content-length still describe the
+        // compressed version. Forwarding them misleads the browser, which then
+        // tries to decompress already-plain bytes and breaks JS and CSS. Both are
+        // dropped: the body
         // segue em claro e em chunked.
         if (lk === 'content-encoding' || lk === 'content-length') return;
         out[key] = value;
@@ -194,25 +187,22 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
     };
 
     /**
-     * Ponte WebSocket. Sem isto o proxy só falava HTTP e um pedido de upgrade
-     * (o Jellyfin abre um `/socket` para estado em tempo real) morria — o
-     * `@fastify/websocket` aceitava-o e fechava-o logo. Aqui ele completa o
-     * handshake do lado do cliente e entrega-nos um socket já aberto; nós
-     * abrimos um WebSocket para o upstream em loopback e ligamos os dois.
+     * WebSocket bridge. Without it the proxy spoke only HTTP and an upgrade
+     * request died: @fastify/websocket accepted it and closed it immediately.
+     * Here it completes the client-side handshake and hands us an open socket;
+     * we open a second WebSocket to the upstream on loopback and join the two.
      *
-     * Ao contrário de um proxy cru (TCP byte-a-byte), a ligação é RE-originada:
-     * cada salto é um WebSocket próprio, por isso subprotocolos e
-     * permessage-deflate negoceiam-se em cada ponta pela lib `ws`, não se
-     * repassam tal e qual. Chega para o JSON simples do Jellyfin; o dia em que
-     * uma app precise de negociar um subprotocolo específico ponta-a-ponta, é
-     * aqui que se acrescenta.
+     * Unlike a raw byte-for-byte TCP proxy, the connection is re-originated:
+     * each hop is its own WebSocket, so subprotocols and permessage-deflate are
+     * negotiated per side rather than passed through. Enough for the apps we
+     * carry; end-to-end subprotocol negotiation would be added here.
      */
     const wsHandler = (client: WebSocket, req: FastifyRequest): void => {
       const id = (req.params as { id: string }).id;
 
-      // Mesma autenticação do caminho HTTP: token na query (primeiro acesso) ou
-      // cookie de âmbito — o browser envia-o no handshake do WS tal como num GET
-      // normal para o mesmo caminho. Sem Bearer (o browser não o manda no WS).
+      // Same authentication as the HTTP path: token in the query on first
+      // access, or the scoped cookie, which the browser sends on the WS
+      // handshake just as it would on a plain GET. No Bearer here.
       const q = (req.query as { token?: string }).token;
       const cookies = parseCookies(req.headers.cookie);
       const token = (typeof q === 'string' && q) || cookies[cookieName(id)] || null;
@@ -233,9 +223,9 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
       const prefix = deps.keepPrefix?.(id) ? `${PREFIX.slice(1)}/${id}/app/` : '';
       const target = `ws://127.0.0.1:${port}/${prefix}${wildcard}${search}`;
 
-      // Cabeçalhos repassados ao handshake do upstream: os mesmos critérios do
+      // Headers forwarded to the upstream handshake, on the same criteria as
       // HTTP (fora host/hop-by-hop e o nosso cookie de auth). Os sec-websocket-*
-      // são postos pela própria lib `ws` — não lhos damos nós.
+      // are set by the `ws` library itself, so we don't pass them on.
       const headers: Record<string, string> = {};
       for (const [k, v] of Object.entries(req.headers)) {
         const lk = k.toLowerCase();
@@ -270,8 +260,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
         if (client.readyState === WebSocket.OPEN) client.send(data, { binary: isBinary });
       });
 
-      // Fecho propagado nos dois sentidos. Códigos fora da gama que o protocolo
-      // deixa reenviar (1005 sem código, 1006 anormal) viram 1000 normal.
+      // Close is propagated both ways. Codes outside the range the protocol
+      // allows to be re-sent become a normal 1000.
       const relayCode = (code: number): number =>
         code >= 1000 && code !== 1005 && code !== 1006 && code <= 4999 ? code : 1000;
       client.on('close', (code, reason) => upstream.close(relayCode(code), reason));
@@ -279,20 +269,20 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
         if (client.readyState === WebSocket.OPEN) client.close(relayCode(code), reason);
       });
       const teardown = (): void => {
-        try { upstream.terminate(); } catch { /* já fechado */ }
-        try { client.terminate(); } catch { /* já fechado */ }
+        try { upstream.terminate(); } catch { /* already closed */ }
+        try { client.terminate(); } catch { /* already closed */ }
       };
       client.on('error', teardown);
       upstream.on('error', (err) => {
-        app.log.error({ err, id, target }, 'service-proxy: upstream WS inalcançável');
+        app.log.error({ err, id, target }, 'service-proxy: upstream WS unreachable');
         teardown();
       });
     };
 
-    // O GET vai à parte dos outros métodos porque o @fastify/websocket só aceita
-    // `wsHandler` numa rota GET: um upgrade WebSocket para o caminho é entregue
-    // ao wsHandler, um GET normal ao handler HTTP. O HEAD é auto-exposto a par
-    // do GET. Duas famílias de rota: a raiz da app (`/app`) e tudo por baixo.
+    // GET is registered apart from the other methods because @fastify/websocket
+    // only accepts a `wsHandler` on a GET route: an upgrade goes to wsHandler, a
+    // plain GET to the HTTP handler. Two route families: the app's root and
+    // everything beneath it.
     const otherMethods = ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
     scope.route({ method: 'GET', url: `${PREFIX}/:id/app`, handler, wsHandler });
     scope.route({ method: 'GET', url: `${PREFIX}/:id/app/*`, handler, wsHandler });
@@ -301,7 +291,7 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
   });
 }
 
-/** Remove o parâmetro `token` da query string do URL cru, preservando o resto. */
+/** Strips the `token` parameter from the raw URL's query, keeping the rest. */
 function stripToken(rawUrl: string): string {
   const qi = rawUrl.indexOf('?');
   if (qi < 0) return '';
@@ -311,8 +301,8 @@ function stripToken(rawUrl: string): string {
   return rest ? `?${rest}` : '';
 }
 
-/** Tira o cookie de auth do Pocketme do cabeçalho Cookie antes de o mandar
- *  para a app — ela não precisa dele e não o deve ver. */
+/** Removes Pocketme's auth cookie from the Cookie header before forwarding —
+ *  the app doesn't need it and shouldn't see it. */
 function stripAuthCookie(header: string, name: string): string {
   return header
     .split(';')

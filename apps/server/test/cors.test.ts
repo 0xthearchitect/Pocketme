@@ -4,8 +4,9 @@ import { makeApp } from './helpers.js';
 
 /**
  * O cliente desktop fala de tauri://localhost para o servidor local, portanto
- * atravessa CORS — e um preflight que não anuncie o método faz o webview
- * recusar o pedido antes de o enviar. O browser não apanha isto: a SPA é
+ * crosses CORS, and a preflight that doesn't advertise the method makes the
+ * webview refuse the request before sending it. A browser doesn't catch this:
+ * the SPA is
  * servida por este mesmo servidor, logo same-origin.
  */
 describe('CORS para o cliente desktop', () => {
@@ -29,8 +30,8 @@ describe('CORS para o cliente desktop', () => {
       },
     });
 
-  // Todas as escritas da app: perfil (PATCH), ficheiros (POST/DELETE) e sessões
-  // (DELETE). O default do @fastify/cors só traz GET,HEAD,POST.
+  // Every write the app makes: profile (PATCH), files (POST/DELETE) and sessions
+  // (DELETE). @fastify/cors defaults to GET, HEAD and POST only.
   it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])('o preflight aceita %s', async (method) => {
     const res = await preflight(method);
     expect(res.statusCode).toBe(204);

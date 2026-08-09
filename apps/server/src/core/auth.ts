@@ -33,15 +33,15 @@ export function findUserByUsername(db: DB, username: string): UserRow | undefine
     .get(username) as UserRow | undefined;
 }
 
-// ── Lockout por conta (anti-força-bruta) ────────────────────────────────────
-// O rate-limit do Fastify no /auth/login é por IP; um atacante que rode IPs
-// passa por baixo dele. Isto conta falhas por conta e, ao cruzar o limiar,
-// tranca-a por um tempo que dobra a cada falha extra (backoff), até um teto.
-const LOCKOUT_THRESHOLD = 5; // falhas consecutivas antes de trancar
-const LOCKOUT_BASE_MS = 60_000; // 1 min na primeira tranca
-const LOCKOUT_MAX_MS = 30 * 60_000; // teto de 30 min
+// ── Per-account lockout (anti brute force) ──────────────────────────────────
+// Fastify's rate limit on /auth/login is per IP, which an attacker rotating IPs
+// slips under. This counts failures per account and, past the threshold, locks
+// it for a time that doubles with each extra failure, up to a ceiling.
+const LOCKOUT_THRESHOLD = 5; // consecutive failures before locking
+const LOCKOUT_BASE_MS = 60_000; // 1 min on the first lock
+const LOCKOUT_MAX_MS = 30 * 60_000; // 30 min ceiling
 
-/** ms que faltam até a conta destrancar, ou 0 se não está trancada. */
+/** Milliseconds until the account unlocks, or 0 if it isn't locked. */
 export function lockoutRemainingMs(user: Pick<UserRow, 'locked_until'>): number {
   if (!user.locked_until) return 0;
   const remaining = new Date(user.locked_until).getTime() - Date.now();
@@ -49,8 +49,8 @@ export function lockoutRemainingMs(user: Pick<UserRow, 'locked_until'>): number 
 }
 
 /**
- * Regista uma falha de login. Ao atingir o limiar, tranca a conta por
- * base·2^(falhas extra) até ao teto. Devolve o novo estado para auditar.
+ * Records a failed login. On reaching the threshold, locks the account for
+ * base·2^(extra failures) up to the ceiling. Returns the new state for auditing.
  */
 export function recordFailedLogin(
   db: DB,
@@ -73,17 +73,15 @@ export function recordFailedLogin(
   return { failedCount, lockedUntil };
 }
 
-/** Login com sucesso (ou reset de password por admin): zera o contador e destranca. */
+/** Successful login (or an admin password reset): clears the counter and unlocks. */
 export function clearFailedLogins(db: DB, userId: string): void {
   db.prepare('UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = ?').run(userId);
 }
 
 /**
- * Aplica o teto de dispositivos (limite auth.max_sessions): mantém as `max`
- * sessões ativas mais recentes e revoga as mais antigas. Chama-se DEPOIS de
- * criar a nova sessão, por isso a que acabou de entrar (a mais recente) nunca é
- * a revogada. `max` null/< 1 = sem teto (um 0 não tranca ninguém à saída — seria
- * revogar a própria sessão recém-criada e deixar o utilizador com um token morto).
+ * Applies the device cap (auth.max_sessions): keeps the `max` most recent active
+ * sessions and revokes the rest. Called after creating the new session, so the
+ * one that just signed in is never the one revoked. null/< 1 means no cap.
  */
 export function enforceSessionCap(db: DB, userId: string, max: number | null): void {
   if (max == null || max < 1) return;
@@ -107,16 +105,12 @@ export function countUsers(db: DB): number {
 }
 
 /**
- * As permissões efetivas de um utilizador: a base do seu papel, ajustada pelos
- * overrides pessoais (secção de Segurança). O efetivo é
+ * A user's effective permissions: their role's base, adjusted by personal
+ * overrides — role ∪ grants \ denies.
  *
- *     permissões(papel) ∪ grants(user) \ denies(user)
- *
- * com uma exceção que protege o super-admin: quem tem '*' fica com '*' aconteça
- * o que acontecer — um deny nunca tranca o admin fora, e como '*' satisfaz
- * qualquer verificação (hasPermission), tirar-lhe uma permissão concreta seria
- * inócuo na mesma. `userId` é opcional para os chamadores que só querem a base
- * do papel (nenhum hoje, mas mantém a função reutilizável).
+ * One exception protects the super-admin: anyone holding '*' keeps it whatever
+ * the overrides say, so a deny can never lock the admin out. `userId` is
+ * optional for callers that only want the role's base.
  */
 export function loadPermissions(db: DB, roleId: string, userId?: string): Set<string> {
   const rows = db
@@ -153,20 +147,18 @@ export async function createUser(
 }
 
 /**
- * Os papéis que existem. Quem manda é a tabela, não uma lista no código: o
- * núcleo traz admin/moderator/member (migrações 0001 e 0007) e um overlay
- * acrescenta os seus na sua própria migração — o Business tem caixa e gestor
- * de stock, que o core não conhece nem precisa de conhecer (ADR-0002).
+ * The roles that exist. The table is the source of truth, not a list in code:
+ * the core seeds admin/moderator/member and an overlay adds its own in its own
+ * migration, which the core neither knows nor needs to know (ADR-0002).
  */
 export function listRoles(db: DB): string[] {
   const rows = db.prepare('SELECT name FROM roles ORDER BY name').all() as { name: string }[];
   return rows.map((row) => row.name);
 }
 
-// `!= null` (não `!== undefined`): o better-sqlite3 devolve undefined quando
-// uma .get() não encontra linha, mas o bun:sqlite do binário sidecar devolve
-// null — um `!== undefined` isolado ficava sempre true nesse driver, e esta
-// função dizia que qualquer papel existia, sempre.
+// `!= null`, not `!== undefined`: better-sqlite3 returns undefined when .get()
+// finds no row, but the sidecar's bun:sqlite returns null — a lone
+// `!== undefined` was always true there, so every role appeared to exist.
 export const roleExists = (db: DB, name: string): boolean =>
   db.prepare('SELECT 1 FROM roles WHERE name = ?').get(name) != null;
 
@@ -252,7 +244,7 @@ export function hasPermission(user: AuthUser, permission: string): boolean {
   return user.permissions.has('*') || user.permissions.has(permission);
 }
 
-/** Guard por endpoint: exige autenticação e a permissão indicada (RBAC). */
+/** Per-endpoint guard: requires authentication and the given permission (RBAC). */
 export function requirePermission(permission?: string) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!req.user) {

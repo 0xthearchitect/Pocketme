@@ -30,17 +30,17 @@ import { filesModule } from './modules/files.js';
 import { servicesModule } from './modules/services.js';
 import './core/types.js';
 
-// Módulos do núcleo open-source (Pocketme). Os módulos business são
-// injetados por um overlay (repo pocketwork) via opts.extraModules —
-// nunca importados aqui, para o core não conter código proprietário.
+// Open-source core modules. Business modules are injected by an overlay through
+// opts.extraModules and never imported here, so the core holds no proprietary
+// code.
 const CORE_MODULES: AtlasModule[] = [chatModule, filesModule, servicesModule];
 
 export interface BuildOptions {
-  /** Base de dados já aberta (ex.: testes com :memory:). */
+  /** An already-open database (e.g. tests using :memory:). */
   db?: DB;
-  /** Módulos adicionais injetados por um overlay (ex.: business). */
+  /** Extra modules injected by an overlay. */
   extraModules?: AtlasModule[];
-  /** Migrações adicionais do overlay, aplicadas depois das do core. */
+  /** Extra overlay migrations, applied after the core's. */
   extraMigrations?: EmbeddedMigration[];
 }
 
@@ -56,8 +56,8 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
   app.decorate('config', config);
   app.decorate('db', db ?? (await openDb(config.dbPath, extraMigrations)));
   app.decorate('events', new EventBus());
-  // Holder do anúncio mDNS: null nos testes/buildApp; main.ts preenche-o com o
-  // respondedor a sério (só o servidor real abre sockets UDP).
+  // mDNS announcement holder: null in tests/buildApp; main.ts fills it with the
+  // real responder, since only the real server opens UDP sockets.
   app.decorate('mdns', { current: null });
   app.decorate('https', { current: null });
   registerPresence(app);
@@ -69,11 +69,11 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
     await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   }
 
-  // Tokens Bearer (não cookies) — CORS aberto é aceitável no servidor local.
+  // Bearer tokens, not cookies, so an open CORS policy is acceptable here.
   //
-  // `methods` tem de ser explícito: o default do @fastify/cors é só
-  // GET,HEAD,POST, e o preflight passaria a recusar PATCH/PUT/DELETE — todas as
-  // escritas do cliente desktop, que fala de tauri://localhost para cá.
+  // `methods` has to be explicit: @fastify/cors defaults to GET,HEAD,POST, and
+  // preflight would then reject PATCH/PUT/DELETE — every write the desktop
+  // client makes, since it talks to us from a different origin.
   await app.register(cors, {
     origin: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
@@ -94,8 +94,8 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
 
   registerAudit(app);
   registerAuthHook(app);
-  // Antes das rotas: o travão da quota é um hook, e um hook só apanha as rotas
-  // registadas depois dele.
+  // Before the routes: the quota brake is a hook, and a hook only catches the
+  // routes registered after it.
   registerStorage(app);
 
   const active = [...CORE_MODULES, ...extraModules].filter((m) =>
@@ -114,9 +114,8 @@ export async function buildApp(config: Config, options: BuildOptions = {}): Prom
     await mod.register(app);
   }
 
-  // Cliente web (acesso pelo browser), sempre por último: apanha só o que mais
-  // nenhuma rota apanhou, para não haver hipótese de sombrear a API. Desligado
-  // por omissão — ver core/web.ts.
+  // Web client (browser access), always last: it only catches what no other
+  // route claimed, so it can't shadow the API. Off by default — see core/web.ts.
   registerWebClient(app);
 
   return app;
