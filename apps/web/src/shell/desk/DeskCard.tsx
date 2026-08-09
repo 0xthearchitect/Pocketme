@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
 /**
- * Cartão flutuante ao lado da sidebar (pocketme_content_dashboard.png).
+ * A floating card beside the sidebar.
  *
- * Sem chrome: nem barra de título, nem botões, nem arrasto próprio. É a mesma
+ * No chrome: no title bar, no buttons, no drag of its own. It's the same
  * janela da sidebar, por isso anda sempre com ela; fecha-se pelo mesmo item do
  * menu que o abriu.
  */
@@ -14,7 +14,7 @@ export function DeskCard({
   className = '',
 }: {
   title: string;
-  /** Canto direito do cabeçalho (ex.: "Ver tudo"). */
+  /** Right-hand corner of the header (e.g. "See all"). */
   action?: ReactNode;
   children: ReactNode;
   className?: string;

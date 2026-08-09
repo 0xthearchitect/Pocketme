@@ -1,21 +1,21 @@
 /**
- * Integração com a janela nativa (Tauri v2).
+ * Integration with the native window (Tauri v2).
  *
- * Só o cliente desktop tem estas capacidades: no browser tudo aqui é no-op.
- * O `@tauri-apps/api` entra por import dinâmico para ficar num chunk à parte —
- * o bundle servido pelo browser nunca o carrega.
+ * Only the desktop client has these capabilities; in a browser everything here
+ * is a no-op. `@tauri-apps/api` is imported dynamically so it lands in its own
+ * chunk, which the browser bundle never loads.
  *
- * As permissões correspondentes vivem em
+ * The matching permissions live in
  * apps/desktop/src-tauri/capabilities/default.json; sem elas estas chamadas
  * falham em runtime.
  */
 
-/** true apenas dentro do webview do Tauri (não confundir com needsServerUrl). */
+/** True only inside the Tauri webview (not to be confused with needsServerUrl). */
 export const isTauri = (): boolean => '__TAURI_INTERNALS__' in window;
 
 const appWindow = async () => (await import('@tauri-apps/api/window')).getCurrentWindow();
 
-/** Esconde a janela — fica acessível pelo ícone na bandeja. */
+/** Hides the window; it stays reachable from the tray icon. */
 export async function hideWindow(): Promise<void> {
   if (!isTauri()) return;
   await (await appWindow()).hide();
@@ -32,7 +32,7 @@ export interface WindowSize {
   height: number;
 }
 
-/** Tamanho lógico atual da janela (independente do DPI). */
+/** The window's current logical size, independent of DPI. */
 export async function getWindowSize(): Promise<WindowSize | null> {
   if (!isTauri()) return null;
   const win = await appWindow();
@@ -48,8 +48,8 @@ export async function setWindowSize(size: WindowSize): Promise<void> {
 
 /**
  * Inicia o redimensionamento a partir do canto inferior-direito. Sem
- * decorações o gestor de janelas não oferece bordas de resize fiáveis, por
- * isso o pocket desenha uma pega própria.
+ * decorations the window manager offers no reliable resize borders, so the
+ * pocket draws a grip of its own.
  */
 export async function startResizeDragging(): Promise<void> {
   if (!isTauri()) return;
@@ -57,9 +57,9 @@ export async function startResizeDragging(): Promise<void> {
 }
 
 /**
- * Pede a permissão de notificações do sistema. Chamar uma vez a seguir ao
+ * Requests the system notification permission. Called once after
  * login chega: o SO lembra-se da resposta entre arranques, e pedir de novo a
- * quem já respondeu não faz nada.
+ * anyone who already answered it does nothing.
  */
 export async function requestNotificationPermission(): Promise<void> {
   if (!isTauri()) return;
@@ -68,9 +68,9 @@ export async function requestNotificationPermission(): Promise<void> {
 }
 
 /**
- * Notificação nativa do SO — para o que chega enquanto o widget está na
- * bandeja ou sem foco. Falha calada sem permissão: pedi-la é
- * responsabilidade de requestNotificationPermission, não de quem notifica.
+ * A native OS notification, for things that arrive while the widget is in the
+ * tray or unfocused. Silently does nothing without permission: asking for it is
+ * requestNotificationPermission's job, not the caller's.
  */
 export async function notify(title: string, body: string): Promise<void> {
   if (!isTauri()) return;
@@ -80,8 +80,8 @@ export async function notify(title: string, body: string): Promise<void> {
 }
 
 /**
- * Abre um URL no browser predefinido do sistema (não no webview do pocket).
- * No desktop usa o plugin shell (permissão shell:allow-open em
+ * Opens a URL in the system's default browser rather than the pocket's webview.
+ * On the desktop this uses the shell plugin (permission shell:allow-open in
  * capabilities/default.json); no browser cai para window.open.
  */
 export async function openExternal(url: string): Promise<void> {
@@ -94,10 +94,11 @@ export async function openExternal(url: string): Promise<void> {
 }
 
 /**
- * Confia (ou remove a confiança) na CA local do Pocketme na store do browser do
+ * Trusts (or untrusts) Pocketme's local CA in the browser's trust store for the
  * utilizador — para as apps HTTPS (Vaultwarden) abrirem sem aviso de certificado.
  * Corre o comando de trust por SO (comando Rust). Devolve a mensagem de resultado
- * (ex.: "restart your browser"); lança em erro. Fora do Tauri não faz sentido.
+ * (such as "restart your browser") and throws on failure. Meaningless outside
+ * Tauri.
  */
 export async function trustLocalCa(): Promise<string> {
   if (!isTauri()) throw new Error('Only available in the desktop app.');

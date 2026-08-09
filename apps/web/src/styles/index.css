@@ -1,5 +1,5 @@
-/* Ordem das camadas: valores → fundamentos → primitivas → shells → vistas.
-   Só os shells e as vistas conhecem layout; tudo o resto é reutilizável. */
+/* Layer order: tokens -> foundations -> primitives -> shells -> views.
+   Only shells and views know about layout; everything else is reusable. */
 @import './tokens.css';
 @import './base.css';
 @import './components.css';
@@ -8,6 +8,6 @@
 @import './views.css';
 @import './services.css';
 @import './game.css';
-/* Último: adapta os shells acima ao browser (só quando não é Tauri), por isso
-   tem de vir depois deles para ganhar a cascata. */
+/* Last: adapts the shells above to the browser (only when not in Tauri), so it
+   must come after them to win the cascade. */
 @import './shell-web.css';

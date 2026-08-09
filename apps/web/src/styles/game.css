@@ -1,22 +1,20 @@
 /* ===========================================================================
    Game Station — o "Gaming Hub". Reaproveita as primitivas de services.css
-   (.svc-form, .svc-world, .svc-connect, .svc-pill…); aqui vive só o layout
-   próprio do hub (cabeçalho, calha de jogos, herói do jogo selecionado).
+   (.svc-form, .svc-world, .svc-connect, .svc-pill and so on); only the hub's own
+   layout lives here: header, game rail, and the selected game's hero.
    =========================================================================== */
 
 .gs {
   display: flex; flex-direction: column; gap: var(--space-4);
   height: 100%; min-height: 0;
-  /* Enche o painel com uma superfície opaca: o .desk-pane é transparente de
-     propósito (a janela é see-through entre cartões). Sem isto, o ambiente de
-     trabalho / terminal atravessava o cabeçalho e as folgas da Game Station.
-     Mesmo padrão do .svc (Services) e do .security. */
+  /* Fills the pane with an opaque surface: .desk-pane is transparent on purpose,
+     so without this the desktop showed through the header and the gaps. Same
+     pattern as Services and Security. */
   background: var(--surface-0);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-lg);
   padding: clamp(16px, 2.5cqw, 22px);
-  /* Mais respiro em baixo: sem isto a última fila (World / New world…) ficava
-     colada à borda inferior do painel. */
+  /* More room at the bottom, or the last row sits against the pane's edge. */
   padding-bottom: clamp(28px, 4cqw, 44px);
   overflow-y: auto;
 }
@@ -34,7 +32,7 @@
 
 .gs-body { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; }
 
-/* Calha de jogos (só com mais do que um servidor) */
+/* Game rail (only with more than one server) */
 .gs-rail { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .gs-rail-item {
   display: flex; align-items: center; gap: var(--space-2);
@@ -64,7 +62,7 @@
   font-size: var(--fs-xs); color: var(--text-dim);
   padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-1);
 }
-/* Contagem de jogadores ao vivo — destaca-se (é informação "quente"). */
+/* Live player count — it stands out, being the "hot" information. */
 .gs-chip.live { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 
 .gs-players { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -76,7 +74,7 @@
 .gs-dot.ok { background: var(--ok); }
 .gs-dot.err { background: var(--danger, #e5484d); }
 
-/* Secções (Join address, Server settings) como cartões, a par do herói —
+/* Sections (Join address, Server settings) as cards alongside the hero —
    sem isto ficavam full-bleed e cruas neste painel largo. */
 .gs .svc-detail-section {
   padding: var(--space-4);
@@ -86,7 +84,7 @@
 }
 
 /* As primitivas .svc-form foram feitas para o overlay estreito do wizard; num
-   painel largo esticavam a toda a largura (um "Max players" de ~800px). Contém-se
-   a uma coluna legível, e o campo numérico fica do tamanho do que mostra. */
+   in a wide pane they stretched across the whole width. Contained to a readable
+   column, with the numeric field sized to what it shows. */
 .gs .svc-form { max-width: 460px; }
 .gs .svc-form input[type='number'] { width: 96px; }

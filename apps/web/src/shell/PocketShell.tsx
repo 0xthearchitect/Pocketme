@@ -24,13 +24,13 @@ import { useSearchShortcut } from './useSearchShortcut';
 const PIN_KEY = 'pocketme_pocket_pin';
 const WIDTH_KEY = 'pocketme_pocket_width';
 const PANE_KEY = 'pocketme_pane_size_';
-/** Sobe quando um bug corrompeu larguras guardadas e é preciso limpá-las uma
- * vez. v1: o resize transitório de um painel (props dos Files) ficava gravado
- * como a largura do módulo, reabrindo-o esticado com uma zona morta. */
+/** Bumped when a bug corrupted stored widths and they need a one-off clear. v1:
+ * a panel's transient resize was saved as the module's width, so the module
+ * reopened stretched with a dead strip. */
 const PANE_RESET_KEY = 'pocketme_pane_reset_v1';
 
-/** Limpa uma só vez as larguras de painel guardadas, para apagar valores
- * inchados por versões anteriores. Corre antes de qualquer paneFor() os ler. */
+/** Clears stored pane widths once, wiping values inflated by earlier versions.
+ * Runs before any paneFor() reads them. */
 function resetStalePanes(): void {
   if (localStorage.getItem(PANE_RESET_KEY)) return;
   for (const key of Object.keys(localStorage)) {
@@ -42,11 +42,11 @@ resetStalePanes();
 
 /** Largura da sidebar em modo rail. */
 const RAIL_WIDTH = 72;
-/** Até aqui não há espaço para texto e o painel vira rail de ícones.
+/** Below this there's no room for text and the panel becomes an icon rail.
     Tem de casar com a container query de shell-pocket.css. */
 const RAIL_THRESHOLD = 192;
 const DEFAULT_SIDEBAR_WIDTH = 360;
-/** Folga entre a sidebar e os cartões, como no conceito. */
+/** Gap between the sidebar and the cards. */
 const GAP = 12;
 
 interface PaneSize {
@@ -55,13 +55,14 @@ interface PaneSize {
 }
 
 /**
- * Painéis do próprio shell. Não são módulos — não vêm do registry nem dependem
- * de edição ou permissões — mas abrem no mesmo sítio e com o mesmo cartão, para
- * a pesquisa e as definições não taparem a sidebar de onde saíram.
+ * The shell's own panes. They aren't modules — they don't come from the registry
+ * and don't depend on edition or permissions — but they open in the same place
+ * and in the same card, so search and settings don't cover the sidebar they came
+ * from.
  *
- * Perfil e definições são coisas distintas e por isso painéis distintos: o
- * perfil é quem tu és (nome, avatar, password) e sai do avatar; as definições
- * são o cliente e o acesso, e saem do botão do rodapé.
+ * Profile and settings are distinct things and so distinct panes: the profile is
+ * who you are and opens from the avatar; settings are the client and its access,
+ * and open from the footer button.
  */
 const SEARCH_KEY = 'pocket:search';
 const PROFILE_KEY = 'pocket:profile';
@@ -85,19 +86,19 @@ const readPane = (key: string): PaneSize | null => {
 
 /**
  * Shell do cliente desktop: o widget compacto que vive na bandeja
- * (conceito_pocketme.png) e, ao lado, os cartões do módulo aberto
+ * and, beside it, the open module's cards
  * (pocketme_content_dashboard.png).
  *
- * Sidebar e cartões são a MESMA janela — é o que os faz andar sempre juntos.
- * Duas janelas não serviam: no Wayland uma aplicação não pode saber nem definir
- * a posição das suas janelas, portanto nunca conseguiria mantê-las coladas.
- * A janela é só a sidebar quando não há módulo aberto, e cresce para a direita
+ * The sidebar and the cards are the *same* window, which is what keeps them
+ * together. Two windows wouldn't do: on Wayland an application can neither know
+ * nor set its own window positions, so it could never keep them joined. The
+ * window is just the sidebar with no module open, and grows rightwards
  * quando abres um.
  */
 export function PocketShell({ session, me }: { session: AtlasSession; me: Me }): JSX.Element {
   const { nav, navigate, badgeFor } = session;
   const [pinned, setPinned] = useState(localStorage.getItem(PIN_KEY) === '1');
-  /** Painel visível ao lado — null quando só se vê a sidebar. */
+  /** The pane visible beside it; null when only the sidebar shows. */
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(
     () => Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT_SIDEBAR_WIDTH,
@@ -110,20 +111,20 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   openRef.current = openKey;
   const sidebarRef = useRef(sidebarWidth);
   sidebarRef.current = sidebarWidth;
-  /** Só um redimensionamento a sério (arrastar a pega) é que se guarda. Uma
-   * vista pode crescer a janela por conta própria — o painel de propriedades
-   * dos Files, o painel de info do Chat — e esse tamanho transitório NÃO é uma
-   * escolha do utilizador: se fosse guardado, o módulo reabria já esticado com
+  /** Only a real resize (dragging the grip) is stored. A view can grow the
+   * window by itself — Files' properties panel, Chat's info panel — and that
+   * transient size is *not* a user choice: saved, the module would reopen
+   * stretched with
    * uma zona morta onde o painel esteve. Ver desk-grip / PocketFrame. */
   const draggingRef = useRef(false);
 
-  // O "fixar por cima" é do sistema, não do DOM: reaplicar a cada arranque.
+  // Always-on-top belongs to the system, not the DOM: reapply on each start.
   useEffect(() => {
     if (pinned) void setAlwaysOnTop(true);
   }, [pinned]);
 
-  // A janela guardada entre arranques pode incluir a largura de um módulo que
-  // estava aberto; ao arrancar só há sidebar, por isso repõe-se a largura dela.
+  // The window size persisted across restarts may include an open module's
+  // width; at startup there's only the sidebar, so its width is restored.
   useEffect(() => {
     void (async () => {
       const current = await getWindowSize();
@@ -132,9 +133,9 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   }, []);
 
   /**
-   * A pega redimensiona a janela; o que ela estica depende do que está aberto:
-   * com um módulo à vista, os cartões; sem ele, a própria sidebar.
-   * A janela não tem decorações, por isso innerWidth é a largura da janela.
+   * The grip resizes the window, and what it stretches depends on what's open:
+   * the cards with a module in view, otherwise the sidebar itself. The window
+   * has no decorations, so innerWidth is the window's width.
    */
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -145,14 +146,14 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
       clearTimeout(timer);
       if (key) {
         // Sem drag do utilizador, este resize veio de uma vista a esticar-se
-        // para um painel — não é a largura do módulo, não se guarda.
+        // for a panel, so it isn't the module's width and isn't stored.
         if (!draggingRef.current) return;
         const pane = { width: Math.max(240, width - sidebarRef.current - GAP), height };
         timer = setTimeout(() => localStorage.setItem(PANE_KEY + key, JSON.stringify(pane)), 300);
         return;
       }
       setSidebarWidth(width);
-      // Só a largura expandida se guarda: o rail é um estado, não uma medida.
+      // Only the expanded width is stored: the rail is a state, not a measure.
       if (draggingRef.current && width > RAIL_THRESHOLD) {
         timer = setTimeout(() => localStorage.setItem(WIDTH_KEY, String(width)), 300);
       }
@@ -161,8 +162,8 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
       draggingRef.current = false;
     };
     window.addEventListener('resize', onResize);
-    // A pega passa o controlo ao SO (startResizeDragging); o pointerup pode não
-    // voltar cá, por isso o blur serve de rede quando o SO fica com o rato.
+    // The grip hands control to the OS, and pointerup may never come back here,
+    // so blur acts as a net while the OS holds the mouse.
     window.addEventListener('pointerup', stopDragging);
     window.addEventListener('blur', stopDragging);
     return () => {
@@ -180,7 +181,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
     setPinned(next);
   };
 
-  /** A janela é a sidebar, mais os cartões quando os há. */
+  /** The window is the sidebar, plus the cards when there are any. */
   const applyWindowSize = async (width: number, pane: PaneSize | null): Promise<void> => {
     const current = await getWindowSize();
     if (!current) return;
@@ -202,7 +203,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
     void applyWindowSize(sidebarWidth, null);
   };
 
-  /** Abre um painel: módulo, pesquisa ou perfil — todos ocupam o mesmo lugar. */
+  /** Opens a pane: module, search or profile — all take the same place. */
   const openPane = (key: string, id?: string): void => {
     if (!SHELL_PANES[key]) navigate({ view: key, focusId: id });
     setOpenKey(key);
@@ -212,8 +213,8 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   /** Clicar no painel aberto fecha-o — o mesmo gesto liga e desliga. */
   const togglePane = (key: string): void => (openKey === key ? closePane() : openPane(key));
 
-  // Pedidos de navegação vindos de dentro de uma vista (ex.: cartão de serviços
-  // do Dashboard → abrir a app Services na ficha do serviço). openPane muda a
+  // Navigation requests from inside a view, such as the dashboard's services
+  // card opening the Services app at that service. openPane changes on
   // cada render; um ref garante que o listener (registado uma vez) usa o atual.
   const openPaneRef = useRef(openPane);
   openPaneRef.current = openPane;

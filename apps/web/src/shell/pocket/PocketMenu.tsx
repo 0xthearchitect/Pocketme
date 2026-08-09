@@ -4,14 +4,13 @@ import { AppLogo } from '../../appLogos';
 import type { NavEntry, NavSubItem } from '../../registry';
 
 /**
- * Menu de módulos: itens grandes, como no conceito. As entradas vêm do
- * registry — a apresentação é decoração do shell, nunca do módulo, para o
- * overlay business não ter de saber nada disto (ADR-0002).
+ * Module menu with large items. The entries come from the registry, and the
+ * presentation is the shell's decoration rather than the module's, so the
+ * business overlay needs to know none of this (ADR-0002).
  *
- * A setinha (chevron) só aparece nos módulos expansíveis (entry.expandable) —
- * hoje o Services. Clicá-la roda-a para baixo e abre, por baixo do item, um
- * acordeão com os sub-itens que o módulo fornece (loadSubItems); clicar no
- * rótulo continua a abrir o painel do módulo ao lado.
+ * The chevron appears only on expandable modules. Clicking it rotates it down
+ * and opens an accordion beneath the item with the sub-items the module
+ * supplies; clicking the label still opens the module's pane beside it.
  */
 export function PocketMenu({
   nav,
@@ -21,7 +20,7 @@ export function PocketMenu({
 }: {
   nav: NavEntry[];
   badgeFor: (key: string) => number;
-  /** Módulo aberto na popup, se algum. */
+  /** The module open in the pane, if any. */
   activeKey: string | null;
   onOpen: (key: string) => void;
 }): JSX.Element {
@@ -77,7 +76,7 @@ function PocketMenuItem({
   const toggle = async (): Promise<void> => {
     const next = !expanded;
     setExpanded(next);
-    // Recarrega sempre que abre — o estado dos serviços muda por baixo.
+    // Reloads on every open, since service state changes underneath.
     if (next && entry.loadSubItems) {
       setLoading(true);
       try {

@@ -26,12 +26,12 @@ interface DownloadedFile {
   downloaded_by_name: string;
 }
 
-/** Um resumo cabe numa linha da notificação; a mensagem toda não. */
+/** A summary fits one line of a notification; a whole message doesn't. */
 const PREVIEW_LENGTH = 120;
 const preview = (text: string): string =>
   text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text;
 
-/** Difusões (@channel/@here/@everyone) chamam toda a gente; @username chama uma
+/** Broadcasts call everyone; an @username calls one
     pessoa. Uma mensagem "menciona-me" se traz qualquer uma que me diga respeito. */
 const MENTION_RE = /@([a-z0-9_.-]+)/gi;
 const mentionsMe = (content: string, username?: string): boolean => {
@@ -46,7 +46,7 @@ const mentionsMe = (content: string, username?: string): boolean => {
 export interface Focus {
   view: string;
   id?: string;
-  /** Muda a cada navegação para remontar a vista, mesmo repetindo o módulo. */
+  /** Changes on each navigation to remount the view, even for the same module. */
   nonce: number;
 }
 
@@ -56,7 +56,7 @@ export interface AtlasSession {
   edition: string;
   booting: boolean;
   connected: boolean;
-  /** Módulos visíveis: registados × ativos na edição × permitidos ao utilizador. */
+  /** Visible modules: registered, active in this edition, and permitted. */
   nav: NavEntry[];
   current: NavEntry | undefined;
   focus: Focus;
@@ -68,8 +68,8 @@ export interface AtlasSession {
 }
 
 /**
- * Toda a sessão do Atlas: identidade, módulos, tempo real e navegação.
- * Os shells (pocket e browser) só tratam de apresentação e consomem isto.
+ * The whole session: identity, modules, realtime and navigation. The shells
+ * handle presentation only and consume this.
  */
 export function useAtlasSession(): AtlasSession {
   const [me, setMe] = useState<Me | null>(null);
@@ -122,13 +122,14 @@ export function useAtlasSession(): AtlasSession {
         if (event.type === 'chat.message') {
           setChatUnread((count) => (focus.view === 'chat' ? 0 : count + 1));
           const message = event.data as unknown as ChatMessage;
-          // O contador acima é só do módulo estar aberto; a notificação do SO
-          // pede mais: a janela também tem de estar mesmo em foco, senão o
+          // The counter above only tracks whether the module is open; an OS
+          // notification asks for more — the window must also actually be
+          // focused, otherwise the
           // pocket escondido na bandeja nunca avisaria de nada.
           const looking = focus.view === 'chat' && document.hasFocus();
           if (!looking && message.author_id !== me?.id) {
             // Se a mensagem me menciona (a mim ou a @channel/@here), a
-            // notificação diz-me isso — é mais urgente do que uma qualquer.
+            // notification says so, which is more urgent than an ordinary one.
             const mentioned = mentionsMe(message.content, me?.username.toLowerCase());
             void notify(
               mentioned ? `${message.display_name} mentioned you` : message.display_name,
@@ -145,14 +146,15 @@ export function useAtlasSession(): AtlasSession {
         }
         if (event.type === 'files.file.downloaded') {
           const file = event.data as unknown as DownloadedFile;
-          // Ao contrário do upload, um download não deixa rasto nenhum na
+          // Unlike an upload, a download leaves no trace in the
           // listagem — por isso notifica mesmo que a vista Files esteja
-          // aberta, é a única forma do dono saber.
+          // open, this is the only way the owner learns of it.
           if (file.owner_id === me?.id && file.downloaded_by !== me?.id) {
             void notify('File downloaded', `${file.downloaded_by_name} downloaded ${file.name}`);
           }
-          // Para quem descarrega: um "concluído", sobretudo útil numa pasta
-          // grande em .zip que demora a preparar no servidor — sem isto não
+          // For the downloader: a "complete", most useful for a large folder
+          // zipped server-side, which takes a moment to prepare — without it
+          // there'd be no
           // havia nenhum sinal de que o download tinha mesmo terminado.
           if (file.downloaded_by === me?.id) {
             void notify('Download complete', file.name);

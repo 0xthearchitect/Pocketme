@@ -30,9 +30,8 @@ export function UsersView(): JSX.Element {
   useEffect(() => {
     void load();
     void api<Me>('GET', '/auth/me').then(setMe);
-    // Os papéis vêm do servidor e não de uma lista aqui: são extensíveis por
-    // overlays (o Business acrescenta os seus), e uma cópia no cliente
-    // ficaria a mentir na edição paga.
+    // Roles come from the server rather than a list here: overlays extend them,
+    // and a client-side copy would lie in the paid edition.
     void api<string[]>('GET', '/roles').then(setRoles);
   }, []);
 

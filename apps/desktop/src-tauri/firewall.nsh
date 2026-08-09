@@ -1,20 +1,19 @@
-; Regras de firewall do Windows para o Pocketme, aplicadas pelo instalador NSIS.
+; Windows firewall rules for Pocketme, applied by the NSIS installer.
 ;
-; Porque é preciso: o servidor corre como um processo filho (o sidecar
-; pocketme-server.exe), e a Firewall do Windows bloqueia SILENCIOSAMENTE a
-; entrada para processos de fundo — sem sequer mostrar o pop-up "Permitir
-; acesso?". Resultado: outros dispositivos da LAN não chegam ao servidor, e a
-; resolução por nome (mDNS/LLMNR) nunca recebe as perguntas. Estas regras
-; resolvem-no de uma vez, na instalação, sem o utilizador ter de tocar na
-; firewall à mão.
+; Why it's needed: the server runs as a child process (the sidecar), and the
+; Windows firewall *silently* blocks inbound traffic to background processes —
+; without even showing the "Allow access?" prompt. The result is that other
+; devices on the LAN can't reach the server and name resolution never receives
+; its queries. These rules settle it once, at install time, without the user
+; having to touch the firewall by hand.
 ;
-; Portas:
-;   TCP 8722 — o próprio servidor (para qualquer dispositivo o alcançar por IP ou nome)
-;   UDP 5353 — mDNS  (nome <x>.local: Apple / telemóvel / Linux+Avahi)
-;   UDP 5355 — LLMNR (nome simples: Windows nativo)
+; Ports:
+;   TCP 8722 — the server itself, reachable by IP or by name
+;   UDP 5353 — mDNS  (the <x>.local name: Apple / mobile / Linux+Avahi)
+;   UDP 5355 — LLMNR (the plain name: native to Windows)
 ;
-; nsExec é best-effort: se não houver elevação (instalação por-utilizador) o
-; netsh falha e é ignorado — degrada sem partir a instalação.
+; nsExec is best-effort: without elevation (a per-user install) netsh fails and
+; is ignored, degrading without breaking the installation.
 
 !macro NSIS_HOOK_POSTINSTALL
   nsExec::Exec 'netsh advfirewall firewall add rule name="Pocketme Server" dir=in action=allow protocol=TCP localport=8722'

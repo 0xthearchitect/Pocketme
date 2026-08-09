@@ -1,11 +1,11 @@
-/* A "secretária" do desktop: sidebar + cartões do módulo aberto, na MESMA
+/* The desktop "desk": sidebar plus the open module's cards, in the SAME
    janela (pocketme_content_dashboard.png).
 
-   Uma janela só, e não duas, porque o Wayland não deixa uma aplicação saber nem
-   definir a posição das suas janelas — coladas só sendo a mesma. A janela é
-   transparente: o que se vê entre a sidebar e os cartões é o ambiente de
-   trabalho. Em contrapartida, essa folga apanha os cliques, por isso é estreita
-   e os cartões esticam-se para não sobrar vazio. */
+   One window rather than two, because Wayland doesn't let an application know
+   or set its own window positions — they can only stay joined by being the same
+   window. That window is transparent, so what shows between the sidebar and the
+   cards is the desktop. The gap does swallow clicks, so it's narrow and the
+   cards stretch to leave no empty space. */
 
 .desk {
   display: flex;
@@ -29,8 +29,8 @@
   overflow: auto;
 }
 
-/* Pega de redimensionar no canto da janela (sem decorações não há bordas).
-   Invisível de propósito — só a zona de arrasto, sem marca visual. */
+/* Resize grip in the window's corner: with no decorations there are no borders.
+   Deliberately invisible — just the drag zone, with no visual mark. */
 .desk-grip {
   position: absolute;
   right: 0; bottom: 0;
@@ -39,7 +39,7 @@
   z-index: 5;
 }
 
-/* ---------- cartões ---------- */
+/* ---------- cards ---------- */
 .desk-card {
   display: flex;
   flex-direction: column;
@@ -69,13 +69,13 @@
   padding: 0 clamp(14px, 2.5cqw, 22px) clamp(12px, 2cqw, 18px);
 }
 
-/* Módulo de cartão único (chat, tarefas…): ocupa o painel todo. */
+/* Single-card module (chat and friends): takes the whole pane. */
 .desk-card-full { height: 100%; }
 
 /* ---------- pesquisa e perfil ----------
-   No pocket abrem como cartão ao lado da sidebar, e não como modal por cima
-   dela: a sidebar é a âncora do widget, tapá-la tira a referência de onde o
-   painel saiu. O título fica a cargo do cartão. */
+   In the pocket these open as a card beside the sidebar rather than a modal over
+   it: the sidebar anchors the widget, and covering it removes the reference for
+   where the panel came from. The card owns the title. */
 .desk-card .search-body { height: 100%; }
 .desk-card .search-input {
   border: 1px solid var(--stroke);
@@ -86,17 +86,18 @@
   font-size: var(--fs-md);
 }
 .desk-card .search-input:focus { border-color: var(--accent); }
-/* O cartão já dá a margem; a lista só precisa de espaço para o realce. */
+/* The card already provides the margin; the list only needs room to highlight. */
 .desk-card .palette-results { padding: 0; }
 
 /* ---------- dashboard (pocketme_content_dashboard.png) ----------
-   Dois cartões lado a lado e os serviços por baixo; em painel estreito,
-   empilha. Responde ao tamanho do painel, não ao do ecrã. */
+   Two cards side by side with services beneath; in a narrow pane it stacks.
+   Responds to the pane's size, never the screen's. */
 .dashboard {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-3);
-  /* Estica até ao fundo: o que sobrasse seria janela invisível a comer cliques. */
+  /* Stretches to the bottom: leftover space would be invisible window eating
+     clicks. */
   height: 100%;
 }
 @container pane (min-width: 560px) {
@@ -115,7 +116,7 @@
 
 .service-grid {
   display: grid;
-  /* auto-fill (não auto-fit): com um só serviço o cartão fica no tamanho
+  /* auto-fill, not auto-fit: with a single service the card keeps its natural
      natural em vez de esticar por toda a largura. */
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--space-3);
@@ -140,10 +141,10 @@
 .service-name { font-size: var(--fs-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .service-status { display: flex; align-items: center; gap: 6px; color: var(--ok); font-size: var(--fs-sm); }
 .service-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-/* App parada/transitória: ponto e texto apagados, não verde. */
+/* Stopped or transitional app: dot and text dimmed rather than green. */
 .service-status.off { color: var(--text-dim); }
 .service-status.off .dot { background: var(--text-dim); }
-/* Abrir a app no browser a partir do rodapé do cartão. */
+/* Opening the app in the browser from the card's footer. */
 .dash-open {
   display: inline-flex; align-items: center; gap: 5px;
   border: 0; background: transparent; padding: 0; cursor: pointer;

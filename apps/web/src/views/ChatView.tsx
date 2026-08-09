@@ -29,13 +29,13 @@ import { getWindowSize, setWindowSize } from '../desktop/tauri';
 import { usePresence } from '../usePresence';
 import { realtime } from '../ws';
 
-/** Tem de casar com o gap de .chat em views.css — é o espaço que o painel
-    de info soma à janela, não só a sua própria largura. */
+/** Must match .chat's gap in views.css — this is the space the info panel adds
+    to the window, not just its own width. */
 const INFO_PANEL_DELTA = 220 + 14;
 
-/** Cresce ou encolhe a janela real ao abrir/fechar o painel de info — a
-    mesma mecânica que o PocketShell usa para todos os outros painéis, só
-    que despoletada por dentro do módulo, não pelo shell. */
+/** Grows or shrinks the real window when the info panel opens or closes —
+    the same mechanism PocketShell uses for every other panel, only triggered
+    from inside the module rather than by the shell. */
 async function growWindow(delta: number): Promise<void> {
   const size = await getWindowSize();
   if (!size) return;
@@ -76,13 +76,13 @@ interface Member {
   avatar_image: string | null;
 }
 
-/** Um candidato do autocomplete de `@`: uma pessoa, ou uma difusão (todos). */
+/** An `@` autocomplete candidate: a person, or a broadcast to everyone. */
 type MentionOption =
   | { kind: 'member'; member: Member }
   | { kind: 'broadcast'; token: string; name: string; hint: string };
 
-/** Mensagens seguidas do mesmo autor ficam no mesmo grupo, sem repetir o
-    cabeçalho — até este intervalo. Passado isso, é uma retoma, não uma continuação. */
+/** Consecutive messages from the same author share a group, without repeating
+    the header — up to this interval. Past it, it's a resumption, not a continuation. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
 const time = (iso: string): string =>
@@ -103,7 +103,7 @@ type Item =
   | { kind: 'day'; key: string; label: string }
   | { kind: 'group'; key: string; first: Message; messages: Message[] };
 
-/** Mensagens cruas → dias e grupos por autor, para o JSX só percorrer uma lista. */
+/** Raw messages into days and author groups, so the JSX walks one list. */
 function toItems(messages: Message[]): Item[] {
   const items: Item[] = [];
   let lastDay = '';
@@ -131,24 +131,24 @@ function toItems(messages: Message[]): Item[] {
   return items;
 }
 
-/** Charset de um username (ver auth.ts). Uma menção no texto é `@` seguido
-    disto; só realçamos as que apontam a alguém que o cliente conhece. */
+/** A username's charset. A mention in the text is `@` followed by this; only
+    those pointing at someone the client knows are highlighted. */
 const MENTION_RE = /@([a-z0-9_.-]+)/gi;
 
-/** Menções de difusão: chamam toda a gente do canal, não uma pessoa. Realçam-se
-    à parte (não são membros) e a notificação trata-as como "mencionou-te". */
+/** Broadcast mentions call the whole channel rather than a person. Highlighted
+    separately, since they aren't members, and notified as a mention of you. */
 const BROADCAST_MENTIONS = new Set(['channel', 'here', 'everyone']);
 
-/** Opções fixas do autocomplete que chamam todos, antes dos membros. */
+/** Fixed autocomplete options that call everyone, listed before members. */
 const BROADCASTS: { token: string; name: string; hint: string; match: string[] }[] = [
   { token: 'channel', name: '@channel', hint: 'Notify everyone in this channel', match: ['channel', 'everyone', 'all'] },
   { token: 'here', name: '@here', hint: 'Notify who is online', match: ['here', 'online'] },
 ];
 
-/** Conteúdo cru → texto com `@username` de membros conhecidos realçados.
-    As menções ficam guardadas como texto simples na mensagem (o backend não
-    sabe delas); é aqui, ao renderizar, que ganham cor — e a que aponta para
-    mim ganha um destaque à parte. */
+/** Raw content into text with known members' `@username` highlighted. Mentions
+    are stored as plain text in the message — the backend knows nothing of them —
+    and gain their colour here, at render time, with the one pointing at you
+    standing out further. */
 function renderContent(
   content: string,
   mentionable: Map<string, Member>,
@@ -161,7 +161,7 @@ function renderContent(
     const uname = (match[1] ?? '').toLowerCase();
     const member = mentionable.get(uname);
     const broadcast = BROADCAST_MENTIONS.has(uname);
-    if (!member && !broadcast) continue; // `@algo` que não é ninguém: texto normal
+    if (!member && !broadcast) continue; // `@something` that's nobody: plain text
     const at = match.index;
     if (at > last) parts.push(content.slice(last, at));
     const me = !broadcast && uname === myUsername;
@@ -240,8 +240,8 @@ function MessageBubble({
   };
 
   if (editing) {
-    // Fora da classe .msg-bubble de propósito: assim não herda o fundo accent
-    // das minhas bolhas (que tapava tudo de roxo), é uma caixa de edição limpa.
+    // Deliberately outside .msg-bubble, so it doesn't inherit your own bubbles'
+    // accent background and stays a clean editing box.
     return (
       <div className="msg-edit">
         <input
@@ -264,7 +264,7 @@ function MessageBubble({
     );
   }
 
-  // Cada item do menu executa a sua ação e fecha logo — o menu é de uso único.
+  // Each menu item runs its action and closes at once: the menu is single-use.
   const run = (action: () => void) => (): void => {
     action();
     onCloseMenu();
@@ -299,8 +299,8 @@ function MessageBubble({
           <ChevronDown size={15} />
         </button>
       </span>
-      {/* Fora do .msg-tools de propósito: assim o menu posiciona-se relativo à
-          bolha (não ao caixote de 22px do gatilho) e abre para dentro do ecrã. */}
+      {/* Deliberately outside .msg-tools, so the menu positions against the
+          bubble rather than the trigger's small box, and opens inwards. */}
       {menuOpen && (
         <div className="msg-menu" role="menu">
           <button type="button" role="menuitem" onClick={run(onReply)}>
@@ -350,9 +350,9 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
   const endRef = useRef<HTMLDivElement>(null);
   const online = usePresence();
 
-  // Fecha o menu de uma mensagem ao clicar fora dele (mesmo padrão do FilesView):
-  // um ouvinte global só enquanto há menu aberto, que distingue "carregou no
-  // menu ou no seu gatilho" de "carregou noutro sítio qualquer".
+  // Closes a message's menu on an outside click, the same pattern as FilesView:
+  // a global listener only while a menu is open, distinguishing "clicked the
+  // menu or its trigger" from "clicked anywhere else".
   useEffect(() => {
     if (!menuFor) return;
     const onPointerDown = (event: PointerEvent): void => {
@@ -363,9 +363,9 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [menuFor]);
 
-  // Quem se pode mencionar neste canal = quem lá tem acesso (os membros já
-  // carregados). Indexado por username em minúsculas para o realce e o
-  // autocomplete olharem para o mesmo sítio.
+  // Who can be mentioned here is whoever has access, the already-loaded members.
+  // Indexed by lowercase username so highlighting and autocomplete look at the
+  // same place.
   const mentionable = useMemo(() => {
     const map = new Map<string, Member>();
     for (const member of members) map.set(member.username.toLowerCase(), member);
@@ -374,7 +374,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
 
   const myUsername = me?.username.toLowerCase();
 
-  // Candidatos do popup: primeiro as difusões (@channel/@here) que casam com o
+  // Popup candidates: first the broadcasts matching the
   // texto, depois os membros. Poucos, para caber por cima da barra de escrita.
   const mentionCandidates = useMemo(() => {
     if (!mention) return [] as MentionOption[];
@@ -383,7 +383,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
       (b) => !q || b.match.some((m) => m.startsWith(q)),
     ).map((b) => ({ kind: 'broadcast', token: b.token, name: b.name, hint: b.hint }));
     const people: MentionOption[] = members
-      .filter((m) => m.id !== me?.id) // não faz sentido chamar-me a mim próprio
+      .filter((m) => m.id !== me?.id) // no sense in calling yourself
       .filter((m) => !q || m.username.toLowerCase().includes(q) || m.display_name.toLowerCase().includes(q))
       .map((m) => ({ kind: 'member', member: m }));
     return [...broadcasts, ...people].slice(0, 8);
@@ -411,11 +411,11 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
       setMessages([]);
       return;
     }
-    // O painel de info não fecha ao trocar de canal: o tópico e os membros
-    // já se atualizam sozinhos (efeitos abaixo) para refletir o novo canal.
+    // The info panel doesn't close when switching channels: the topic and
+    // members update themselves to reflect the new one.
     void api<Message[]>('GET', `/chat/channels/${selected.id}/messages?limit=100`).then(setMessages);
     void api<Member[]>('GET', `/chat/channels/${selected.id}/members`).then(setMembers);
-    markRead(selected.id); // abrir um canal é lê-lo: limpa o badge, cá e no servidor
+    markRead(selected.id); // opening a channel reads it: clears the badge here and on the server
     setMention(null);
     setMenuFor(null);
     setReplyTo(null);
@@ -436,7 +436,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
             );
             markRead(message.channel_id!); // estou a olhar para ele: continua lido
           } else if (message.author_id !== me?.id) {
-            // Chegou noutro canal: soma-lhe uma não-lida (as minhas não contam).
+            // Arrived in another channel: add an unread (your own don't count).
             setChannels((current) =>
               current.map((c) =>
                 c.id === message.channel_id ? { ...c, unread: (c.unread ?? 0) + 1 } : c,
@@ -446,8 +446,9 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
         }
         if (event.type === 'chat.message.updated') {
           const message = event.data as unknown as Message;
-          // A estrela é privada e não viaja no evento (vem sempre 0): mantém a
-          // que este cliente já tinha, senão editar uma mensagem tirava-lhe a
+          // The star is private and doesn't travel in the event (always 0), so
+          // keep what this client already had; otherwise editing a message would
+          // strip its
           // estrela na UI de quem a marcou.
           setMessages((current) =>
             current.map((m) => (m.id === message.id ? { ...message, starred: m.starred } : m)),
@@ -482,9 +483,9 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     void api('PUT', `/chat/channels/${id}/read`).catch(() => undefined);
   };
 
-  // Deteta a menção a escrever: o `@` mais próximo antes do cursor, sem
-  // espaços pelo meio. Só olhamos ao escrever (onChange) — mexer o cursor com
-  // as setas serve para navegar o popup, não para reabri-lo.
+  // Detects the mention being typed: the nearest `@` before the cursor with no
+  // spaces between. Only checked while typing, since moving the cursor with the
+  // arrows navigates the popup rather than reopening it.
   const syncMention = (value: string, caret: number): void => {
     const before = value.slice(0, caret);
     const match = before.match(/(?:^|\s)@([a-z0-9_.-]*)$/i);
@@ -504,8 +505,8 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
   };
 
   // Aceita um candidato: troca o `@parcial` sob o cursor por `@alvo ` e volta a
-  // pôr o cursor logo a seguir, para continuar a escrever. O alvo é o username
-  // da pessoa, ou o token da difusão (@channel/@here).
+  // placing the cursor right after it to keep typing. The target is the person's
+  // username, or the broadcast token.
   const acceptMention = (option: MentionOption): void => {
     if (!mention) return;
     const caret = composeRef.current?.selectionStart ?? draft.length;
@@ -525,7 +526,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
   };
 
   // Com o popup aberto, as setas/Enter/Tab conduzem-no em vez de mexerem no
-  // texto ou enviarem — daí o preventDefault, senão o Enter submetia o form.
+  // text or send — hence preventDefault, or Enter would submit the form.
   const onComposeKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (!mention || mentionCandidates.length === 0) return;
     if (event.key === 'ArrowDown') {
@@ -573,7 +574,8 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     void navigator.clipboard?.writeText(message.content).catch(() => setError('Could not copy'));
   };
 
-  // Estrela: otimista. Marca já na UI e chama o servidor; se falhar, desfaz.
+  // Star, optimistically: marks in the UI at once and calls the server, undoing
+  // on failure.
   const toggleStar = async (message: Message): Promise<void> => {
     const next = message.starred ? 0 : 1;
     setMessages((current) => current.map((m) => (m.id === message.id ? { ...m, starred: next } : m)));
@@ -587,7 +589,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     }
   };
 
-  // Salta para a mensagem citada e pisca-a, se ainda estiver carregada no ecrã.
+  // Jumps to the quoted message and flashes it, if still loaded on screen.
   const jumpTo = (id: string): void => {
     const el = document.getElementById(`msg-${id}`);
     if (!el) return;
@@ -654,8 +656,9 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     void growWindow(-INFO_PANEL_DELTA);
   };
 
-  // Uma só permissão para tudo o que é estrutura do chat (criar/editar
-  // tópico/apagar canais, moderar mensagens de outros) — chat:write é só
+  // One permission for everything structural in the chat — creating channels,
+  // editing topics, deleting them, moderating others' messages. chat:write is
+  // only
   // para falar. O admin passa por aqui na mesma: can() aceita '*'.
   const manage = me ? can(me, 'chat:manage') : false;
 
@@ -813,7 +816,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
                         role="option"
                         aria-selected={index === mentionIndex}
                         className={`chat-mention-item ${index === mentionIndex ? 'active' : ''}`}
-                        // mousedown, não click: preventDefault mantém o foco (e o
+                        // mousedown rather than click: preventDefault keeps focus (and the
                         // cursor) no input para o acceptMention o ler.
                         onMouseDown={(event) => {
                           event.preventDefault();

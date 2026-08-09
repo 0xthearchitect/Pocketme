@@ -4,8 +4,8 @@ import { api, type Me } from '../api';
 import { AVATAR_COLORS, avatarFace, toAvatarDataUrl } from '../avatar';
 
 /**
- * Perfil e password, sem chrome à volta. Quem chama decide o invólucro: modal
- * no browser, cartão do painel no pocket.
+ * Profile and password, with no chrome around them. The caller decides the
+ * wrapper: a modal in the browser, a panel card in the pocket.
  */
 export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }): JSX.Element {
   const [displayName, setDisplayName] = useState(me.display_name);
@@ -21,7 +21,7 @@ export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }
 
   const pickPhoto = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];
-    // Limpa já: escolher o mesmo ficheiro outra vez tem de voltar a disparar.
+    // Cleared immediately: picking the same file again must fire once more.
     event.target.value = '';
     if (!file) return;
     setError('');
@@ -103,8 +103,8 @@ export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }
           </div>
         </div>
 
-        {/* A cor é o avatar de quem não tem foto: com foto escolhida não pinta
-            nada, e mostrá-la só faria pensar que sim. */}
+        {/* The colour is the avatar for anyone without a photo: with a photo
+            chosen it paints nothing, and showing it would only suggest it did. */}
         {!image && (
           <label className="field">
             <span className="label-text">Avatar color</span>
@@ -149,7 +149,7 @@ export function ProfileBody({ me, onUpdated }: { me: Me; onUpdated: () => void }
   );
 }
 
-/** O perfil como modal — o shell de página inteira (browser). */
+/** The profile as a modal — the full-page shell. */
 export function ProfileView({
   me,
   onClose,

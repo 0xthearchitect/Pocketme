@@ -22,8 +22,8 @@ const normalize = (s: string): string =>
     .replace(/[̀-ͯ]/g, '');
 
 /**
- * Campo de pesquisa e resultados, sem chrome à volta. Quem chama decide o
- * invólucro: modal no browser, cartão do painel no pocket.
+ * Search field and results, with no chrome around them. The caller decides the
+ * wrapper: a modal in the browser, a panel card in the pocket.
  */
 export function SearchBody({
   me,
@@ -144,7 +144,7 @@ export function SearchBody({
   );
 }
 
-/** A pesquisa como modal — o shell de página inteira (browser). */
+/** Search as a modal — the full-page shell. */
 export function SearchPalette({
   me,
   modules,

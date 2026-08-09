@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react';
 
-/** Pílula de pesquisa do conceito. Abre o painel de pesquisa (Ctrl/⌘+F). */
+/** The search pill. Opens the search panel (Ctrl/Cmd+F). */
 export function PocketSearch({
   active,
   onOpen,

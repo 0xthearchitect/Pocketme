@@ -36,7 +36,7 @@ import { formatBytes } from '../format';
 import { realtime } from '../ws';
 
 /** Tem de casar com o gap de .files em views.css — o mesmo truque do ChatView
- * para o painel de info do canal (ver INFO_PANEL_DELTA lá). */
+ * for the channel info panel (see INFO_PANEL_DELTA there). */
 const PROPS_PANEL_DELTA = 240 + 14;
 
 async function growWindow(delta: number): Promise<void> {
@@ -45,8 +45,8 @@ async function growWindow(delta: number): Promise<void> {
   await setWindowSize({ width: Math.max(240, size.width + delta), height: size.height });
 }
 
-/** O id semeado por migrations/0008_files.sql — só há uma pasta a sério no
- * Quick Access, as outras (Recent/Favorites/Large/Trash) são vistas. */
+/** The id seeded by the files migration: Quick Access has one real folder, and
+ * the rest are computed views. */
 const DOWNLOADS_ID = 'files-root-downloads';
 
 type ViewMode = 'browse' | 'recent' | 'favorites' | 'large' | 'trash';
@@ -88,7 +88,7 @@ const QUICK_ACCESS: { key: ViewMode; label: string; icon: LucideIcon }[] = [
   { key: 'trash', label: 'Trash', icon: Trash2 },
 ];
 
-/** Modo de apresentação da lista de ficheiros — persistido em localStorage. */
+/** Presentation mode for the file list, persisted in localStorage. */
 type Layout = 'details' | 'icons';
 const LAYOUT_KEY = 'pocketme_files_layout';
 const LAYOUTS: { key: Layout; label: string; icon: LucideIcon }[] = [
@@ -144,9 +144,9 @@ function Preview({ item }: { item: FileItem }): JSX.Element | null {
   return null;
 }
 
-/** Diálogo de partilha de uma pasta privada: escolhe utilizadores e/ou papéis
- * que passam a poder vê-la. Substitui o conjunto de uma vez (PUT). Os candidatos
- * vêm de /files/share-candidates (gated files:read) porque o dono não tem
+/** Sharing dialog for a private folder: pick users and roles that may see it.
+ * Replaces the whole set at once. Candidates come from a files:read-gated
+ * endpoint, because the owner doesn't have
  * users:read para chamar GET /users/roles. */
 function ShareDialog({ item, onClose }: { item: FileItem; onClose: () => void }): JSX.Element {
   const [users, setUsers] = useState<{ id: string; display_name: string }[]>([]);
@@ -264,10 +264,11 @@ const SHARE_DURATIONS: { hours: 1 | 24 | 168 | 720; label: string }[] = [
   { hours: 720, label: '30 dias' },
 ];
 
-/** Diálogo de "quick share": gera (ou revoga) um link público para descarregar
- * este item sem login. Ao contrário de ShareDialog (partilha por utilizador/
+/** Quick share dialog: creates (or revokes) a public link to download this item
+ * without signing in. Unlike ShareDialog, which shares by user or
  * papel dentro do servidor), o link serve qualquer pessoa na rede — o token na
- * URL é a credencial. O URL vem pronto do servidor (com o IP da LAN). */
+ * the URL itself is the credential. It arrives ready from the server, with the
+ * LAN IP. */
 function QuickShareDialog({ item, onClose }: { item: FileItem; onClose: () => void }): JSX.Element {
   const [link, setLink] = useState<QuickShareLink | null>(null);
   const [loading, setLoading] = useState(true);
@@ -406,8 +407,8 @@ function QuickShareDialog({ item, onClose }: { item: FileItem; onClose: () => vo
 export function FilesView(): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   const [view, setView] = useState<ViewMode>('browse');
-  // A view "Services" é um browser à parte (pastas reais montadas nos serviços),
-  // não a árvore da tabela `files`; quando ligada, substitui o explorador.
+  // The "Services" view is a separate browser over the real folders mounted into
+  // services, not the files tree; when on, it replaces the explorer.
   const [servicesMode, setServicesMode] = useState(false);
   const [crumbs, setCrumbs] = useState<Crumb[]>([{ id: null, name: 'Home' }]);
   const [items, setItems] = useState<FileItem[]>([]);
@@ -415,10 +416,9 @@ export function FilesView(): JSX.Element {
   const [selected, setSelected] = useState<FileItem | null>(null);
   const [propsOpen, setPropsOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  // Ponto de ancoragem do menu `⋮` de uma linha/tile, em coordenadas de ecrã.
-  // O menu é `position: fixed` para escapar ao overflow do explorador — de outro
-  // modo, numa tile na coluna mais à esquerda (modo Icons) crescia para fora e o
-  // `.files-grid` (overflow-y:auto → corta também no x) cortava-o.
+  // Anchor point for a row or tile's `⋮` menu, in screen coordinates. The menu
+  // is fixed-positioned to escape the explorer's overflow; otherwise, on a tile
+  // in the leftmost column it grew outside and the grid clipped it.
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const [shareFor, setShareFor] = useState<FileItem | null>(null);
@@ -428,8 +428,8 @@ export function FilesView(): JSX.Element {
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<FileItem[] | null>(null);
   const [layout, setLayout] = useState<Layout>(() => {
-    // Só 'icons'/'details' são válidos — um valor antigo ('compact', removido)
-    // cai para 'details' em vez de deixar a tabela num estado inválido.
+    // Only 'icons' and 'details' are valid; an older stored value falls back to
+    // 'details' rather than leaving the table in an invalid state.
     const saved = localStorage.getItem(LAYOUT_KEY);
     return saved === 'icons' ? 'icons' : 'details';
   });
@@ -439,7 +439,7 @@ export function FilesView(): JSX.Element {
   };
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Drag-and-drop: o item a ser arrastado (ref, para não re-renderizar a cada
+  // Drag and drop: the item being dragged, in a ref to avoid re-rendering on
   // dragstart) e o alvo destacado (state, para o realce da pasta sob o rato).
   const dragItem = useRef<FileItem | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -450,7 +450,7 @@ export function FilesView(): JSX.Element {
   const share = me ? can(me, 'files:share') : false;
   const canTouch = (item: FileItem): boolean => manage || (write && item.owner_id === me?.id);
 
-  // Um clique fora do menu de ações fecha-o — sem isto só fechava clicando de
+  // A click outside the actions menu closes it; without this it only closed by
   // volta nos 3 pontinhos que o abriram.
   useEffect(() => {
     if (!menuFor) return;
@@ -461,7 +461,7 @@ export function FilesView(): JSX.Element {
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [menuFor]);
 
-  // O mesmo para o menu de contexto do fundo do explorador (espaço vazio).
+  // The same for the explorer's background context menu (empty space).
   useEffect(() => {
     if (!bgMenu) return;
     const onPointerDown = (event: PointerEvent): void => {
@@ -479,7 +479,7 @@ export function FilesView(): JSX.Element {
     try {
       setStorage(await api<StorageInfo>('GET', '/files/storage'));
     } catch {
-      // O contador de armazenamento é acessório: o explorer continua a funcionar sem ele.
+      // The storage counter is incidental: the explorer works without it.
     }
   };
 
@@ -573,9 +573,9 @@ export function FilesView(): JSX.Element {
     setPropsOpen(false);
   };
 
-  // A janela cresce enquanto o painel de propriedades está aberto e volta a
-  // encolher quando fecha OU quando a vista desmonta (trocar de módulo/navegar).
-  // Ligar o resize ao ciclo de vida do efeito mantém o crescer/encolher
+  // The window grows while the properties panel is open and shrinks again when
+  // it closes *or* when the view unmounts (switching module, navigating away).
+  // Tying the resize to the effect's lifecycle keeps grow and shrink
   // equilibrado — antes eram chamadas soltas e um desmonte com o painel aberto
   // deixava a janela larga com a lista esticada para o vazio.
   useEffect(() => {
@@ -687,9 +687,9 @@ export function FilesView(): JSX.Element {
   const viewLabel = QUICK_ACCESS.find((q) => q.key === view)?.label;
 
   // Mover um item para dentro de uma pasta (ou para a raiz, parent=null). O
-  // backend valida ciclos, colisão de nome, visibilidade e permissões.
+  // the backend validates cycles, name collisions, visibility and permissions.
   const moveItem = async (item: FileItem, targetParentId: string | null): Promise<void> => {
-    if (item.parent_id === targetParentId) return; // já lá está
+    if (item.parent_id === targetParentId) return; // already there
     setError('');
     try {
       await api('PATCH', `/files/${item.id}`, { parent_id: targetParentId });
@@ -699,14 +699,13 @@ export function FilesView(): JSX.Element {
     }
   };
 
-  // Props de drag-and-drop de um item. Só no explorador normal (browse, sem
-  // pesquisa): nas vistas computadas (Recent/Favorites/…) mover não faz sentido.
+  // Drag-and-drop props for an item. Only in the normal explorer: in the
+  // computed views, moving makes no sense.
   //
-  // Arrastável para quem tem files:write (não a verificação per-item de dono):
-  // se gatássemos em canTouch(item) e a linha não fosse dono, ela ficava SEM
-  // draggable e o browser fazia um arrasto NATIVO do texto (fantasma só com o
-  // nome, e cursor 🚫) em vez do nosso. O servidor valida a permissão real do
-  // move (403 se não puder), por isso não se perde segurança.
+  // Draggable for anyone with files:write, rather than the per-item owner check:
+  // gating on ownership left non-owned rows without `draggable`, so the browser
+  // performed a *native* text drag instead of ours. The server validates the
+  // real permission on the move, so nothing is lost.
   const dnd = view === 'browse' && searchResults === null && write;
   const dndSource = (item: FileItem): Record<string, unknown> =>
     dnd
@@ -716,10 +715,10 @@ export function FilesView(): JSX.Element {
             dragItem.current = item;
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', item.name);
-            // Imagem de arrasto: um chip só com o nome, em vez da linha inteira
+            // Drag image: a chip with just the name, rather than the whole row
             // (que arrastava owner/size/data/⋮ todos juntos). Cria-se um
-            // elemento fora do ecrã, tira-se o snapshot, e remove-se num tick
-            // (removê-lo já apagava o snapshot em alguns browsers).
+            // element off-screen, take the snapshot, and remove it a tick later
+            // — removing it immediately erased the snapshot in some browsers.
             const ghost = document.createElement('div');
             ghost.className = 'files-drag-ghost';
             ghost.textContent = item.name;
@@ -739,7 +738,7 @@ export function FilesView(): JSX.Element {
           onDragOver: (e: ReactDragEvent) => {
             const d = dragItem.current;
             if (d && d.id !== item.id && d.parent_id !== item.id) {
-              // preventDefault autoriza a largada; dropEffect dá o cursor de
+              // preventDefault allows the drop; dropEffect gives the cursor for
               // "mover" (sem ele, o Chromium mostra 🚫 mesmo com preventDefault).
               e.preventDefault();
               e.dataTransfer.dropEffect = 'move';
@@ -757,9 +756,9 @@ export function FilesView(): JSX.Element {
         }
       : {};
 
-  // Interações partilhadas por todos os modos de vista (tabela ou grelha):
+  // Interactions shared by every view mode, table or grid:
   // clicar abre as propriedades, duplo-clique entra numa pasta, e o clique
-  // direito abre o menu de ações da linha.
+  // right-click opens the row's actions menu.
   const itemHandlers = (item: FileItem): {
     onClick: () => void;
     onDoubleClick: () => void;
@@ -777,7 +776,7 @@ export function FilesView(): JSX.Element {
     },
   });
 
-  // Abre/fecha o menu `⋮` de um item, ancorado ao botão que o disparou (canto
+  // Opens or closes an item's `⋮` menu, anchored to the button that fired it
   // inferior direito) — as coordenadas alimentam o posicionamento fixed do menu.
   const toggleMenu = (item: FileItem, event: ReactMouseEvent): void => {
     event.stopPropagation();
@@ -790,13 +789,12 @@ export function FilesView(): JSX.Element {
     setMenuFor(item.id);
   };
 
-  // O menu `⋮` de um item — o mesmo em qualquer modo de vista (por isso é um
-  // helper, não JSX duplicado). Favoritos/privado/partilha/Lixo continuam aqui
-  // porque estes SÃO ficheiros da tabela `files` (ao contrário da vista
-  // Services, que é uma pasta real).
+  // An item's `⋮` menu, identical in every view mode, hence a helper rather than
+  // duplicated JSX. Favourites, privacy, sharing and Trash belong here because
+  // these *are* rows in the files table, unlike the Services view.
   const rowMenu = (item: FileItem): JSX.Element => {
-    // Fixed + preso ao ecrã: alinha a margem direita do menu à âncora e nunca
-    // deixa transbordar a janela (o menu tem ~190px e vai até ~264px de altura).
+    // Fixed and clamped to the screen: aligns the menu's right edge to the
+    // anchor and never lets it overflow the window.
     const MENU_W = 190;
     const MENU_H = 300;
     const a = menuAt ?? { x: 0, y: 0 };
@@ -936,9 +934,9 @@ export function FilesView(): JSX.Element {
       <div
         className="files-explorer"
         onContextMenu={(event) => {
-          // Clique direito no espaço vazio do explorador: menu com New folder /
+          // Right-click on the explorer's empty space: a menu with New folder and
           // Upload, em vez do menu nativo do WebView. Inputs (procura, nome de
-          // pasta) mantêm o menu nativo — para copiar/colar continuar a haver.
+          // keep the native menu, so copy and paste remain available.
           if ((event.target as HTMLElement).closest('input, textarea')) return;
           event.preventDefault();
           if (!write || view !== 'browse') {
@@ -964,8 +962,8 @@ export function FilesView(): JSX.Element {
                     className={`files-crumb-btn ${dropTarget === `crumb:${crumb.id}` ? 'drop-target' : ''}`}
                     onClick={() => goToCrumb(index)}
                     // Largar um item num crumb move-o para essa pasta (ex.: um
-                    // crumb-pai = "tirar para fora"). Só nos crumbs que NÃO são o
-                    // atual (índice != último) — mover para onde já se está é no-op.
+                    // a parent crumb means "move out". Only on crumbs that aren't
+                    // the current one, since moving where you already are is a no-op.
                     onDragOver={dnd && index < crumbs.length - 1 ? (e) => {
                       const d = dragItem.current;
                       if (d && d.parent_id !== crumb.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropTarget(`crumb:${crumb.id}`); }
@@ -1037,7 +1035,7 @@ export function FilesView(): JSX.Element {
               value={newFolderName}
               onChange={(event) => setNewFolderName(event.target.value)}
               onKeyDown={(event) => {
-                // Escape cancela — senão o form ficava aberto até sair e voltar.
+                // Escape cancels; otherwise the form stayed open until you left.
                 if (event.key === 'Escape') {
                   setCreatingFolder(false);
                   setNewFolderName('');
@@ -1268,11 +1266,11 @@ export function FilesView(): JSX.Element {
   );
 }
 
-// ── View "Services": browser das pastas partilhadas com cada serviço ─────────
+// ── "Services" view: a browser over each service's shared folder ─────────────
 //
-// Fonte de dados à parte da tabela `files`: lê/escreve as pastas reais montadas
-// nos containers (rotas /files/services* no servidor). Sem Trash/partilha — é
-// uma pasta partilhada ao nível do serviço. Reutiliza o CSS do explorador.
+// A data source separate from the files table: it reads and writes the real
+// folders mounted into containers. No Trash and no sharing — it's a
+// service-level shared folder. Reuses the explorer's CSS.
 
 interface ServiceShareEntry {
   name: string;
@@ -1291,8 +1289,8 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  // Âncora do menu `⋮` em coordenadas de ecrã (fixed) — ver a nota no explorador
-  // normal: sem isto o menu era cortado pelo overflow numa tile à esquerda.
+  // Fixed-position anchor for the `⋮` menu — see the note in the normal
+  // explorer: without it the menu was clipped by overflow on a left-hand tile.
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState<ServiceShareEntry | null>(null);
@@ -1306,7 +1304,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
   const dlUrl = (name: string): string =>
     fileUrl(`/files/services/${activeId}/download?path=${encodeURIComponent(entryPath(name))}`);
 
-  // A janela cresce enquanto o painel de propriedades está aberto (mesmo padrão
+  // The window grows while the properties panel is open (the same pattern
   // do explorador normal) e volta a encolher ao fechar ou desmontar.
   useEffect(() => {
     if (!propsOpen) return;
@@ -1314,8 +1312,8 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     return () => void growWindow(-PROPS_PANEL_DELTA);
   }, [propsOpen]);
 
-  // Fecha o menu de ações da linha ao clicar fora — o mesmo padrão do
-  // explorador normal (cada menu é dono do seu próprio estado, ver CLAUDE.md).
+  // Closes the row's actions menu on an outside click, the same pattern as the
+  // normal explorer, where each menu owns its own state.
   useEffect(() => {
     if (!menuFor) return;
     const onPointerDown = (event: PointerEvent): void => {
@@ -1325,7 +1323,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [menuFor]);
 
-  // O mesmo para o menu de contexto do fundo (clique direito no espaço vazio).
+  // The same for the background context menu (right-click on empty space).
   useEffect(() => {
     if (!bgMenu) return;
     const onPointerDown = (event: PointerEvent): void => {
@@ -1410,7 +1408,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
   };
   const remove = async (name: string): Promise<void> => {
     if (!activeId) return;
-    // Apagar é definitivo aqui (não há Lixo numa pasta real) — daí o aviso.
+    // Deleting is permanent here — a real folder has no Trash — hence the warning.
     if (!confirm(`Delete "${name}" from this service's folder? This can't be undone.`)) return;
     const p = currentPath ? `${currentPath}/${name}` : name;
     try {
@@ -1448,8 +1446,8 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     setPropsOpen(true);
   };
 
-  // Drag-and-drop dentro da partilha (mover para subpastas / para trás pelos
-  // breadcrumbs). Só com files:write; o servidor valida o resto.
+  // Drag and drop within the share, moving into subfolders or back via the
+  // breadcrumbs. files:write only; the server validates the rest.
   const dndSource = (entry: ServiceShareEntry): Record<string, unknown> =>
     write
       ? {
@@ -1477,7 +1475,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     return {
       onDragOver: (e: ReactDragEvent) => {
         const d = dragItem.current;
-        // não largar sobre o próprio, nem onde já está
+        // don't drop onto itself, or where it already is
         if (d && d.path !== targetDir && d.path !== `${targetDir}/${d.name}`) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
@@ -1495,7 +1493,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     };
   };
   // Largar num crumb move o item para essa pasta ancestral (ex.: "tirar para
-  // fora"). depth: -1 = raiz da partilha (crumb do nome do serviço).
+  // out". A depth of -1 is the share's root, the service-name crumb.
   const crumbDrop = (destDir: string, key: string): Record<string, unknown> =>
     write
       ? {
@@ -1543,7 +1541,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     );
   };
 
-  // Abre/fecha o menu `⋮` de uma entrada, ancorado ao botão (canto inf. direito).
+  // Opens or closes an entry's `⋮` menu, anchored to its button.
   const toggleMenu = (entry: ServiceShareEntry, event: ReactMouseEvent): void => {
     event.stopPropagation();
     if (menuFor === entry.name) {
@@ -1578,7 +1576,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     return <File size={16} aria-hidden />;
   };
 
-  // Lista de serviços (nível de topo da view).
+  // The service list, the view's top level.
   if (activeId === null) {
     return (
       <div className="files-explorer">
@@ -1607,7 +1605,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     );
   }
 
-  // Dentro de um serviço: browser da pasta real. Fragmento (explorador + painel
+  // Inside a service: a browser over the real folder. A fragment (explorer plus
   // de propriedades), como o explorador normal.
   const selectedIsImage = selected ? IMAGE_EXT.has(extOf(selected.name)) : false;
   return (

@@ -22,17 +22,16 @@ import {
 import { requestNavigate } from '../shell/navigation';
 
 /**
- * Game Station — o "Gaming Hub" do Pocketme. Uma secção própria que agrega os
- * servidores de jogo instalados (as apps `network: 'game'` do módulo Services) e
- * dá-lhes uma casa dedicada: estado, ligar/desligar, endereço para colar no
- * jogo, e as definições do servidor (mundo, jogadores, palavra-passe).
+ * Game Station — Pocketme's gaming hub. A section of its own that gathers the
+ * installed game servers (the Services module's `network: 'game'` apps) and
+ * gives them a dedicated home: status, start and stop, the address to paste into
+ * the game, and the server's settings (world, players, password).
  *
- * NÃO instala nem desinstala — isso é a loja (Services, a "Play Store"). Aqui só
- * se joga e se gere o que já está instalado. Contagem de jogadores ao vivo fica
- * para um próximo incremento (a imagem vanilla do Terraria não tem query).
+ * It neither installs nor uninstalls — that's the store's job. Here you only
+ * play and manage what's already installed.
  */
 
-// Espelha o essencial de present() no servidor, só o que a Game Station usa.
+// Mirrors the essentials of the server's presenter, only what this view uses.
 interface GameService {
   id: string;
   slug: string;
@@ -78,8 +77,8 @@ export function GameStationView(): JSX.Element {
       .finally(() => setLoading(false));
   }, []);
 
-  // Auto-seleciona o primeiro jogo (o comum: um só servidor). Mantém a seleção
-  // se ainda existir; senão cai no primeiro.
+  // Auto-selects the first game, the common case being a single server. Keeps
+  // the current selection when it still exists, otherwise falls back.
   useEffect(() => {
     if (games.length === 0) {
       setSelectedId(null);
@@ -88,7 +87,7 @@ export function GameStationView(): JSX.Element {
     setSelectedId((cur) => (cur && games.some((g) => g.id === cur) ? cur : games[0]!.id));
   }, [games]);
 
-  // Enquanto algo provisiona/atualiza, refresca até estabilizar (como o Services).
+  // While anything is provisioning or updating, refresh until it settles.
   useEffect(() => {
     const transitional = games.some((g) => g.status === 'installing' || g.status === 'updating');
     if (!transitional) return;
@@ -183,8 +182,8 @@ function GameControl({
   const busyAll = busy || transitional;
 
   // Contagem de jogadores ao vivo: enquanto o servidor corre, sonda a REST do
-  // TShock a cada 5s. `available:false` (servidor a arrancar, REST em baixo) só
-  // significa "sem contagem" — a UI cai para "Up to N", nunca dá erro.
+  // every few seconds. `available:false` — server booting, REST not up — only
+  // means "no count": the UI falls back to "Up to N" and never errors.
   useEffect(() => {
     if (!running) {
       setPlayers(null);
@@ -196,7 +195,7 @@ function GameControl({
         const p = await api<Players>('GET', `/services/${svc.id}/players`);
         if (!cancelled) setPlayers(p);
       } catch {
-        /* transitório — mantém o último valor */
+        /* transient — keep the last value */
       }
     };
     void poll();
@@ -220,9 +219,9 @@ function GameControl({
     }
   };
 
-  // Tornar jogável = expor a porta na LAN (integração public-access). É o que
-  // deixa alguém ligar-se de fora; sem ela, o servidor só vive no loopback.
-  // Mesmo aviso que a loja dá, porque salta o login do Pocketme.
+  // Making it joinable means exposing the port on the LAN (public-access). It's
+  // what lets anyone connect from outside; without it the server lives on
+  // loopback only. Same warning the store gives, since it bypasses the login.
   const makeJoinable = async (): Promise<void> => {
     if (
       !confirm(
@@ -353,7 +352,7 @@ function GameControl({
   );
 }
 
-// ── Definições do servidor (config em quente + mundo novo) ────────────────────
+// ── Server settings (live config plus a new world) ───────────────────────────
 
 function GameSettings({
   svc,
@@ -375,7 +374,7 @@ function GameSettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Re-sincroniza os campos "em quente" quando a config muda (após guardar/recarregar).
+  // Re-syncs the live fields when the config changes, after saving or reloading.
   useEffect(() => {
     setLive(svc.terraria ?? TERRARIA_DEFAULTS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -495,7 +494,7 @@ function GameSettings({
   );
 }
 
-// ── Peças pequenas ───────────────────────────────────────────────────────────
+// ── Small pieces ─────────────────────────────────────────────────────────────
 
 function GsStat({ label, value }: { label: string; value: string }): JSX.Element {
   return (

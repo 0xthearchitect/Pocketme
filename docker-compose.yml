@@ -7,16 +7,16 @@ services:
       - "8080:8080"
     environment:
       - NODE_ENV=development
-      # Sem isto o servidor só escuta em 127.0.0.1 *dentro* do container —
-      # inacessível a partir do host mesmo com o port mapping acima.
+      # Without this the server only listens on loopback *inside* the container,
+      # unreachable from the host even with the port mapping above.
       - POCKETME_HOST=0.0.0.0
     volumes:
-      # Código fonte montado a partir do host para hot-reload (tsx watch).
+      # Source mounted from the host for hot reload.
       - .:/app
       # node_modules ficam em volumes nomeados, nunca vindos do bind mount —
-      # better-sqlite3 tem binários nativos compilados dentro do container
+      # better-sqlite3 has native binaries compiled inside the container
       # (Linux/glibc); se o node_modules do host (ex. macOS, ou outra glibc)
-      # sobrepusesse o do container, o require() do binário .node falhava.
+      # overwrote the container's, loading the native binary would fail.
       - node_modules_root:/app/node_modules
       - node_modules_server:/app/apps/server/node_modules
       - node_modules_web:/app/apps/web/node_modules

@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
- * Dropdown com tema próprio, para substituir o <select> nativo — cuja lista de
- * opções o SO desenha sem seguir o tema (fonte mono, sem cores). Segue o padrão
+ * A themed dropdown replacing the native <select>, whose option list the OS
+ * draws without following the theme. Follows the pattern
  * visual dos menus dos Files.
  *
- * A lista abre num portal com posição `fixed` calculada a partir do gatilho, em
- * vez de `absolute` dentro do fluxo: assim não é cortada por um antepassado com
- * `overflow` (ex.: a tabela de permissões da Segurança, que rola na horizontal).
+ * The list opens in a portal positioned `fixed` from the trigger rather than
+ * `absolute` in flow, so an ancestor with `overflow` can't clip it — such as the
+ * Security permissions table, which scrolls horizontally.
  * Fecha ao clicar fora, ao rolar e ao carregar em Escape.
  */
 export interface SelectOption {

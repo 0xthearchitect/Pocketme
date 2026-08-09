@@ -1,33 +1,32 @@
-/* Adaptação ao browser (Definições → Browser access).
+/* Browser adaptation (Settings -> Browser access).
 
-   A mesma app, a mesma identidade — o que muda são as suposições. O shell
-   pocket foi desenhado para uma janela SEM decorações que É o painel: cantos
-   próprios, fundo transparente a mostrar o ambiente de trabalho, uma pega para
-   redimensionar a janela, uma barra que a arrasta. Dentro de um separador de
-   browser nada disso existe: os cantos flutuam sobre uma página, a pega não
-   redimensiona coisa nenhuma e os botões de fixar/minimizar não têm janela onde
-   pegar.
+   The same app and the same identity; what changes are the assumptions. The
+   pocket shell was designed for a window with no decorations that *is* the
+   panel: its own corners over a transparent page, a grip that resizes the OS
+   window, a header that drags it. Inside a browser tab none of that exists —
+   the corners float over a page, the grip resizes nothing, and the pin and hide
+   buttons have no window to act on.
 
-   Por isso, aqui: o widget encosta e passa a ser a coluna da página, o conteúdo
-   ganha o respiro de uma página web, e o que só fazia sentido numa janela sai
-   da frente. Tudo o resto (cores, tipografia, cartões, o rail) é o mesmo.
+   So here the widget goes flush and becomes the page's column, the content gets
+   a page's breathing room, and whatever only made sense for a window is taken
+   out. Everything else — colours, typography, cards, the rail — is unchanged.
 
-   Gancho: `html.is-tauri` é posto no main.tsx, portanto `:not(.is-tauri)` é
-   exatamente "estou num browser". */
+   The hook: `html.is-tauri` is set in main.tsx, so `:not(.is-tauri)` means
+   exactly "in a browser". */
 
-/* ---------- a página ---------- */
+/* ---------- the page ---------- */
 
-/* 100dvh e não 100vh: no telemóvel a barra do browser aparece e desaparece, e
-   com vh o rodapé da sidebar ficava escondido por baixo dela. */
+/* 100dvh rather than 100vh: on a phone the browser's bar appears and disappears,
+   and with vh the sidebar's footer ended up hidden beneath it. */
 html:not(.is-tauri) .desk {
   height: 100dvh;
-  /* Sem folga: no desktop a folga deixa ver o ambiente de trabalho entre a
-     sidebar e os cartões; numa página seria só um risco de fundo. */
+  /* No gap: on the desktop it reveals the wallpaper between sidebar and cards;
+     on a page it would just be a stripe of background. */
   gap: 0;
 }
 
-/* A sidebar encosta à esquerda e vai de topo a fundo, como a coluna de
-   navegação de qualquer app web — em vez de um cartão a flutuar. */
+/* The sidebar goes flush left and runs top to bottom, like the navigation column
+   of any web app, instead of a floating card. */
 html:not(.is-tauri) .pocket-window {
   border-radius: 0;
   border-top: 0;
@@ -35,44 +34,44 @@ html:not(.is-tauri) .pocket-window {
   border-left: 0;
 }
 
-/* Largura da coluna: no browser é o ecrã que manda, não a janela. Ignora-se o
-   --sidebar-w (que no desktop é a largura da janela, guardada de arrasto para
-   arrasto e sem significado aqui). */
+/* Column width: in a browser the screen decides, not the window. --sidebar-w is
+   ignored here, since on the desktop it means the window's width, saved from
+   drag to drag, which has no meaning in a tab. */
 html:not(.is-tauri) .desk > .pocket-root {
   width: 280px;
 }
 
-/* ---------- o que era da janela e aqui não é ---------- */
+/* ---------- what belonged to the window and doesn't belong here ---------- */
 
-/* Pegas de redimensionar: não há janela para esticar. */
+/* Resize grips: there is no window to stretch. */
 html:not(.is-tauri) .desk-grip,
 html:not(.is-tauri) .pocket-grip,
 html:not(.is-tauri) .pocket-dragstrip {
   display: none;
 }
 
-/* A barra do topo arrastava a janela; num separador não arrasta nada, e o
-   cursor de "agarrar" prometia o que não acontece. */
+/* The header used to drag the window; in a tab it drags nothing, and the "grab"
+   cursor promised something that never happens. */
 html:not(.is-tauri) .pocket-header,
 html:not(.is-tauri) .pocket-header:active {
   cursor: default;
 }
 
-/* ---------- o conteúdo ---------- */
+/* ---------- the content ---------- */
 
-/* Respiro de página em vez de encostar aos limites do ecrã, e um teto de
-   largura para que num monitor grande as linhas não atravessem 1600px. */
+/* Page breathing room instead of hugging the screen's edges, plus a width
+   ceiling so lines don't run across a large monitor. */
 html:not(.is-tauri) .desk-pane {
   padding: var(--space-4);
   max-width: 1560px;
-  /* Sobra à direita num ecrã muito largo → centra-se o conteúdo. */
+  /* Leftover space on a very wide screen: centre the content. */
   margin-inline: auto;
 }
 
-/* No desktop os cartões esticam até ao fundo de propósito: o que sobrasse era
-   janela transparente a comer cliques. Numa página não há esse problema, e um
-   cartão esticado com um palmo de vazio lá dentro parece avaria — aqui cada um
-   fica do tamanho do que tem. */
+/* On the desktop the cards stretch to the bottom on purpose, since anything left
+   over would be transparent window eating clicks. On a page there's no such
+   problem, and a stretched card with a hand's width of emptiness inside looks
+   broken — here each one is the size of what it holds. */
 html:not(.is-tauri) .dashboard {
   height: auto;
   align-content: start;
@@ -83,13 +82,13 @@ html:not(.is-tauri) .dashboard {
   }
 }
 
-/* ---------- ecrãs pequenos (o telemóvel, que é meia razão para isto existir) ---------- */
+/* ---------- small screens (the phone, half the reason this exists) ---------- */
 
-/* Abaixo disto não cabem coluna e conteúdo lado a lado com o texto todo: a
-   sidebar passa a rail de ícones. Não é preciso mais nada — a mudança para rail
-   é uma container query da própria sidebar (shell-pocket.css, max-width 192px),
-   por isso basta estreitá-la e os rótulos, o acordeão e a caixa de pesquisa
-   recolhem-se sozinhos, com os tooltips já feitos. */
+/* Below this, a column and content don't fit side by side with all their text,
+   so the sidebar becomes an icon rail. Nothing else is needed: switching to the
+   rail is a container query on the sidebar itself, so narrowing it is enough for
+   the labels, accordion and search box to collapse on their own, tooltips
+   included. */
 @media (max-width: 900px) {
   html:not(.is-tauri) .desk > .pocket-root {
     width: 72px;
@@ -103,7 +102,7 @@ html:not(.is-tauri) .dashboard {
   html:not(.is-tauri) .desk-pane {
     padding: var(--space-2);
   }
-  /* Cartões a toda a largura: em 360px de ecrã, duas colunas não são colunas. */
+  /* Full-width cards: on a 360px screen, two columns aren't columns. */
   html:not(.is-tauri) .service-grid {
     grid-template-columns: 1fr;
   }

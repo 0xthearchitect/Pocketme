@@ -11,14 +11,14 @@ import { ServicesView } from './views/ServicesView';
 import { UsersView } from './views/UsersView';
 
 /**
- * Regista os módulos do repositório core: plataforma (utilizadores) + domínio
+ * Registers the core repository's modules: platform (users) plus domain
  * Personal (chat, ficheiros). Chamado pelo entrypoint antes de montar.
  * Overlays (business) registam os seus com order >= 100.
  */
 export function registerPersonalModules(): void {
-  // Só o admin (permissão '*') o vê: mostra telemetria da máquina (CPU, disco,
-  // interfaces de rede), que é território de quem administra o servidor. Para o
-  // abrir a outro papel basta uma migração que lhe conceda 'dashboard:read'.
+  // Only the admin sees it: it shows machine telemetry (CPU, disk, network
+  // interfaces), which belongs to whoever administers the server. Opening it to
+  // another role needs only a migration granting 'dashboard:read'.
   registerModule({
     key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, module: 'core', core: true,
     permission: 'dashboard:read', order: 5, rendersOwnCards: true,
@@ -26,56 +26,52 @@ export function registerPersonalModules(): void {
   });
   registerModule({
     key: 'chat', label: 'Chat', icon: MessageSquare, module: 'chat',
-    // O painel de info do canal (tópico, membros) não entra nesta conta: o
-    // próprio ChatView cresce a janela quando o abre e encolhe-a ao fechar
-    // (ver INFO_PANEL_DELTA em ChatView.tsx) — este tamanho é só o de
+    // The channel info panel isn't counted here: ChatView grows the window when
+    // it opens and shrinks it on close (see INFO_PANEL_DELTA), so this size is
+    // only that of
     // sempre, canais + conversa.
     permission: 'chat:read', order: 10, paneSize: { width: 560, height: 620 },
     render: (id) => <ChatView focusId={id} />,
   });
   registerModule({
     key: 'files', label: 'Files', icon: FolderOpen, module: 'files',
-    // A sidebar de propriedades soma largura à janela, tal como o painel de
+    // The properties sidebar adds width to the window, just like the
     // info do chat — ver PROPS_PANEL_DELTA em FilesView.tsx.
     permission: 'files:read', order: 40, rendersOwnCards: true,
     paneSize: { width: 760, height: 620 },
     render: () => <FilesView />,
   });
-  // Services: o centro de aplicações — uma App Store para o servidor. É o
-  // único módulo expansível (expandable): a setinha na sidebar assinala que
-  // pode acrescentar páginas à medida que instalas apps. Vista larga com abas
-  // (Store/Installed/Updates/Categories/Runtime), desenha os próprios cartões.
+  // Services: the app centre, an app store for the server. The only expandable
+  // module: the sidebar chevron marks that it can add pages as you install apps.
+  // A wide, tabbed view that draws its own cards.
   registerModule({
     key: 'services', label: 'Services', icon: LayoutGrid, module: 'services',
     permission: 'services:read', order: 50, rendersOwnCards: true, expandable: true,
     paneSize: { width: 880, height: 660 },
-    // Sub-itens do acordeão: instaladas primeiro (clicar abre a ficha), depois
-    // as disponíveis do catálogo (clicar abre a loja para instalar).
+    // Accordion sub-items: installed apps first, opening their detail page.
     loadSubItems: loadServiceSubItems,
     render: (id) => <ServicesView focusId={id} />,
   });
-  // Game Station: o "Gaming Hub" — uma secção à parte que agrega os servidores
-  // de jogo instalados pela loja (apps network:'game', hoje o Terraria) e dá-lhes
-  // controlo dedicado (ligar/desligar, endereço para colar no jogo, mundo,
-  // jogadores, palavra-passe). Não instala nada — isso é o Services. Sempre
-  // presente (core), gated por services:read; desenha os próprios cartões.
+  // Game Station: a gaming hub, a separate section gathering the game servers
+  // installed from the store and giving them dedicated control — start and stop,
+  // the address to paste into the game, world, players and password. It installs
+  // nothing; that's Services. Always present, gated on services:read.
   registerModule({
     key: 'game-station', label: 'Game Station', icon: Gamepad2, module: 'core', core: true,
     permission: 'services:read', order: 55, rendersOwnCards: true,
     paneSize: { width: 820, height: 660 },
     render: () => <GameStationView />,
   });
-  // Plataforma: segurança (acesso, limites, sessões, auditoria). Só quem tem
-  // security:read (admin pelo '*', moderator em leitura — ver migração 0010).
-  // Vista larga com abas: desenha os próprios cartões e não redimensiona a
-  // janela por sub-painéis.
+  // Platform: security (access, limits, sessions, audit). Only for security:read
+  // holders. A wide, tabbed view that draws its own cards and never resizes the
+  // window for sub-panels.
   registerModule({
     key: 'security', label: 'Security', icon: ShieldCheck, module: 'core', core: true,
     permission: 'security:read', order: 85, rendersOwnCards: true,
     paneSize: { width: 860, height: 640 },
     render: () => <SecurityView />,
   });
-  // Plataforma: gestão de utilizadores (present em todas as edições).
+  // Platform: user management, present in every edition.
   registerModule({
     key: 'users', label: 'Users', icon: Users, module: 'core', core: true,
     permission: 'users:read', order: 90, paneSize: { width: 720, height: 520 },
@@ -90,8 +86,8 @@ interface InstalledLite {
   status: string;
 }
 
-/** Sub-itens do acordeão do Services na sidebar: só as instâncias instaladas —
- *  o catálogo da loja (apps por instalar) vive só na vista Store, não aqui. */
+/** Sidebar accordion sub-items for Services: installed instances only. The
+ *  store catalogue lives in the Store view, not here. */
 async function loadServiceSubItems(): Promise<NavSubItem[]> {
   const installed = await api<InstalledLite[]>('GET', '/services');
   return installed.map((s) => ({

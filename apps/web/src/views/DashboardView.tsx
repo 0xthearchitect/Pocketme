@@ -8,20 +8,19 @@ import { DeskCard } from '../shell/desk/DeskCard';
 import { requestNavigate } from '../shell/navigation';
 
 /**
- * Dashboard — o que o servidor Pocketme custa à máquina, e o seu estado
+ * Dashboard — what the Pocketme server costs the machine, and its state
  * (GET /system).
  *
- * O consumo é o do processo do servidor, não o da máquina: saber que o
- * computador está a 40% de CPU nada diz sobre o Pocketme. Os totais da máquina
- * aparecem só como escala.
+ * Usage is the server process's, not the machine's: the host's own CPU load
+ * says nothing about Pocketme. Machine totals appear only as scale.
  *
- * Sem nada vindo da internet: não há IP público nem teste de ligação, porque o
- * Pocketme funciona offline (docs/01_Visao.md) e um cartão que falha sem rede
+ * Nothing comes from the internet: no public IP and no connectivity test,
+ * because Pocketme works offline and a card that fails without a network
  * contraria isso.
  *
- * O terceiro cartão mostra os SERVIÇOS que estão a correr — as apps instaladas
- * no módulo Services com a integração "Dashboard" ligada. É o que dá sentido a
- * essa integração: ligá-la faz a app aparecer aqui.
+ * The third card shows the running services: apps installed in the Services
+ * module with the "Dashboard" integration on. That's what the integration
+ * means — turning it on makes the app appear here.
  */
 
 interface Usage {
@@ -29,7 +28,7 @@ interface Usage {
   total: number;
 }
 
-/** Subconjunto de uma instância do módulo Services (ver ServicesView). */
+/** A subset of a Services instance (see ServicesView). */
 interface DashService {
   id: string;
   slug: string;
@@ -77,7 +76,7 @@ function formatUptime(seconds: number): string {
   return `${minutes}m`;
 }
 
-/** O Pocketme gasta frações de 1% da máquina: sem casa decimal seria só "0%". */
+/** Pocketme uses fractions of 1% of the machine: without a decimal it'd read 0%. */
 function formatPercent(fraction: number): string {
   const pct = fraction * 100;
   if (pct > 0 && pct < 0.1) return '<0.1%';
@@ -86,8 +85,8 @@ function formatPercent(fraction: number): string {
 
 function Meter({ label, usage }: { label: string; usage: Usage }): JSX.Element {
   const fraction = usage.total > 0 ? usage.used / usage.total : 0;
-  // A barra mede o Pocketme contra a máquina toda, por isso o traço é sempre
-  // fino; sem um mínimo visível, "pouco" e "nada" ficariam iguais.
+  // The bar measures Pocketme against the whole machine, so the stroke is always
+  // thin; without a visible minimum, "a little" and "none" would look the same.
   const width = fraction > 0 ? `max(3px, ${fraction * 100}%)` : '0';
   return (
     <div className="meter">
@@ -136,8 +135,8 @@ export function DashboardView(): JSX.Element {
       } catch (err) {
         if (alive) setError((err as Error).message);
       }
-      // Serviços é best-effort: sem services:read (403) o dashboard continua a
-      // mostrar o resto, só não mostra o cartão de serviços.
+      // Services is best-effort: without services:read the dashboard still shows
+      // everything else, just not the services card.
       try {
         const all = await api<DashService[]>('GET', '/services');
         if (!alive) return;

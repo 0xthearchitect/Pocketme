@@ -5,26 +5,27 @@ import { isTauri, trustLocalCa, untrustLocalCa } from '../desktop/tauri';
 import { formatBytes, GIB } from '../format';
 
 /**
- * Definições da app — distintas do perfil: aqui trata-se do cliente e da
- * máquina, não de quem tu és (nome, avatar, password vivem no ProfileView).
+ * App settings — distinct from the profile: this is about the client and the
+ * machine, not who you are (name, avatar and password live in ProfileView).
  *
- * Só tem o que faz alguma coisa. Tema, idioma e notificações são as secções
- * óbvias que faltam, mas hoje não haveria nada por trás delas: a app é só
- * escura, só inglesa e não notifica. Entram quando existirem.
+ * It holds only what actually does something. Theme, language and notifications
+ * are the obvious missing sections, but today there'd be nothing behind them:
+ * the app is dark-only, English-only and doesn't notify. They arrive when they
+ * exist.
  */
 
 interface StorageStatus {
   used: number;
-  /** null = sem limite. */
+  /** null = no limit. */
   limit: number | null;
   disk: number | null;
   full: boolean;
 }
 
-/** Tem de casar com o MIN_LIMIT do servidor (core/routes/storage.ts). */
+/** Must match the server's MIN_LIMIT (core/routes/storage.ts). */
 const MIN_LIMIT = 64 * 1024 * 1024;
 
-/** A partir daqui avisa-se, para o limite não apanhar ninguém de surpresa. */
+/** Past this point it warns, so the limit surprises nobody. */
 const WARN_AT = 0.8;
 
 const PRESETS: { label: string; bytes: number | null }[] = [
@@ -50,15 +51,15 @@ const Section = ({
   </section>
 );
 
-/** O teto em GB, como se escreve num campo: sem casas decimais a mais. */
+/** The ceiling in GB, as typed into a field: without excess decimals. */
 const toGb = (bytes: number): string => String(Math.round((bytes / GIB) * 10) / 10);
 
 /**
- * Quanto do computador o Pocketme pode ocupar.
+ * How much of the computer Pocketme may take up.
  *
- * O teto não é decorativo: cheio, o servidor recusa gravar (507) e a app
- * passa a só ler e apagar. Por isso o estado à vista é o do servidor — o que
- * está aqui é o que ele vai fazer.
+ * The ceiling isn't decorative: once full, the server refuses writes and the app
+ * can only read and delete. So the state on screen is the server's — what's here
+ * is what it will do.
  */
 function StorageSection({ me }: { me: Me }): JSX.Element {
   const [status, setStatus] = useState<StorageStatus | null>(null);
@@ -227,13 +228,14 @@ interface NetworkInfo {
   interfaces: { name: string; address: string }[];
 }
 
-/** Regra do nome mDNS, espelho do servidor (core/routes/settings.ts). */
+/** mDNS name rule, mirroring the server (core/routes/settings.ts). */
 const MDNS_NAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /**
  * Como se chega a este servidor a partir de outro dispositivo. O nome mDNS
  * (`<nome>.local`) evita ter de saber o IP; os IPs da LAN ficam como recurso
- * para redes onde o mDNS não passa. Editar o nome é da máquina (storage:manage).
+ * for networks where mDNS doesn't get through. Editing the name belongs to the
+ * machine (storage:manage).
  */
 function ServerAddressSection({ me }: { me: Me }): JSX.Element {
   const [net, setNet] = useState<NetworkInfo | null>(null);
@@ -292,11 +294,13 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
   }
 
   const editable = can(me, 'storage:manage');
-  // Um endereço por via de resolução — não há um nome único para todos os SOs:
-  // Windows resolve o nome simples (LLMNR), Apple/telemóvel o `.local` (mDNS), e
+  // One address per resolution route — there's no single name every OS resolves:
+  // Windows resolves the plain name via LLMNR, Apple and mobile the `.local` via
+  // mDNS, and
   // o IP funciona sempre. Cada dispositivo escolhe o que lhe serve.
   // Sem `:8722`: o campo Server assume a porta do sidecar (normalizeServerUrl em
-  // api.ts). O painel serve para colar no login, por isso mostra só nome/IP.
+  // the IP always works. The panel is for pasting into the login field, so it
+  // shows only the name or IP.
   const addresses: { addr: string; hint: string; icon: LucideIcon }[] = [
     { addr: net.mdnsName, hint: 'Windows', icon: Monitor },
     { addr: `${net.mdnsName}.local`, hint: 'Apple · mobile · Linux', icon: Smartphone },
@@ -367,16 +371,16 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
 }
 
 /**
- * HTTPS local, opcional. Algumas apps do Services (Vaultwarden) só funcionam
+ * Optional local HTTPS. Some Services apps only work
  * sobre https — este interruptor arranca um terminador TLS em 127.0.0.1, e essas
- * apps abrem no browser por esse endereço https. É da máquina (storage:manage).
+ * those apps open in the browser at that https address. A machine setting.
  */
 function HttpsSection(): JSX.Element {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [port, setPort] = useState(8723);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // Confiança da CA local no browser (só faz sentido no desktop/Tauri).
+  // Trusting the local CA in the browser (only meaningful on the desktop).
   const [caBusy, setCaBusy] = useState(false);
   const [caMsg, setCaMsg] = useState('');
 
@@ -469,14 +473,14 @@ function HttpsSection(): JSX.Element {
 }
 
 /**
- * Acesso pelo browser. O Pocketme é uma app de desktop; isto abre uma segunda
+ * Browser access. Pocketme is a desktop app; this opens a second
  * porta de entrada — a mesma UI, servida por HTTP, para se abrir num browser
- * (o telemóvel, outro portátil) sem instalar nada. Desligado por omissão, e é
- * da máquina (storage:manage), como o HTTPS.
+ * from a phone or another laptop, with nothing to install. Off by default, and
+ * a machine setting like HTTPS.
  *
- * Não abre porta nenhuma nova: o servidor já escuta na LAN (é assim que outro
- * dispositivo se liga hoje). O que muda é passar a haver uma página para o
- * browser buscar — a API continua atrás do mesmo login de sempre.
+ * It opens no new port: the server already listens on the LAN, which is how
+ * another device connects today. What changes is that there's now a page for the
+ * browser to fetch; the API stays behind the same login as always.
  */
 function BrowserAccessSection(): JSX.Element {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -495,8 +499,8 @@ function BrowserAccessSection(): JSX.Element {
         }>('GET', '/system');
         setEnabled(sys.network.webEnabled);
         setNet({ mdnsName: sys.network.mdnsName, interfaces: sys.network.interfaces });
-        // `address` vem como "host:porta" — só a porta interessa, o host que o
-        // servidor tem no bind (0.0.0.0) não é endereço para colar em lado nenhum.
+        // `address` arrives as "host:port"; only the port matters, since the
+        // server's bind host isn't an address to paste anywhere.
         const parsed = Number(sys.server.address.split(':').pop());
         if (Number.isFinite(parsed) && parsed > 0) setPort(parsed);
       } catch (err) {
@@ -525,8 +529,8 @@ function BrowserAccessSection(): JSX.Element {
     setTimeout(() => setCopied(''), 1200);
   };
 
-  // Um endereço por via de resolução, como no painel "This server" — aqui já
-  // como URL completo, porque é para colar na barra do browser e não no campo
+  // One address per resolution route, as in the "This server" panel, but as a
+  // full URL here, since it's pasted into the browser's bar rather than the
   // Server do login.
   const urls = net
     ? [
@@ -601,16 +605,17 @@ function BrowserAccessSection(): JSX.Element {
 export function SettingsView({ me }: { me: Me }): JSX.Element {
   return (
     <div className="settings">
-      {/* O disco é da máquina, não da conta: quem não manda nele não vê a secção. */}
+      {/* The disk belongs to the machine, not the account: whoever doesn't
+          control it doesn't see the section. */}
       {can(me, 'storage:read') && <StorageSection me={me} />}
 
-      {/* Endereços do servidor: quem configura outros dispositivos é o admin. */}
+      {/* Server addresses: the admin is who configures other devices. */}
       {can(me, 'dashboard:read') && <ServerAddressSection me={me} />}
 
-      {/* HTTPS local (para apps como o Vaultwarden): é da máquina (admin). */}
+      {/* Local HTTPS, for apps that require it: a machine setting. */}
       {can(me, 'storage:manage') && <HttpsSection />}
 
-      {/* Acesso pelo browser: abre a app a dispositivos sem o desktop instalado. */}
+      {/* Browser access: opens the app to devices without the desktop installed. */}
       {can(me, 'storage:manage') && <BrowserAccessSection />}
 
       <Section title="About">

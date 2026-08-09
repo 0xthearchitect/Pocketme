@@ -17,8 +17,8 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Sonda o servidor até responder (o sidecar demora ~1s a arrancar) e
-  // liga automaticamente o bootstrap quando a instância ainda não tem admin.
+  // Probes the server until it answers (the sidecar takes about a second to
+  // start) and switches to bootstrap when the instance has no admin yet.
   useEffect(() => {
     if (!askServer) return;
     let cancelled = false;
@@ -127,7 +127,8 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
           />
         </label>
         {/* No desktop o estado de bootstrap vem da sonda ao servidor; o
-            checkbox manual só faz sentido no browser, onde não há sonda. */}
+            manual checkbox only makes sense in the browser, where there's no
+            probe. */}
         {!askServer && (
           <label className="field row" style={{ cursor: 'pointer' }}>
             <input

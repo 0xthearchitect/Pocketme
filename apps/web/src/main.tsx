@@ -5,11 +5,11 @@ import { isTauri } from './desktop/tauri';
 import { registerPersonalModules } from './modules-personal';
 import './styles.css';
 
-// Núcleo open-source (Personal). Um overlay business tem o seu próprio
-// entrypoint que regista também os módulos business antes de montar.
+// Open-source core. A business overlay has its own entrypoint that also
+// registers the business modules before mounting.
 registerPersonalModules();
 
-// A janela do desktop é transparente: a página não pode pintar fundo nenhum.
+// The desktop window is transparent: the page must paint no background.
 if (isTauri()) document.documentElement.classList.add('is-tauri');
 
 createRoot(document.getElementById('root')!).render(

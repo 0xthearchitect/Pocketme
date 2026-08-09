@@ -8,7 +8,7 @@ export interface WsEvent {
 type Listener = (event: WsEvent) => void;
 type StatusListener = (connected: boolean) => void;
 
-/** Ligação de tempo real com reconexão — o estado é visível na UI (docs/17). */
+/** Realtime connection with reconnect; its state is visible in the UI. */
 export class Realtime {
   private ws: WebSocket | null = null;
   private listeners = new Set<Listener>();

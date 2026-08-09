@@ -8,10 +8,10 @@ import { usePresence } from '../usePresence';
 import { DeskCard } from '../shell/desk/DeskCard';
 
 /**
- * Secção de Segurança — o posto de controlo do servidor, centrado em quem
- * usa: a aba principal é "Pessoas", onde escolhes um utilizador e mandas em
- * tudo o que é dele (papel, permissões, limites, sessões) num só painel. Os
- * valores-base por papel, a auditoria e o resumo são secundários.
+ * Security section — the server's control room, centred on people: the main tab
+ * is People, where you pick a user and control everything of theirs (role,
+ * permissions, limits, sessions) in one panel. Per-role baselines, the audit log
+ * and the summary are secondary.
  *
  * Tudo por baixo segue "base por papel → override por utilizador": o RBAC
  * manda pelo papel e um override ajusta a pessoa. Ver core/routes/security.ts.
@@ -413,7 +413,7 @@ function UserControl({
         </section>
       ) : (
         <>
-          {/* Permissões */}
+          {/* Permissions */}
           <section className="sec-section">
             <div className="sec-section-head">
               <h3>Permissions</h3>
@@ -506,8 +506,8 @@ function UserControl({
         </>
       )}
 
-      {/* Sessões — só as ativas. As revogadas/expiradas saem daqui (o histórico
-          de revogações vive na Auditoria), para o painel não acumular lixo. */}
+      {/* Sessions — active ones only. Revoked and expired ones drop out, with
+          their history living in the audit log, so the panel stays clean. */}
       <section className="sec-section">
         <div className="sec-section-head"><h3>Sessions and devices</h3></div>
         {activeSessions.length === 0 ? (
@@ -537,7 +537,7 @@ function UserControl({
   );
 }
 
-// ── Papéis: os valores-base que se aplicam a toda a gente ────────────────────
+// ── Roles: the baselines that apply to everyone ──────────────────────────────
 
 function RolesTab({ manage }: { manage: boolean }): JSX.Element {
   const [catalog, setCatalog] = useState<PermissionMeta[]>([]);
@@ -589,8 +589,8 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
 
   const editable = roles.filter((r) => !r.wildcard);
 
-  // Um só botão para tudo: a matriz e os limites de todos os papéis já se
-  // editam in-place nas próprias células — não faz sentido pedir para
+  // One button for everything: the matrix and every role's limits are already
+  // edited in place in their own cells, so there's no sense in asking to
   // escolher outra vez qual papel guardar.
   const saveAll = async (): Promise<void> => {
     setError('');
@@ -829,7 +829,7 @@ function OverviewTab(): JSX.Element {
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
 
-/** Unidade de apresentação por limite: os bytes mostram-se em MB (mais legível). */
+/** Display unit per limit: byte values are shown in MB, which reads better. */
 const LIMIT_UNIT: Record<string, { label: string; factor: number }> = {
   'files.quota_bytes': { label: 'MB', factor: 1024 * 1024 },
   'files.max_file_bytes': { label: 'MB', factor: 1024 * 1024 },

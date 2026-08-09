@@ -11,8 +11,8 @@ body {
   background: var(--surface-0);
 }
 
-/* No desktop (Tauri) a janela é frameless e transparente: o painel desenha os
-   próprios cantos e sombra, por isso a página não pode ter fundo. */
+/* On the desktop the window is frameless and transparent: the panel draws its
+   own corners and shadow, so the page must not paint a background. */
 html.is-tauri,
 html.is-tauri body {
   background: transparent;
@@ -31,10 +31,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
   background-clip: content-box;
 }
 ::-webkit-scrollbar-track { background: transparent; }
-/* O quadradinho onde uma barra horizontal e uma vertical se cruzam. Sem regra
-   própria fica com a cor por omissão do motor — opaca — e num painel estreito
-   (onde um cartão ganha as duas barras) aparecia um quadrado escuro colado ao
-   canto, ainda por cima sobre a janela transparente do desktop. */
+/* The small square where a horizontal and a vertical bar meet. Without its own
+   rule it takes the engine's opaque default, and in a narrow pane, where a card
+   gains both bars, a dark square appeared in the corner — over the desktop's
+   transparent window, no less. */
 ::-webkit-scrollbar-corner { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {

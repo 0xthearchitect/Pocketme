@@ -1,7 +1,7 @@
 /* Pocketme — conceito visual (conceito_pocketme.png):
-   painel compacto navy/índigo opaco, cantos largos, itens grandes com chevron.
-   Duas camadas: primitivas (valores) → semânticas (intenção). As views só
-   devem usar as semânticas. */
+   a compact opaque panel with wide corners and large items. Two layers:
+   primitives (values) then semantics (intent). Views should only use the
+   semantic ones. */
 :root {
   /* ---------- primitivas ---------- */
   --navy-950: #101024;
@@ -15,16 +15,16 @@
   --lavender-400: #9c9cc4;
   --violet-400: #8b8bff;
 
-  /* ---------- semânticas: superfícies ---------- */
+  /* ---------- semantics: surfaces ---------- */
   --surface-0: var(--navy-900);        /* fundo do painel */
   --surface-1: var(--navy-800);        /* inputs, itens elevados */
-  --surface-2: var(--navy-700);        /* cartões sobre surface-1 */
+  --surface-2: var(--navy-700);        /* cards over surface-1 */
   --surface-header: var(--indigo-700); /* barra do header */
   --surface-hover: rgba(255, 255, 255, 0.06);
   --surface-active: rgba(255, 255, 255, 0.11);
   --surface-sunken: rgba(0, 0, 0, 0.22);
 
-  /* ---------- semânticas: texto e traços ---------- */
+  /* ---------- semantics: text and strokes ---------- */
   --text: var(--white);
   --text-dim: var(--lavender-400);
   --accent: var(--violet-400);
@@ -41,7 +41,7 @@
   --radius-window: 24px;
   --radius-pill: 999px;
 
-  /* ---------- espaçamento ---------- */
+  /* ---------- spacing ---------- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -62,7 +62,7 @@
 
   /* ---------- compatibilidade com o conceito anterior ("azul glass") ----------
      As views e alguns estilos inline ainda usam estes nomes. Mapeados para a
-     paleta pocketme, re-tematizam sem tocar em JSX. Não usar em código novo. */
+     palette, so they re-theme without touching JSX. Not for new code. */
   --bg-0: var(--navy-950);
   --bg-1: var(--navy-900);
   --glass: var(--surface-1);
@@ -72,5 +72,5 @@
   --glass-active: var(--surface-active);
   --grad-primary: var(--indigo-600);
   --shadow: var(--shadow-pop);
-  --blur: none; /* pocketme é opaco: sem vidro */
+  --blur: none; /* opaque by design: no glass */
 }

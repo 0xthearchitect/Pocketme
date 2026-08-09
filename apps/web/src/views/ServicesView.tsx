@@ -52,21 +52,21 @@ import { formatBytes } from '../format';
 import { DeskCard } from '../shell/desk/DeskCard';
 
 /**
- * Services — o centro de aplicações do Pocketme. Uma App Store para o servidor:
- * instalar uma app é tão simples como no telemóvel; o Docker/volumes/networks
- * ficam escondidos. Só quem gere (services:manage) vê o Runtime avançado.
+ * Services — Pocketme's app centre. An app store for the server: installing an
+ * app is as simple as on a phone, with Docker, volumes and networks kept out of
+ * sight. Only services:manage sees the advanced Runtime tab.
  *
- * Vista larga com abas, no espírito da SecurityView. O detalhe de uma app e o
- * assistente de instalação abrem como camadas por cima do painel — ver
+ * A wide, tabbed view in the spirit of SecurityView. An app's detail and the
+ * install wizard open as layers over the pane — see
  * styles/services.css.
  */
 
 // ── Tipos (espelham present() em server/src/modules/services.ts) ─────────────
 
 interface Stats {
-  /** Segundos desde que a instância arrancou; 0 se parada. */
+  /** Seconds since the instance started; 0 when stopped. */
   uptime: number;
-  /** Métricas reais do container Docker; null/ausente sem motor real. */
+  /** Real container metrics; null or absent without a real engine. */
   cpu?: number | null;
   ram?: number | null;
   storage?: number | null;
@@ -83,23 +83,23 @@ interface Installed {
   website: string | null;
   /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
   openPath: string | null;
-  /** 'web' = app HTTP (botão Open pelo proxy); 'game' = servidor TCP alcançável
-   *  por endereço host:porta direto (Terraria). Ver o campo `network` no servidor. */
+  /** 'web' = an HTTP app (Open goes through the proxy); 'game' = a TCP server
+   *  reached at a direct host:port. See the server's `network` field. */
   network: 'web' | 'game';
-  /** Web app que se abre pelo URL direto (http://host:porta), não pelo proxy —
-   *  serve os assets na raiz e não corre em sub-path (Open WebUI). O Open usa
+  /** A web app opened at its direct URL rather than the proxy: it serves assets
+   *  from the root and won't run on a sub-path. Open uses
    *  serviceDirectUrl e o toggle reverse-proxy fica escondido. */
   directAccess: boolean;
   /** A app exige HTTPS (Vaultwarden) — o Open abre numa janela segura da app e
-   *  só está disponível com o HTTPS ligado nas Definições. */
+   *  only available with HTTPS enabled in Settings. */
   requiresHttps: boolean;
-  /** Alcançável pelo proxy autenticado do Pocketme (integração reverse-proxy). */
+  /** Reachable through Pocketme's authenticated proxy (reverse-proxy). */
   reverseProxy: boolean;
-  /** Exposto diretamente na LAN (0.0.0.0), sem login (integração public-access). */
+  /** Exposed directly on the LAN, with no login (public-access). */
   publicAccess: boolean;
   /** A app suporta uma pasta partilhada com o Files (declara filesMount). */
   supportsFilesShare: boolean;
-  /** A pasta partilhada com o Files está ligada nesta instância. */
+  /** The folder shared with Files is enabled on this instance. */
   filesShare: boolean;
   port: number | null;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
@@ -109,7 +109,7 @@ interface Installed {
   changelog: string | null;
   favorite: boolean;
   integrations: string[];
-  /** Config do servidor de jogo (Terraria); null nas apps que não são de jogo. */
+  /** Game server config; null for non-game apps. */
   terraria: TerrariaConfig | null;
   addsPage: { label: string; icon: string } | null;
   installedAt: string;
@@ -161,10 +161,10 @@ interface HttpsInfo {
   port: number;
 }
 
-// Só as integrações reais — cada uma tem efeito de verdade no código (ver o
-// comentário de INTEGRATIONS_ALL no servidor). As decorativas (AI, Search,
+// Only the real integrations, each of which actually does something in the
+// code. The decorative ones were removed: they were checkboxes with
 // Backups, Notifications, Mobile) foram removidas: eram checkboxes sem
-// nenhum código a lê-los.
+// nothing reading them.
 const INTEGRATION_LABELS: Record<string, string> = {
   files: 'Files',
   dashboard: 'Dashboard',
@@ -172,7 +172,7 @@ const INTEGRATION_LABELS: Record<string, string> = {
   'public-access': 'Public Access',
 };
 
-// ── Ícones de categoria (sem emojis — ícones lucide) ──────────────────────────
+// ── Category icons (lucide, not emoji) ───────────────────────────────────────
 
 /** Ícone de cada categoria (lucide). Fallback: Boxes. */
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
@@ -210,7 +210,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
   const [storeCategory, setStoreCategory] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  // Camadas por cima: detalhe de uma instância, detalhe da loja, wizard.
+  // Layers on top: an instance's detail, a store entry's detail, the wizard.
   const [openInstalledId, setOpenInstalledId] = useState<string | null>(null);
   const [openStoreSlug, setOpenStoreSlug] = useState<string | null>(null);
   const [wizardApp, setWizardApp] = useState<CatalogApp | null>(null);
@@ -238,9 +238,9 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
       .catch((e) => setError((e as Error).message));
   }, []);
 
-  // Aberto a partir de fora (Dashboard, acordeão da sidebar). Um focusId
-  // 'store:<slug>' abre a ficha da loja (para instalar); qualquer outro é o id
-  // de uma instância instalada e abre a ficha dela.
+  // Opened from outside (the dashboard, the sidebar accordion). A focusId of
+  // 'store:<slug>' opens the store entry to install; anything else is an
+  // installed instance's id and opens its page.
   useEffect(() => {
     if (!focusId) return;
     if (focusId.startsWith('store:')) {
@@ -251,7 +251,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
     }
   }, [focusId]);
 
-  // Enquanto algo está a instalar/atualizar (container a provisionar em segundo
+  // While something is installing or updating (a container provisioning in the
   // plano no servidor), refresca a lista para a UI passar de installing→running
   // sozinha, sem o utilizador ter de reabrir.
   useEffect(() => {
@@ -336,8 +336,8 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
             installedBySlug={installedBySlug}
             onClearCategory={() => setStoreCategory(null)}
             onOpenApp={(slug) => {
-              // App já instalada abre a instância (Open/Manage), não a ficha de
-              // instalação — não se instala a mesma app duas vezes.
+              // An already-installed app opens its instance rather than the
+              // install page: the same app isn't installed twice.
               const inst = installedBySlug.get(slug)?.[0];
               if (inst) setOpenInstalledId(inst.id);
               else setOpenStoreSlug(slug);
@@ -449,7 +449,7 @@ function StoreTab({
     <AppCard key={a.slug} app={a} installedCount={installedBySlug.get(a.slug)?.length ?? 0} onClick={() => onOpenApp(a.slug)} />
   );
 
-  // Pesquisa: uma grelha só, sem destaques nem secções.
+  // Search: a single grid, with no featured row or sections.
   if (q) {
     const results = catalog.apps.filter(matches);
     return (
@@ -481,7 +481,7 @@ function StoreTab({
     );
   }
 
-  // Vista principal: destaques + secções por categoria.
+  // Main view: featured apps plus per-category sections.
   return (
     <div className="svc-store">
       <section>
@@ -538,10 +538,10 @@ function AppCard({
  * Como abrir uma app do Services, sempre no browser do sistema. Normal (web) →
  * URL http do proxy autenticado. Exige HTTPS (Vaultwarden) → URL https do
  * terminador TLS local (o browser mostra o aviso do certificado auto-assinado
- * uma vez — é localhost/a máquina do dono), mas só com o HTTPS ligado nas
- * Definições; desligado devolve `needsHttps` para a UI mostrar a dica em vez do
- * botão Open. (O vault do Bitwarden é uma SPA pesada que o webview embebido
- * WebKitGTK não renderiza de forma fiável — o Chrome/Blink abre-a bem.)
+ * once, since it's the owner's own machine), but only with HTTPS enabled in
+ * Settings; with it off this returns `needsHttps` so the UI shows a hint instead
+ * of the Open button. (Such vaults are heavy SPAs that the embedded webview
+ * doesn't render reliably, while a full browser does.)
  */
 function openHandler(
   svc: Pick<Installed, 'openPath' | 'name' | 'requiresHttps' | 'directAccess' | 'port'>,
@@ -557,8 +557,8 @@ function openHandler(
       needsHttps: false,
     };
   }
-  // Acesso direto (Open WebUI): abre o URL da própria app (loopback na máquina
-  // do servidor, LAN com public-access), não o proxy. Login é o da app.
+  // Direct access: opens the app's own URL rather than the proxy — loopback on
+  // the server machine, the LAN with public-access. The login is the app's own.
   if (svc.directAccess) {
     const direct = serviceDirectUrl(svc.port);
     return {
@@ -627,10 +627,10 @@ function InstalledCard({
   const running = svc.status === 'running';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
   // Apps que exigem HTTPS (Vaultwarden): o Open abre numa janela segura da app
-  // pelo terminador TLS local, e só existe com o HTTPS ligado nas Definições.
+  // through the local TLS terminator, and only exists with HTTPS enabled.
   const secureOpen = openHandler(svc, https);
-  // Serviço de jogo: em vez do Open HTTP, o que interessa é o endereço TCP para
-  // colar no cliente — só quando corre E está exposto na LAN (public-access).
+  // Game service: instead of an HTTP Open, what matters is the TCP address to
+  // paste into the client — only when running *and* exposed on the LAN.
   const connectAddr = svc.network === 'game' && running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
 
   const act = async (action: 'start' | 'stop' | 'restart' | 'update' | 'repair'): Promise<void> => {
@@ -841,7 +841,7 @@ function CategoriesTab({
   );
 }
 
-// ── Runtime (avançado) ───────────────────────────────────────────────────────
+// ── Runtime (advanced) ───────────────────────────────────────────────────────
 
 function RuntimeTab(): JSX.Element {
   const [rt, setRt] = useState<Runtime | null>(null);
@@ -894,7 +894,7 @@ function RuntimeTab(): JSX.Element {
   );
 }
 
-// ── Detalhe de uma instância instalada ───────────────────────────────────────
+// ── An installed instance's detail ───────────────────────────────────────────
 
 function ServiceDetail({
   id,
@@ -925,7 +925,7 @@ function ServiceDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // Enquanto o container provisiona (installing/updating), refresca até estabilizar.
+  // While the container provisions, refresh until it settles.
   const transitional = svc?.status === 'installing' || svc?.status === 'updating';
   useEffect(() => {
     if (!transitional) return;
@@ -954,10 +954,9 @@ function ServiceDetail({
     await api('PATCH', `/services/${id}/favorite`, { favorite: !svc.favorite });
     await Promise.all([load(), onChanged()]);
   };
-  // Alternar uma integração de rede. Ligar o public-access expõe a app sem
-  // login, por isso pede confirmação; desligar o reverse-proxy corta o Open,
-  // por isso avisa também. Recriar o container (public-access) pode demorar um
-  // instante — daí o busy.
+  // Toggling a network integration. Enabling public-access exposes the app with
+  // no login, so it asks for confirmation; disabling the reverse-proxy cuts off
+  // Open, so it warns too. Recreating the container takes a moment, hence busy.
   const toggleIntegration = async (key: 'reverse-proxy' | 'public-access' | 'files'): Promise<void> => {
     if (!svc) return;
     const turningOn = !svc.integrations.includes(key);
@@ -1005,13 +1004,13 @@ function ServiceDetail({
   const running = svc ? svc.status === 'running' || svc.status === 'updating' : false;
   const url = serviceProxyUrl(svc?.openPath ?? null);
   const directUrl = svc?.publicAccess ? serviceDirectUrl(svc.port) : null;
-  // Serviço de jogo (Terraria): TCP, não HTTP. Sem "Open" de browser — mostra-se
-  // um endereço host:porta para o cliente do jogo. Só faz sentido com o servidor
+  // A game service is TCP, not HTTP: no browser Open, but a host:port address
+  // for the game client. Only meaningful with the server
   // a correr E exposto na LAN (public-access).
   const isGame = svc?.network === 'game';
   const connectAddr = svc && isGame && running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
-  // Apps que exigem HTTPS (Vaultwarden): janela segura da app, só com o HTTPS
-  // ligado nas Definições; senão a UI mostra a dica em vez do Open.
+  // Apps requiring HTTPS open in a secure app window, only with HTTPS enabled;
+  // otherwise the UI shows the hint instead of Open.
   const secureOpen = svc ? openHandler(svc, https) : null;
 
   return (
@@ -1174,8 +1173,8 @@ function ServiceDetail({
             <h3>Network access</h3>
             <NetworkNote reverseProxy={svc.reverseProxy} publicAccess={svc.publicAccess} directUrl={directUrl} game={isGame} directAccess={svc.directAccess} />
             <div className="svc-net-toggles">
-              {/* Reverse-proxy é HTTP — não serve um jogo TCP (escondido nos jogos)
-                  nem uma SPA de acesso direto que não corre em sub-path (Open WebUI). */}
+              {/* The reverse-proxy is HTTP: no use for a TCP game, nor for a
+                  direct-access SPA that won't run on a sub-path. */}
               {!isGame && !svc.directAccess && (
                 <NetToggle
                   label="Reverse Proxy"
@@ -1216,11 +1215,10 @@ function ServiceDetail({
           )}
 
           {(() => {
-            // Files/Reverse Proxy/Public Access já têm secção própria com
-            // toggle (a de Files só quando a app a suporta) — não faz sentido
-            // repeti-las aqui como badge cinzento e sem ação. O que sobra
-            // (Dashboard) mostra-se só se a instância a tiver, para a secção
-            // não aparecer vazia numa app sem nenhuma integração genérica.
+            // Files, Reverse Proxy and Public Access already have their own
+            // sections with toggles, so repeating them here as inert grey badges
+            // makes no sense. What's left is shown only when the instance has
+            // it, so the section isn't empty for an app with none.
             const generic = Object.entries(INTEGRATION_LABELS).filter(
               ([key]) => key !== 'files' && key !== 'reverse-proxy' && key !== 'public-access' && svc.integrations.includes(key),
             );
@@ -1339,7 +1337,7 @@ function StoreDetail({
   );
 }
 
-// ── Assistente de instalação ─────────────────────────────────────────────────
+// ── Install wizard ───────────────────────────────────────────────────────────
 
 function InstallWizard({
   app,
@@ -1487,9 +1485,9 @@ function InstallWizard({
   );
 }
 
-// ── Acesso à rede (reverse-proxy / public-access) ────────────────────────────
+// ── Network access (reverse-proxy / public-access) ───────────────────────────
 
-/** Uma frase que descreve, sem rodeios, quem chega à app com o modo atual. */
+/** One plain sentence describing who can reach the app in the current mode. */
 function NetworkNote({
   reverseProxy,
   publicAccess,
@@ -1503,9 +1501,9 @@ function NetworkNote({
   game?: boolean;
   directAccess?: boolean;
 }): JSX.Element {
-  // Acesso direto (Open WebUI): não passa pelo proxy — abre-se pelo URL próprio,
-  // com o login da própria app. Público na LAN quando public-access, senão só
-  // desta máquina (loopback). Nunca "sem login" — a app tem a sua conta.
+  // Direct access doesn't go through the proxy: it opens at its own URL behind
+  // the app's own login. Public on the LAN with public-access, otherwise only
+  // from this machine. Never "no login" — the app has its own account.
   if (directAccess) {
     return publicAccess ? (
       <p className="svc-net-note ok" role="note">
@@ -1520,8 +1518,8 @@ function NetworkNote({
       </p>
     );
   }
-  // Um jogo (TCP) não passa pelo reverse-proxy: ou está exposto na LAN
-  // (public-access) e os jogadores ligam-se, ou é privado e ninguém chega.
+  // A TCP game doesn't go through the reverse-proxy: either it's exposed on the
+  // LAN and players can connect, or it's private and nobody reaches it.
   if (game) {
     return publicAccess ? (
       <p className="svc-net-note ok" role="note">
@@ -1592,7 +1590,7 @@ function NetToggle({
   );
 }
 
-// ── Peças partilhadas ────────────────────────────────────────────────────────
+// ── Shared pieces ────────────────────────────────────────────────────────────
 
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }): JSX.Element {
   return (

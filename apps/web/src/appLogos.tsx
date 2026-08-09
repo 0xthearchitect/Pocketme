@@ -7,9 +7,9 @@ import terrariaLogo from './assets/terraria.png';
 import vaultwardenLogo from './assets/vaultwarden-icon-white.svg';
 
 /**
- * Logótipos reais das apps do módulo Services (empacotados pelo Vite). Sem
- * entrada aqui, a app cai num monograma neutro — nunca um emoji. Partilhado
- * entre a loja (ServicesView) e o cartão de serviços do Dashboard.
+ * Real logos for the Services module's apps, bundled by Vite. Without an entry
+ * here an app falls back to a neutral monogram — never an emoji. Shared between
+ * the store and the dashboard's services card.
  */
 export const APP_LOGOS: Record<string, string> = {
   forgejo: forgejoLogo,
@@ -21,8 +21,8 @@ export const APP_LOGOS: Record<string, string> = {
   vaultwarden: vaultwardenLogo,
 };
 
-/** Ícone de uma app: o logótipo real quando existe, senão um monograma. Usa as
- *  classes .svc-app-icon / .svc-monogram (styles/services.css, globais). */
+/** An app's icon: the real logo when present, otherwise a monogram. Uses the
+ *  global .svc-app-icon / .svc-monogram classes from styles/services.css. */
 export function AppLogo({
   slug,
   name,

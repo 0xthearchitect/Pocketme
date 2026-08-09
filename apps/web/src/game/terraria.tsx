@@ -1,11 +1,10 @@
 /**
- * Peças partilhadas da config de um servidor de Terraria — usadas pela loja
- * (o passo "World" do wizard de instalação, em ServicesView) e pela Game Station
- * (edição/controlo do servidor). Espelha TerrariaConfig no servidor
+ * Shared pieces of a Terraria server's config, used both by the store's install
+ * wizard and by the Game Station. Mirrors TerrariaConfig on the server
  * (apps/server/src/modules/services.ts).
  */
 
-/** Definições de um servidor de Terraria (espelha TerrariaConfig no servidor). */
+/** A Terraria server's settings (mirrors TerrariaConfig on the server). */
 export interface TerrariaConfig {
   worldSize: 1 | 2 | 3;
   difficulty: 0 | 1 | 2 | 3;
@@ -43,10 +42,10 @@ export const difficultyLabel = (v: number): string =>
   DIFFICULTIES.find((d) => d.value === v)?.label ?? String(v);
 
 /**
- * Campos de config de um servidor de Terraria. `liveOnly` mostra só os campos
+ * Config fields for a Terraria server. `liveOnly` shows only the fields
  * "em quente" (max jogadores, password, MOTD — aplicam-se no arranque seguinte);
- * `worldOnly` mostra só os "à criação" (nome, tamanho, dificuldade do mundo, que
- * só valem ao gerar um mundo novo); sem nenhum, mostra tudo (o wizard).
+ * `worldOnly` shows only the creation-time ones (name, size and difficulty,
+ * which apply only when generating a new world); with neither, it shows all.
  */
 export function TerrariaFields({
   value,

@@ -1,28 +1,28 @@
-# Imagem de desenvolvimento/testes — fixa o Node numa versão com prebuilds
-# conhecidos para better-sqlite3 (^11.8.1), independente da versão instalada
-# no host (ex.: Node 24.x, onde ainda não há binários pré-compilados).
-# Não serve para produção nem para a app desktop (Tauri) — só para
+# Development and test image. Pins Node to a version with known prebuilds for
+# better-sqlite3, independently of whatever is installed on the host (a very
+# recent Node may have no prebuilt binaries yet).
+# Not for production, and not for the desktop app — only for
 # `npm run dev` / `npm test` / build do sidecar do apps/server.
 FROM node:20-bookworm-slim
 
 WORKDIR /app
 
 # Toolchain de build para o caso de o node-gyp precisar de compilar
-# better-sqlite3 a partir do código-fonte (fallback quando não há prebuild
-# para a combinação exata de plataforma/arquitetura da imagem).
+# better-sqlite3 from source, the fallback when no prebuild exists for the
+# image's exact platform and architecture.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     make \
     g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# Copiar o repositório todo antes do `npm ci` (em vez de copiar só os
+# Copy the whole repository before `npm ci`, rather than just the
 # manifestos primeiro para aproveitar cache de layers): o builder "bake"
 # do Docker Compose recente falha a resolver `COPY <ficheiro> <ficheiro> ./`
-# com múltiplos ficheiros nomeados individualmente no Windows ("not found"
+# with several individually named files on Windows ("not found"
 # para um ficheiro que existe no contexto) — copiar tudo de uma vez evita
-# esse padrão. Custa reinstalar dependências a cada rebuild de imagem, mas
-# isto é uma imagem de dev com o código montado por volume, não é o caminho
+# that pattern. It costs a dependency reinstall on each image rebuild, but this
+# is a dev image with the code mounted as a volume, not the path
 # quente.
 COPY . .
 

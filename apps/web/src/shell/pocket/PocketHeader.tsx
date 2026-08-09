@@ -4,14 +4,13 @@ import { avatarFace } from '../../avatar';
 import { isTauri } from '../../desktop/tauri';
 
 /**
- * Barra do topo: identidade à esquerda, controlos de janela à direita.
- * É também a zona de arrasto — a janela não tem barra de título do sistema.
+ * Top bar: identity on the left, window controls on the right. It's also the
+ * drag zone, since the window has no system title bar.
  *
- * Fixar-por-cima e esconder-na-bandeja são operações sobre uma JANELA: no
- * browser (acesso pelo browser, ver core/web.ts no servidor) não há janela
- * nossa, as funções são no-op e os botões prometiam o que não acontece — por
- * isso não se desenham. Encolher para rail fica: é uma preferência de layout,
- * vale nos dois sítios.
+ * Pin-on-top and hide-to-tray act on a *window*. In a browser there is no window
+ * of ours, those functions are no-ops, and the buttons promised what couldn't
+ * happen — so they aren't drawn. Collapsing to the rail stays: it's a layout
+ * preference and applies in both places.
  */
 export function PocketHeader({
   me,
@@ -24,7 +23,7 @@ export function PocketHeader({
 }: {
   me: Me;
   pinned: boolean;
-  /** true quando o widget está encolhido a rail de ícones. */
+  /** true when the widget is collapsed to an icon rail. */
   rail: boolean;
   onTogglePin: () => void;
   onToggleRail: () => void;

@@ -1,8 +1,8 @@
-/** Formatação partilhada entre vistas. Sem estado e sem React. */
+/** Formatting shared between views. Stateless, and free of React. */
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
-/** Bytes em binário (1 KB = 1024 B), como o resto do sistema operativo conta. */
+/** Binary bytes (1 KB = 1024 B), the way the operating system counts. */
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
   const power = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), UNITS.length - 1);

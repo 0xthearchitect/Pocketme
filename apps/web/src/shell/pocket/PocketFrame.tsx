@@ -4,7 +4,8 @@ import { startResizeDragging } from '../../desktop/tauri';
 /**
  * Moldura do widget: o painel navy com cantos arredondados.
  *
- * A janela é frameless e transparente, por isso tudo o que parece "janela" é
+ * The window is frameless and transparent, so everything that looks like a
+ * "window" is
  * CSS.
  */
 export function PocketFrame({
@@ -13,11 +14,11 @@ export function PocketFrame({
   grip = false,
 }: {
   children: ReactNode;
-  /** Faixa de arrasto no topo, para ecrãs sem header próprio (ex.: login). */
+  /** Drag strip at the top, for screens with no header of their own. */
   dragStrip?: boolean;
   /**
-   * Pega de redimensionar. Só quando a moldura é a janela toda (login): com
-   * cartões ao lado, a pega pertence ao canto da janela, não ao da sidebar.
+   * Resize grip. Only when the frame is the whole window (login): with cards
+   * beside it, the grip belongs to the window's corner, not the sidebar's.
    */
   grip?: boolean;
 }): JSX.Element {

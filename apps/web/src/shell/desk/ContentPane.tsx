@@ -2,11 +2,11 @@ import type { NavEntry } from '../../registry';
 import { DeskCard } from './DeskCard';
 
 /**
- * Coluna de conteúdo à direita da sidebar: os cartões flutuantes do conceito.
+ * The content column right of the sidebar: the floating cards.
  *
- * Vive na mesma janela da sidebar — é o que garante que andam juntos. O Wayland
- * não deixa uma aplicação saber nem definir a posição das suas janelas, por isso
- * duas janelas nunca poderiam ficar coladas de forma fiável (ver
+ * It lives in the same window as the sidebar, which is what keeps them
+ * together. Wayland doesn't let an application know or set its own window
+ * positions, so two windows could never stay reliably joined (see
  * docs/07_Desktop.md).
  */
 export function ContentPane({

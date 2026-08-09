@@ -1,5 +1,5 @@
-/* Estilos das vistas de módulo. Servem os dois shells — os seletores .pos* são
-   usados pelo overlay business (ADR-0002) e não podem ser renomeados. */
+/* Module view styles. The .pos* selectors are used by the business overlay
+   (ADR-0002) and must not be renamed. */
 
 /* ---------- login ---------- */
 .login-screen { min-height: 100dvh; display: grid; place-items: center; padding: var(--space-5); }
@@ -21,7 +21,8 @@
 }
 .login-card .subtitle { color: var(--text-dim); margin: 0 0 var(--space-5); font-size: var(--fs-sm); }
 
-/* No pocket a moldura já dá fundo, cantos e sombra: o cartão desaparece. */
+/* In the pocket the frame already gives background, corners and shadow, so the
+   card itself disappears. */
 .pocket-window .login-screen { min-height: 0; height: 100%; padding: 0; }
 .pocket-window .login-card {
   width: 100%;
@@ -33,19 +34,16 @@
 }
 
 /* ---------- chat ---------- */
-/* O pane do chat abre já largo o suficiente para caber as três colunas (ver
-   paneSize em modules-personal.tsx) — é a mesma janela redimensionável dos
-   outros painéis, não uma exceção. overflow-x fica de rede de segurança: se o
-   utilizador a encolher à mão com o painel de info aberto, a conversa ganha
-   scroll horizontal em vez de se espremer até ficar ilegível. */
+/* The chat pane opens wide enough for its three columns. overflow-x is a safety
+   net: if the window is shrunk by hand with the info panel open, the thread gets
+   horizontal scroll instead of being squeezed until unreadable. */
 .chat { display: flex; height: 100%; gap: 14px; min-height: 0; overflow-x: auto; }
 .chat-channels { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .chat-thread {
-  /* min-height:0 é o que deixa as MENSAGENS rolarem dentro da conversa em vez
-     de a conversa crescer e empurrar tudo. Sem isto, um item flex nunca encolhe
-     abaixo do seu conteúdo: em coluna (painel estreito) a lista de mensagens
-     esticava a conversa para fora do painel, e encolher a janela empurrava os
-     canais e o cabeçalho em vez de mexer só nas mensagens. */
+  /* min-height:0 is what lets the *messages* scroll inside the thread rather
+     than the thread growing and shoving everything else. Without it a flex item
+     never shrinks below its content, so in the narrow column layout the message
+     list stretched the thread out of the pane. */
   flex: 1; display: flex; flex-direction: column; min-width: 260px; min-height: 0;
   background: var(--surface-1);
   border: 1px solid var(--stroke);
@@ -60,7 +58,7 @@
 }
 .chat-thread-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chat-thread-title svg { color: var(--text-dim); flex-shrink: 0; }
-/* O tópico é contexto, não título — não pode competir com o nome do canal. */
+/* The topic is context, not a title: it mustn't compete with the channel name. */
 .chat-topic {
   color: var(--text-dim); font-size: var(--fs-sm);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -70,12 +68,12 @@
 
 .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-3); }
 
-/* Separador de dia: uma linha com o rótulo a meio, como no resto dos chats. */
+/* Day separator: a rule with the label in the middle, as chats usually do. */
 .chat-day-sep { display: flex; align-items: center; gap: var(--space-3); color: var(--text-dim); font-size: var(--fs-xs); margin: var(--space-2) 0; }
 .chat-day-sep::before, .chat-day-sep::after { content: ''; flex: 1; height: 1px; background: var(--stroke-soft); }
 
-/* Mensagens seguidas do mesmo autor partilham grupo: um avatar e um
-   cabeçalho só, para a conversa não repetir o óbvio a cada linha. */
+/* Consecutive messages from the same author share a group: one avatar and one
+   header, so the thread doesn't repeat the obvious on every line. */
 .msg-group { display: flex; gap: 10px; align-items: flex-start; }
 .msg-avatar {
   width: 30px; height: 30px; flex-shrink: 0; margin-top: 2px;
@@ -100,13 +98,13 @@
 .msg-text { white-space: pre-wrap; word-break: break-word; }
 .msg-edited { color: var(--text-dim); font-size: var(--fs-xs); }
 
-/* Estrela: um pin discreto na mensagem marcada. Nas minhas bolhas (fundo
-   accent) fica branco; nas outras, cor de accent. */
+/* Star: a discreet pin on the marked message. White in your own bubbles, accent
+   coloured in everyone else's. */
 .msg-star { flex-shrink: 0; align-self: center; color: var(--accent); }
 .msg-group.mine .msg-star { color: #fff; }
 
-/* Menu de opções da mensagem, ao estilo do WhatsApp: uma setinha que só
-   aparece ao passar o rato (ou enquanto o menu está aberto) e abre um menu. */
+/* Message options menu: a small chevron that appears on hover (or while the
+   menu is open) and opens a menu. */
 .msg-tools { position: absolute; top: 2px; right: 4px; display: none; }
 .msg-bubble:hover .msg-tools, .msg-tools.open { display: block; }
 .msg-menu-trigger {
@@ -121,10 +119,10 @@
 .msg-group.mine .msg-menu-trigger:hover { background: rgba(0, 0, 0, 0.3); }
 
 .msg-menu {
-  /* Ancorado à bolha (não ao gatilho): abre PARA CIMA — a lista tem overflow e
-     as mensagens vivem no fundo, para baixo cortava nas mais recentes — e PARA
-     DENTRO do ecrã: as mensagens dos outros (à esquerda) abrem para a direita,
-     as minhas (à direita) para a esquerda. Assim os rótulos nunca saem fora. */
+  /* Anchored to the bubble rather than the trigger. It opens upwards, since
+     the list scrolls and messages live at the bottom, and inwards: other
+     people's messages open rightwards and your own leftwards, so the labels
+     never fall outside the screen. */
   position: absolute; bottom: calc(100% + 2px); left: 0; right: auto;
   min-width: 172px; width: max-content; z-index: 30;
   display: flex; flex-direction: column;
@@ -143,7 +141,7 @@
 .msg-menu button:hover { background: var(--surface-hover); }
 .msg-menu button.danger { color: var(--danger); }
 
-/* Citação dentro de uma resposta: um cartão clicável que salta para a original. */
+/* Quote inside a reply: a clickable card that jumps to the original. */
 .msg-quote {
   display: flex; flex-direction: column; gap: 1px; width: 100%;
   padding: 4px 8px; margin-bottom: 2px; text-align: left; cursor: pointer;
@@ -159,13 +157,13 @@
 .msg-group.mine .msg-quote-author { color: #fff; }
 .msg-group.mine .msg-quote-text { color: rgba(255, 255, 255, 0.85); }
 
-/* Pisca a mensagem para onde acabámos de saltar (ao clicar numa citação). */
+/* Flashes the message just jumped to, after clicking a quote. */
 @keyframes msg-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 3px var(--accent); } }
 .msg-flash { animation: msg-flash 1.2s ease; }
 
-/* Edição de mensagem: uma caixa limpa (fundo neutro, contorno accent), nunca a
-   bolha accent cheia. Ocupa a largura de uma bolha e alinha como o grupo (as
-   minhas à direita, as outras à esquerda), via o align-items do .msg-col. */
+/* Message editing: a clean box with a neutral background and accent outline,
+   never the filled accent bubble. It takes a bubble's width and aligns with the
+   group, keeping each side's alignment. */
 .msg-edit {
   display: flex; flex-direction: column; gap: var(--space-2);
   width: min(80%, 460px);
@@ -178,7 +176,7 @@
 .msg-edit-actions { display: flex; align-items: center; gap: var(--space-2); }
 .msg-edit-hint { margin-right: auto; font-size: var(--fs-xs); color: var(--text-dim); }
 
-/* As tuas mensagens: alinhadas à direita, sem repetir o teu próprio avatar. */
+/* Your own messages: right-aligned, without repeating your avatar. */
 .msg-group.mine { flex-direction: row-reverse; }
 .msg-group.mine .msg-avatar { display: none; }
 .msg-group.mine .msg-col { align-items: flex-end; }
@@ -200,23 +198,24 @@
 
 .chat-compose { position: relative; display: flex; gap: var(--space-2); }
 
-/* Menções ao estilo WhatsApp: só texto a bold e colorido, sem pill nem fundo —
-   funde-se na frase em vez de saltar como um botão. A que aponta para MIM
+/* Mentions as bold coloured text only, with no pill or background, so they
+   blend into the sentence instead of jumping out as a button. The one pointing
    ganha sublinhado (ainda sem caixa) para se distinguir sem deixar de ser
-   "só texto". Difusão (@channel/@here) usa uma cor diferente da de @pessoa. */
+   at you gains an underline to stand out while staying plain text. Broadcasts
+   use a different colour from a person mention. */
 .mention { font-weight: 700; color: var(--accent); }
 .mention.broadcast { color: #ffcf6b; }
 .mention.me { text-decoration: underline; text-underline-offset: 2px; }
 
-/* Nas minhas bolhas o fundo já é o próprio accent e o texto normal é branco:
+/* In your own bubbles the background is the accent itself and the text white,
    a mesma cor de accent desapareceria nele. Tal como o WhatsApp adapta o
-   verde da menção ao fundo da bolha, aqui troca-se para um tom escuro que
+   so the mention colour is swapped for a dark tone that
    continua a ler-se sobre o roxo claro, sem precisar de caixa nenhuma. */
 .msg-group.mine .mention { color: #2b2470; }
 .msg-group.mine .mention.broadcast { color: #6b3f00; }
 
 /* Popup do autocomplete: assenta por cima da barra de escrita, sem tapar a
-   conversa, e desce da mais provável para a menos. */
+   the conversation, ordered from most to least likely. */
 .chat-mentions {
   position: absolute; bottom: calc(100% + 6px); left: 0; right: 44px;
   margin: 0; padding: var(--space-1); list-style: none;
@@ -233,21 +232,20 @@
 .chat-mention-item.active { background: var(--surface-hover); }
 .chat-mention-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-mention-user { color: var(--text-dim); font-size: var(--fs-sm); margin-left: auto; }
-/* Ícone das difusões no popup, no lugar do avatar de uma pessoa. */
+/* Broadcast icon in the popup, in place of a person's avatar. */
 .chat-mention-broadcast {
   width: 30px; height: 30px; flex-shrink: 0;
   display: grid; place-items: center; border-radius: 50%;
   color: #ffcf6b; background: rgba(255, 200, 90, 0.16);
 }
 
-/* Não-lidas por canal: um badge à direita do nome, e o nome a bold enquanto
-   houver por ler — o sinal de que há novidade sem abrir o canal. */
+/* Per-channel unread: a badge right of the name, and the name in bold while
+   anything is unread — the signal that there's something new. */
 .chat-channel { position: relative; }
 .chat-channel.unread span:not(.chat-unread-badge) { font-weight: 700; }
 .chat-unread-badge {
   /* flex: none — sem isto herdava o `flex: 1` de `.nav-item span` e esticava
-     num pílula enorme a atravessar a linha. É um contador compacto, não uma
-     barra. margin-left:auto encosta-o à direita, longe do nome. */
+     into a huge pill across the row. It's a compact counter, not a bar. */
   flex: none; margin-left: auto;
   min-width: 20px; height: 20px; padding: 0 6px;
   display: inline-grid; place-items: center;
@@ -256,9 +254,8 @@
 }
 .chat-channel.active .chat-unread-badge { background: rgba(255, 255, 255, 0.28); }
 
-/* Painel de informação do canal: tópico, e quem lá tem acesso. Terceira
-   coluna do flex, tal como as outras — o pane já abre largo o suficiente
-   para lhe dar espaço (ver o comentário em .chat). */
+/* Channel info panel: the topic and who has access. A third flex column like
+   the others; the pane already opens wide enough for it. */
 .chat-info {
   width: 220px; flex-shrink: 0;
   display: flex; flex-direction: column; gap: var(--space-4);
@@ -275,12 +272,11 @@
 .chat-info .btn.danger { border-color: var(--danger); }
 
 /* ---------- files ---------- */
-/* Mesma forma do .chat: rail + área principal + painel opcional que soma
-   largura à janela em vez de a dividir (ver PROPS_PANEL_DELTA em FilesView). */
+/* Same shape as .chat: rail, main area, and an optional panel that adds width
+   to the window rather than dividing it (see PROPS_PANEL_DELTA in FilesView). */
 .files { display: flex; height: 100%; gap: 14px; min-height: 0; overflow-x: auto; }
-/* Sem card à volta (rendersOwnCards, ao contrário do chat) — sem fundo
-   próprio, o vidro do pocket via a área transparente e o que estiver por
-   trás da janela (ex.: um terminal) via se ao mesmo tempo. */
+/* No card around it (rendersOwnCards, unlike chat). Without its own background
+   the transparent window would show whatever sits behind it. */
 .files-rail {
   width: 190px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1);
   background: var(--surface-1);
@@ -300,9 +296,9 @@
   padding: 14px;
   overflow: hidden;
 }
-/* View "Services": grelha de cartões, um por serviço com pasta partilhada.
- * Colunas de largura FIXA (não 1fr): com poucos itens, um grid de 1fr
- * esticava o único cartão para ocupar a linha toda — feio e inconsistente
+/* "Services" view: a grid of cards, one per service with a shared folder.
+ * Fixed-width columns rather than 1fr: with few items, a 1fr grid stretched a
+ * lone card across the whole row — ugly and inconsistent
  * com o resto da app (AppCard/InstalledCard em ServicesView, sempre no
  * mesmo tamanho independente de quantos existem). */
 .svc-share-grid {
@@ -317,13 +313,12 @@
   text-align: center;
 }
 .svc-share-card:hover { background: var(--surface-hover); border-color: var(--accent); }
-/* Nome do serviço: quebra em várias linhas em vez de cortar com reticências —
- * "Jellyfin" cabe numa linha, mas um nome de instância mais comprido (dado
- * pelo utilizador no wizard) não fica ilegível a meio. */
+/* Service name: wraps across lines instead of being cut with an ellipsis, so a
+ * longer instance name chosen by the user stays readable. */
 .svc-share-card span { white-space: normal; word-break: break-word; max-width: 100%; line-height: 1.3; }
 
-/* Formulário inline de "New folder" — partilhado pelo explorador normal e
- * pela view "Services". Faltava por inteiro: sem isto o input/botão caíam no
+/* Inline "New folder" form, shared by the normal explorer and
+ * by the "Services" view. Without it the input and button fell into the
  * estilo cru do browser, empilhados em vez de lado a lado. */
 .files-newfolder {
   display: flex; align-items: center; gap: var(--space-2);
@@ -354,14 +349,13 @@
 .files-table tbody tr { cursor: pointer; }
 .files-table tr.active td { background: var(--surface-active); }
 
-/* Drag-and-drop: a pasta sob o rato (alvo de largada) fica realçada com um
-   fundo limpo na linha inteira. SEM box-shadow por célula — isso desenhava um
-   contorno à volta de cada <td> (Name/Owner/Size/…), um efeito de caixas
-   desnecessário. Só o fundo dá uma barra de realce contínua. */
+/* Drag and drop: the folder under the cursor is highlighted with a clean
+   background across the whole row. No per-cell box-shadow — that drew an outline
+   around each <td>, an unwanted boxed effect. */
 .files-table tr.drop-target td { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 
-/* Chip usado como imagem de arrasto (setDragImage): só o nome, fora do ecrã.
-   Renderizado mas invisível na página — o browser tira-lhe um snapshot. */
+/* Chip used as the drag image: just the name, off-screen. Rendered but invisible
+   on the page — the browser only takes a snapshot of it. */
 .files-drag-ghost {
   position: fixed; top: -1000px; left: -1000px; z-index: -1;
   display: inline-flex; align-items: center; gap: 6px;
@@ -373,12 +367,12 @@
 }
 .files-tile.drop-target { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .files-crumb-btn.drop-target { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--text); }
-/* Item a ser arrastado: o cursor de "mover" nas linhas/tiles arrastáveis. */
+/* Item being dragged: the "move" cursor on draggable rows and tiles. */
 .files-table tr[draggable='true'], .files-tile[draggable='true'] { -webkit-user-select: none; user-select: none; }
 /* Resize gracioso: quando o explorador estreita (janela pequena), a tabela
-   Details larga as colunas menos essenciais em vez de as cortar / forçar
-   scroll horizontal. Só afeta a tabela normal (as colunas têm classes
-   próprias); a tabela dos Services não as tem, fica intacta. */
+   Details drops the less essential columns rather than clipping them or forcing
+   horizontal scroll. Only affects the normal table, whose columns have their own
+   classes; the Services table has none and is untouched. */
 @container (max-width: 520px) {
   .files-col-modified { display: none; }
 }
@@ -390,7 +384,7 @@
 .files-layout-toggle { display: inline-flex; gap: 2px; }
 .files-layout-toggle .btn.active { background: var(--surface-active); color: var(--text); }
 
-/* Modo Icons: grelha de tiles (ícone grande + nome por baixo). */
+/* Icons mode: a grid of tiles, large icon with the name beneath. */
 .files-grid {
   flex: 1; overflow-y: auto; align-content: start;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -410,36 +404,33 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .files-tile-mark { position: absolute; top: 10px; left: 10px; }
-/* O `⋮` do tile, no canto superior direito, só aparece ao passar o rato.
-   Selector com `.files-tile` à frente de propósito: o botão também tem a classe
+/* The tile's `⋮`, top right, appears only on hover. The selector deliberately
+   leads with `.files-tile`: the button also carries the class
    `.files-row-actions` (position: relative, para o fecho-ao-clicar-fora), que
-   vem depois no ficheiro — sem esta especificidade extra ela ganhava e o botão
-   caía para o fundo do tile, em fluxo normal, por baixo do nome. */
+   defined later in the file, and without this extra specificity that rule won
+   and the button fell to the bottom of the tile, below the name. */
 .files-tile .files-tile-menu-btn { position: absolute; top: 4px; right: 4px; opacity: 0; }
 .files-tile:hover .files-tile-menu-btn { opacity: 1; }
-/* Nome do ficheiro: uma linha só, cortado com reticências — não linhas extra
- * a esticar a altura da tabela toda por causa de um nome comprido.
+/* File name: a single line, ellipsised rather than wrapping and stretching the
+ * whole table's height because of one long name.
  *
- * .files-table tem `display: block` (mais abaixo) para caber no flex column +
- * overflow-y:auto do explorador — mas isso faz o browser IGNORAR por completo
- * table-layout e larguras de coluna (só valem para display:table/inline-table;
- * ver spec). Foi por isto que as duas tentativas anteriores não se comportaram
- * como uma tabela normal: a primeira (max-width:0) colapsou o nome numa letra;
- * a segunda (table-layout:fixed + larguras) foi simplesmente ignorada pelo
- * browser, e o nome cresceu à vontade (scroll horizontal, headers a desalinhar).
+ * `.files-table` uses `display: block` (further down) to fit the explorer's flex
+ * column with overflow-y, but that makes the browser ignore table-layout and
+ * column widths entirely — they only apply to display:table. That's why two
+ * earlier attempts misbehaved: max-width:0 collapsed the name to a single
+ * letter, and table-layout:fixed with widths was simply ignored, letting the
+ * name grow freely.
  *
- * A correção que não depende do algoritmo de tabela: um max-width a sério (não
- * zero) diretamente no <td> do Nome — um teto que qualquer caixa respeita,
- * tabela ou não.
+ * The fix that doesn't depend on the table algorithm is a real (non-zero)
+ * max-width straight on the name cell — a ceiling any box respects, table or
+ * not.
  *
- * Em cqw (largura do container `.files-explorer`), não em % nem px nem vw.
- * Testado (Chromium headless): % não tem efeito aqui (uma célula resolve % via
- * o algoritmo de layout da tabela, que o display:block desliga). vw funcionava
- * mas mede a JANELA toda, não este painel — num painel estreito o nome
- * transbordava e empurrava a coluna Size para fora (scroll horizontal). cqw
- * resolve contra o painel (agora que `.files-explorer` é container-type:
- * inline-size): o nome cresce e encolhe com o painel — logo com a janela, já
- * que o painel é flex:1 — e nunca transborda. */
+ * In cqw (the explorer container's width), not %, px or vw. Verified in a
+ * headless browser: % has no effect here, since a cell resolves it through the
+ * table layout algorithm that display:block switches off; vw worked but
+ * measures the whole window rather than this pane, so in a narrow pane the name
+ * overflowed and pushed the size column out. cqw resolves against the pane, so
+ * the name grows and shrinks with it and never overflows. */
 .files-table td:first-child { max-width: 55cqw; }
 .files-name-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .files-name-cell svg { flex-shrink: 0; color: var(--text-dim); }
@@ -475,8 +466,8 @@
 .files-menu-item:hover { background: var(--surface-hover); }
 .files-menu-item.danger { color: var(--danger); }
 
-/* Menu de contexto do fundo do explorador: posicionado no cursor (fixed),
-   ao contrário do .files-menu de linha que ancora ao botão dos 3 pontos. */
+/* The explorer's background context menu: positioned at the cursor, unlike the
+   per-row menu which anchors to its button. */
 .files-context-menu { position: fixed; right: auto; top: auto; z-index: 45; }
 
 .files-props {
@@ -496,7 +487,7 @@
 .files-props-row strong { text-align: right; word-break: break-word; }
 .files-props-actions { display: flex; flex-direction: column; gap: var(--space-2); }
 
-/* Diálogo de partilha de uma pasta privada (overlay modal). */
+/* Sharing dialog for a private folder (modal overlay). */
 .files-share-overlay {
   position: fixed; inset: 0; z-index: 40;
   display: flex; align-items: center; justify-content: center;
@@ -568,7 +559,7 @@
 }
 
 
-/* ---------- definições ---------- */
+/* ---------- settings ---------- */
 .settings { display: flex; flex-direction: column; gap: var(--space-5); }
 .settings-section h3 {
   margin: 0;
@@ -588,14 +579,14 @@
 }
 .settings-row:last-of-type { border-bottom: 0; }
 .settings-row strong { display: block; font-weight: 600; }
-/* Explicação por baixo do nome da opção — presente, mas nunca a competir. */
+/* Explanation beneath an option's name: present, but never competing. */
 .settings-sub { display: block; color: var(--text-dim); font-size: var(--fs-sm); margin-top: 2px; }
-/* Grupo de botões numa settings-row (ex.: Confiar / Remover a CA local). */
+/* A group of buttons in a settings row (e.g. Trust / Remove). */
 .settings-actions { display: inline-flex; gap: var(--space-2); }
 .settings-value { color: var(--text-dim); font-weight: 500; text-align: right; word-break: break-all; }
 
-/* Quanto do computador o Pocketme pode ocupar. A barra mede-o contra o teto
-   escolhido e não contra o disco: é o teto que decide quando ele pára. */
+/* How much of the computer Pocketme may take. The bar measures against the
+   chosen ceiling rather than the disk, since the ceiling decides when it stops. */
 .storage-meter { margin-top: var(--space-3); }
 .storage-note { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
 .storage-note.warn { color: var(--warn); }
@@ -675,41 +666,41 @@
   font-weight: 600;
 }
 
-/* Num painel estreito não há espaço para colunas lado a lado: o que era coluna
-   à esquerda passa a uma barra por cima. A barra tem de ficar COMPACTA e fixa —
-   só o conteúdo (mensagens, ficheiros) é que rola; senão encolher a janela
-   empurra a navegação em vez de mexer no que se está a ler. */
+/* In a narrow pane there's no room for side-by-side columns: what was a left
+   column becomes a bar on top. That bar must stay compact and fixed, with only
+   the content scrolling; otherwise shrinking the window pushes the navigation
+   around instead of what you're reading. */
 @container pane (max-width: 520px) {
   .chat,
   .files { flex-direction: column; gap: var(--space-2); }
   .chat-channels,
   .files-rail {
     width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0;
-    /* Sem isto os itens esticam à altura do mais alto da fila e a barra fica
+    /* Without this, items stretch to the tallest in the row and the bar becomes
        um bloco gordo (era o caso do rail dos Files). */
     align-items: center;
-    /* A barra é do tamanho do que tem; o que sobra é do conteúdo. */
+    /* The bar is the size of its contents; the rest belongs to the content. */
     flex-grow: 0;
   }
-  /* Numa fila, um item de largura 100% não faz sentido — cada um fica do
-     tamanho do seu texto e a fila rola na horizontal quando não cabem. */
+  /* In a row, a full-width item makes no sense: each takes the size of its own
+     text, and the row scrolls horizontally when they don't fit. */
   .chat-channels .nav-item,
   .files-rail .nav-item {
     width: auto;
     flex-shrink: 0;
   }
-  /* O cabeçalho "Channels" e o + de criar ficam agarrados ao início da fila. */
+  /* The "Channels" header and its + stay pinned to the start of the row. */
   .chat-channels-head { flex-shrink: 0; }
-  /* O medidor de armazenamento é o que engrossava a barra dos Files: em coluna
+  /* The storage meter is what made the Files bar fat: in a column it
      vive no fundo (margin-top:auto), mas numa fila passa a um bloco de duas
-     linhas que arrasta a altura toda. Sai — o mesmo número está no Dashboard e
+     lines that drags the whole height up. It goes — the same number is on the
      volta assim que houver largura para a coluna. */
   .files-rail .files-storage-meter { display: none; }
-  /* O respiro de uma coluna alta é excessivo numa barra de uma linha só. O raio
-     baixa pela mesma razão que nos cartões da Segurança: a barra de scroll é um
-     retângulo colado ao fundo e, com 22px de curva, escapava-lhe pelos cantos.
-     Aqui a barra fica à vista (ao contrário das abas): são sete secções e só
-     duas cabem — sem ela ninguém adivinha que há mais para o lado. */
+  /* A tall column's breathing room is excessive in a single-row bar. The radius
+     drops for the same reason as the Security cards: a scrollbar is a straight
+     rectangle glued to the edge and escapes a large curve at the corners. Here
+     the bar stays visible, unlike the tabs: there are seven sections and only
+     two fit, so without it nobody would know there's more. */
   .files-rail { padding: var(--space-2); border-radius: var(--radius); }
 
   .chat-info,
@@ -721,13 +712,13 @@
   .pos { grid-template-columns: 1fr; }
 }
 
-/* ---------- Segurança ----------
-   Centro por utilizador: abas (Pessoas/Papéis/Auditoria/Resumo), sendo Pessoas
-   um master-detail (lista à esquerda, painel de controlo à direita). Como o
-   dashboard, responde à largura do painel, não à do ecrã. */
+/* ---------- Security ----------
+   A per-user centre with tabs, where People is a master-detail: the list on the
+   left and the control panel on the right. Like the dashboard, it responds to
+   the pane's width, never the screen's. */
 .security { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-/* Barra de abas opaca (o desk é transparente por trás — sem fundo próprio a
-   barra ficava invisível sobre o ambiente de trabalho, só a mancha do texto). */
+/* Opaque tab bar: the desk is transparent behind it, so without its own
+   background the bar would be invisible over the desktop. */
 .sec-tabs {
   display: flex; gap: 2px; margin-bottom: var(--space-3); flex-wrap: wrap; flex-shrink: 0;
   width: fit-content;
@@ -742,7 +733,8 @@
 .security .desk-card { margin-bottom: var(--space-3); }
 .security .desk-card:last-child { margin-bottom: 0; }
 
-/* Abas não-Pessoas rolam dentro da altura fixa da secção (Papéis pode ser alto). */
+/* Non-People tabs scroll inside the section's fixed height, since Roles can be
+   tall. */
 .sec-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 
 /* Pessoas: lista + detalhe. Preenche a altura que sobra e cada lado rola por si. */
@@ -756,8 +748,8 @@
 .sec-people-list {
   display: flex; flex-direction: column; gap: 2px;
   overflow-y: auto;
-  /* Cartão opaco: o desk é transparente (mostra o ambiente por trás), o
-     conteúdo tem de pintar o próprio fundo, como os DeskCard. */
+  /* Opaque card: the desk is transparent, so the content must paint its own
+     background, like the desk cards do. */
   background: var(--surface-0);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-lg);
@@ -783,10 +775,10 @@
   padding: var(--space-3);
 }
 
-/* wrap: os botões de ação (Reset password / Deactivate) vão para baixo em vez
-   de esticarem o cabeçalho para fora do cartão — era isto que dava ao painel de
-   detalhe uma barra de scroll HORIZONTAL própria, que depois cruzava a curva do
-   canto (e, com a vertical, criava o quadrado do canto). */
+/* wrap: the action buttons drop to their own line instead of stretching the
+   header out of the card, which is what gave the detail panel its own horizontal
+   scrollbar — one that then crossed the corner curve and, with the vertical one,
+   produced the corner square. */
 .sec-user-head {
   display: flex; align-items: center; gap: var(--space-3);
   flex-wrap: wrap; margin-bottom: var(--space-3);
@@ -804,9 +796,9 @@
   margin-bottom: var(--space-3);
 }
 .sec-section:last-child { margin-bottom: 0; }
-/* gap + wrap: sem eles, num painel estreito o botão (Save) encostava ao título
-   e chegava a sobrepor-se-lhe — o space-between separa, mas não impede duas
-   caixas de se cruzarem quando já não cabem lado a lado. */
+/* gap + wrap: without them, in a narrow pane the Save button pressed against
+   the title and could overlap it. space-between separates, but doesn't stop two
+   boxes crossing once they no longer fit side by side. */
 .sec-section-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: var(--space-2); flex-wrap: wrap;
@@ -822,40 +814,39 @@
   font-weight: 600; font-size: var(--fs-sm);
 }
 
-/* Painel estreito: as duas colunas de Pessoas não cabem (a lista roubava a
-   largura ao detalhe, e o detalhe — que tem uma tabela de permissões — ficava
-   com uma coluna de texto encavalitada). Passa a uma coluna: a lista de
-   utilizadores em cima, com altura limitada e rolamento próprio, e as
-   permissões por baixo, com a largura toda. */
+/* Narrow pane: People's two columns don't fit — the list stole width from the
+   detail, and the detail, which holds a permissions table, ended up as a
+   cramped column of text. It becomes one column: the user list on top with a
+   limited height and its own scroll, and the permissions below at full width. */
 @container pane (max-width: 560px) {
   .sec-people {
     grid-template-columns: 1fr;
     /* Duas linhas: a lista fica do tamanho que precisa (com teto) e o detalhe
-       leva o resto — senão dividiam a altura ao meio. */
+       takes the rest; otherwise they would split the height evenly. */
     grid-template-rows: auto 1fr;
   }
   .sec-people-list { max-height: 30cqh; }
 
-  /* As abas em pílula não podem quebrar de linha: quebrar transforma a pílula
+  /* The pill tabs must not wrap: wrapping turns the pill
      num bloco alto e torto (o contorno arredondado deixa de fazer sentido).
-     Ficam numa fila só, que rola na horizontal quando não cabem. */
+     into a tall, crooked box. They stay in one row that scrolls horizontally. */
   .sec-tabs {
     width: 100%;
     flex-wrap: nowrap;
     overflow-x: auto;
-    /* A pílula é do tamanho do conteúdo; sem isto os botões espremiam-se. */
+    /* The pill is the size of its contents; without this the buttons squeeze. */
     justify-content: flex-start;
-    /* Rola, mas sem barra à vista: um raio de 999px com uma barra reta colada
-       ao fundo era o que mais destoava — a barra escapava pela curva. Arrastar
-       e a roda do rato continuam a funcionar. */
+    /* Scrolls with no visible bar: a fully rounded pill with a straight bar
+       glued to its bottom was the worst offender, escaping through the curve.
+       Dragging and the mouse wheel still work. */
     scrollbar-width: none;
   }
   .sec-tabs::-webkit-scrollbar { height: 0; }
   .sec-tabs .btn { flex-shrink: 0; }
 
-  /* Uma barra de scroll é sempre um retângulo colado à margem: num cartão de
-     raio 22px ela escapa pela curva nos cantos. Num painel estreito — onde as
-     barras são quase certas — o raio grande também já não se justifica. */
+  /* A scrollbar is always a straight rectangle glued to the edge, so on a
+     heavily rounded card it escapes through the corners. In a narrow pane, where
+     scrollbars are near certain, a large radius isn't justified anyway. */
   .sec-people-list,
   .sec-people-detail { border-radius: var(--radius); }
 }
@@ -867,7 +858,7 @@
   .sec-cards .desk-card-full { grid-column: 1 / -1; }
 }
 
-/* Linha-cabeçalho de módulo dentro da matriz de permissões/overrides. */
+/* Module header row inside the permissions/overrides matrix. */
 .sec-matrix-group td {
   background: rgba(127, 127, 127, 0.06);
   font-size: var(--fs-sm);

@@ -1,49 +1,47 @@
 import type { LucideIcon } from 'lucide-react';
 
 /**
- * Entrada de navegação de um módulo. O núcleo (Personal) regista os seus
- * módulos; um overlay (ex.: business) regista os dele através de
- * registerModule — sem o core conhecer código proprietário.
+ * A module's navigation entry. The core registers its own modules; an overlay
+ * registers its own through registerModule, without the core knowing any
+ * proprietary code.
  */
 export interface NavEntry {
   key: string;
   label: string;
   icon: LucideIcon;
-  /** Nome do módulo no /modules do servidor (para filtrar por edição ativa). */
+  /** The module's name in the server's /modules, to filter by active edition. */
   module: string;
   permission: string;
-  /** Ordenação estável entre core e overlays. */
+  /** Stable ordering between core and overlays. */
   order: number;
-  /** Módulo de plataforma (sempre presente, não depende de /modules). */
+  /** Platform module: always present, independent of /modules. */
   core?: boolean;
-  /** Tamanho do painel de conteúdo no desktop, à primeira abertura. */
+  /** Content pane size on the desktop, on first open. */
   paneSize?: { width: number; height: number };
   /**
-   * A vista desenha os próprios cartões (ex.: um dashboard) — o painel não a
-   * embrulha num cartão único.
+   * The view draws its own cards, so the pane doesn't wrap it in a single one.
    */
   rendersOwnCards?: boolean;
   /**
-   * Mostra a setinha (chevron) no item da sidebar: assinala um módulo que se
-   * expande — hoje o Services, um centro de apps que pode acrescentar páginas à
-   * própria sidebar à medida que instalas serviços. Só quem expande a ganha; um
-   * módulo folha (Chat, Files) não a tem.
+   * Shows the chevron on the sidebar item, marking a module that expands — a
+   * centre that can add pages to the sidebar as you install things. Only
+   * expandable modules get it; a leaf module doesn't.
    */
   expandable?: boolean;
   /**
-   * Fornece os sub-itens mostrados quando o item expande na sidebar (acordeão).
-   * O shell não sabe o que são — o módulo devolve-os já com o que fazer ao
-   * clicar (onSelect), mantendo o registry agnóstico (ADR-0002).
+   * Supplies the sub-items shown when the item expands. The shell doesn't know
+   * what they are: the module returns them with their own click behaviour,
+   * keeping the registry agnostic (ADR-0002).
    */
   loadSubItems?: () => Promise<NavSubItem[]>;
   render: (focusId?: string) => JSX.Element;
 }
 
-/** Um sub-item de navegação (ex.: um serviço instalado por baixo de "Services"). */
+/** A navigation sub-item, such as an installed service under "Services". */
 export interface NavSubItem {
   id: string;
   label: string;
-  /** slug da app, para mostrar o logótipo (opcional). */
+  /** The app's slug, for showing its logo (optional). */
   slug?: string;
   /** Estado, para o ponto de cor. 'running' fica verde; ausente/parado, apagado. */
   status?: string;

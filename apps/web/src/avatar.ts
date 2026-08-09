@@ -22,19 +22,18 @@ export const colorFor = (name: string, override?: string | null): string =>
 
 export const AVATAR_COLORS = PALETTE;
 
-/** Lado do avatar guardado, em píxeis. Chega para o maior sítio onde aparece
-    (o perfil) num ecrã de alta densidade, e mantém o data URI pequeno. */
+/** Stored avatar side, in pixels. Enough for the largest place it appears on a
+    high-density screen, while keeping the data URI small. */
 const AVATAR_SIZE = 256;
-/** Compromisso habitual para fotografia: sem artefactos à vista, poucos KB. */
+/** The usual photographic compromise: no visible artefacts, a few KB. */
 const AVATAR_QUALITY = 0.85;
 
 /**
  * Prepara um ficheiro escolhido pelo utilizador para servir de avatar: corta
  * ao centro em quadrado e reduz a AVATAR_SIZE, devolvendo um data URI JPEG.
  *
- * É feito aqui, e não no servidor, porque assim o servidor não precisa de
- * biblioteca de imagem e o que viaja e fica guardado é sempre pequeno, venha
- * o ficheiro que vier da câmara.
+ * Done here rather than on the server so the server needs no image library, and
+ * what travels and is stored stays small whatever the camera produced.
  */
 export async function toAvatarDataUrl(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -49,7 +48,7 @@ export async function toAvatarDataUrl(file: File): Promise<string> {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not read the image');
 
-    // Corte ao centro: o lado menor manda, para a foto não sair esticada.
+    // Centre crop: the shorter side wins, so the photo isn't stretched.
     const side = Math.min(image.naturalWidth, image.naturalHeight);
     ctx.drawImage(
       image,
@@ -70,11 +69,11 @@ export async function toAvatarDataUrl(file: File): Promise<string> {
 
 export interface AvatarFace {
   style: CSSProperties;
-  /** null quando há foto — as iniciais são o fallback, não uma legenda. */
+  /** null when there's a photo: initials are the fallback, not a caption. */
   initials: string | null;
 }
 
-/** Como desenhar um avatar: a foto quando existe, senão iniciais sobre a cor. */
+/** How to draw an avatar: the photo when present, else initials over the colour. */
 export const avatarFace = (
   name: string,
   color?: string | null,

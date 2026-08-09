@@ -1,13 +1,13 @@
 /* Primitivas partilhadas pelos dois shells e por todas as views. */
 
-/* Utilitário do conceito anterior, mantido para o overlay business. */
+/* Utility from the earlier concept, kept for the business overlay. */
 .glass {
   background: var(--surface-1);
   border: 1px solid var(--stroke);
   box-shadow: var(--shadow-pop);
 }
 
-/* ---------- botões ---------- */
+/* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; gap: var(--space-2);
   padding: 8px 16px;
@@ -47,7 +47,7 @@
 }
 .input:focus { border-color: var(--accent); outline: none; }
 
-/* Selects ganham seta própria: a do browser varia de forma e cor entre
+/* Selects get their own chevron: the browser's varies in shape and colour across
    sistemas operativos e destoa do resto da interface. */
 select.input {
   appearance: none;
@@ -62,13 +62,13 @@ select.input:hover:not(:disabled) { border-color: var(--stroke); background-colo
 select.input:disabled { cursor: not-allowed; background-image: none; }
 
 /* Variante compacta para selects dentro de tabelas/linhas — a largura e a
-   altura vêm de onde é usado, aqui só se aperta o preenchimento vertical
-   (o horizontal fica com o input base, que já reserva espaço para a seta). */
+   height come from the call site; this only tightens the vertical padding, with
+   the horizontal left to the base input, which reserves room for the chevron. */
 .input.sm { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
 
 /* Sem as setas nativas de incremento: num campo estreito (ex.: limites de
-   uso, 90px) ficavam coladas ao placeholder/valor, ilegíveis. Digitar o
-   número é o caminho normal aqui, a seta não acrescenta nada. */
+   narrow field they sat on top of the value and were unreadable. Typing the
+   number is the normal path here, and the spinner adds nothing. */
 input.input[type='number'] { -moz-appearance: textfield; }
 input.input[type='number']::-webkit-outer-spin-button,
 input.input[type='number']::-webkit-inner-spin-button {
@@ -77,8 +77,8 @@ input.input[type='number']::-webkit-inner-spin-button {
 }
 
 /* ---------- checkboxes ----------
-   A caixa nativa do browser é minúscula e destoa da paleta — quadradinho
-   branco sobre navy escuro (ver matriz de permissões). Uma só regra global:
+   The browser's native box is tiny and clashes with the palette — a small white
+   square on dark navy. One global rule:
    qualquer checkbox da app fica consistente, sem precisar de classe. */
 input[type='checkbox'] {
   appearance: none;
@@ -108,8 +108,8 @@ input[type='checkbox']:checked::after {
 }
 input[type='checkbox']:disabled { opacity: 0.4; cursor: not-allowed; }
 input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Nem todo o campo envolve um input direto (ex.: um grupo de botões), por
-   isso o espaçamento é da classe, não do elemento label. */
+/* Not every field wraps a direct input (a button group, say), so the spacing
+   belongs to the class rather than the label element. */
 .field { display: block; margin-bottom: var(--space-3); }
 .field .label-text {
   display: block;
@@ -118,16 +118,16 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
   margin-bottom: var(--space-1);
 }
 
-/* ---------- superfícies ---------- */
+/* ---------- surfaces ---------- */
 .card {
   background: var(--surface-1);
   border: 1px solid var(--stroke);
   box-shadow: var(--shadow-pop);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
-  /* Sem isto, o fundo do :hover na última linha de uma tabela (.table
+  /* Without this, the hover background on a table's last row
      tr:hover td) sai reto por cima do canto arredondado do card — um
-     artefacto pontiagudo visível no canto (visto no Users com padding:0). */
+     produced a visible pointed artefact in the corner. */
   overflow: hidden;
 }
 .row { display: flex; gap: var(--space-2); align-items: center; }
@@ -202,8 +202,8 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 .badge.low { color: var(--warn); background: rgba(251, 191, 36, 0.14); }
 
 /* ---------- medidores ---------- */
-/* Um valor contra a escala em que se lê: o dashboard mede o Pocketme contra a
-   máquina, as definições medem-no contra o teto escolhido. */
+/* A value against the scale it's read on: the dashboard measures Pocketme
+   against the machine, settings against the chosen ceiling. */
 .meter { padding: var(--space-2) 0; }
 .meter-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
@@ -212,7 +212,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
   margin-bottom: 6px;
 }
 .meter-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
-/* O total é só a escala do valor ao lado — não compete com ele. */
+/* The total is only the scale for the value beside it and mustn't compete. */
 .meter-total { color: var(--text-dim); font-weight: 400; }
 .meter-track {
   height: 8px;
@@ -228,7 +228,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 .meter-fill.full { background: var(--danger); }
 
 /* ---------- chips ---------- */
-/* Escolha rápida entre poucas opções fixas: um clique decide, sem confirmar. */
+/* Quick choice between a few fixed options: one click decides, no confirm. */
 .chip {
   padding: 6px var(--space-3);
   border: 1px solid var(--stroke);
@@ -243,11 +243,10 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 .chip.active { color: var(--text); background: var(--indigo-600); border-color: var(--indigo-500); }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* ---------- listas de navegação ---------- */
-/* Um item por linha, ícone + rótulo — canais do chat, atalhos dos ficheiros.
-   Sem fundo nem borda por omissão, para a lista respirar; a seleção é a única
-   coisa que se destaca. Mora aqui por ser partilhada por várias vistas, não
-   de um shell só. */
+/* ---------- navigation lists ---------- */
+/* One item per row, icon plus label — chat channels, file shortcuts. No
+   background or border by default so the list breathes; only the selection
+   stands out. It lives here because several views share it. */
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   width: 100%;
@@ -301,8 +300,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-/* O corpo da pesquisa é o mesmo nos dois shells; só o invólucro muda (modal no
-   browser, cartão do painel no pocket — ver .desk-card .search-body). */
+/* The search body is the same in both shells; only its wrapper changes. */
 .search-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .search-input {
   flex-shrink: 0;
@@ -331,9 +329,8 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 .palette-item .sub { color: var(--text-dim); font-size: 12px; margin-left: auto; }
 .palette-item:hover, .palette-item.selected { background: var(--surface-hover); }
 
-/* Select temático (src/Select.tsx) — substitui o <select> nativo, cuja lista o
-   SO desenha sem tema. A lista abre num portal com posição fixed (ver o .tsx),
-   por isso .ui-select-menu não precisa de position aqui. */
+/* Themed select, replacing the native one whose list the OS draws untheme. The
+   list opens in a portal with fixed positioning, so no position is needed here. */
 .ui-select { position: relative; display: inline-block; }
 .ui-select.block { display: block; }
 .ui-select-trigger {

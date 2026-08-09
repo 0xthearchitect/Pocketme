@@ -1,9 +1,9 @@
 /* Shell pocket — o widget do cliente desktop (conceito_pocketme.png).
-   Aqui a janela É o painel: não há barra de título do sistema, os cantos são
-   CSS, e encolher o painel é encolher a janela.
+   Here the window *is* the panel: there's no system title bar, the corners are
+   CSS, and shrinking the panel shrinks the window.
 
-   Todo o dimensionamento pende da largura do próprio painel (container
-   queries + cqw), nunca do ecrã — a janela pode ter qualquer tamanho. */
+   All sizing hangs off the panel's own width (container queries and cqw), never
+   the screen's, since the window can be any size. */
 
 .pocket-root { height: 100%; }
 
@@ -20,11 +20,11 @@
   overflow: hidden;
 }
 
-/* Zona de arrasto para ecrãs sem header próprio (login). */
+/* Drag zone for screens with no header of their own (login). */
 .pocket-dragstrip { height: 14px; flex-shrink: 0; }
 
-/* Pega de redimensionar: sem decorações o gestor de janelas não oferece
-   bordas de resize fiáveis. Invisível de propósito — só a zona de arrasto,
+/* Resize grip: without decorations the window manager offers no reliable resize
+   borders. Deliberately invisible — just the drag zone,
    sem marca visual. */
 .pocket-grip {
   position: absolute;
@@ -127,11 +127,11 @@
 .pocket-item.active { background: var(--surface-active); font-weight: 600; }
 .pocket-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---------- item expansível (acordeão) — hoje o Services ---------- */
+/* ---------- expandable item (accordion) ---------- */
 .pocket-item-group { display: flex; flex-direction: column; }
 .pocket-item-row { display: flex; align-items: stretch; gap: 2px; }
 .pocket-item-row .pocket-item { flex: 1; }
-/* Botão da seta, à direita do rótulo (separado para ter clique próprio). */
+/* Chevron button, right of the label, separate so it has its own click. */
 .pocket-expand {
   flex-shrink: 0;
   display: grid; place-items: center;
@@ -142,7 +142,7 @@
   transition: background 150ms ease;
 }
 .pocket-expand:hover { background: var(--surface-hover); color: var(--text); }
-/* A seta roda para baixo quando o acordeão abre. */
+/* The chevron rotates down when the accordion opens. */
 .pocket-chevron { flex-shrink: 0; transition: transform 180ms ease; }
 .pocket-chevron.open { transform: rotate(90deg); color: var(--accent); }
 
@@ -174,7 +174,7 @@
 }
 .pocket-subitem-dot.on { background: var(--ok); }
 
-/* ---------- rodapé ---------- */
+/* ---------- footer ---------- */
 .pocket-footer {
   flex-shrink: 0;
   margin-top: auto;
@@ -185,9 +185,9 @@
 .pocket-footer .pocket-item { min-height: 42px; font-size: var(--fs-md); }
 .pocket-footer .pocket-item svg { color: var(--text-dim); }
 
-/* ---------- rail: o painel encolhido a ícones ----------
-   Ativa-se pela largura, venha ela do botão de encolher ou de o utilizador
-   arrastar a pega — um só estado, sem contradições. */
+/* ---------- rail: the panel collapsed to icons ----------
+   Triggered by width, whether that came from the collapse button or from the
+   user dragging the grip — one state, no contradictions. */
 @container pocket (max-width: 192px) {
   .pocket-header {
     flex-direction: column;
@@ -207,7 +207,7 @@
   .pocket-subitems,
   .pocket-item .count-badge { display: none; }
 
-  /* Tooltip em balão, mesmo padrão da sidebar do browser colapsada. */
+  /* Balloon tooltip, the same pattern as a collapsed browser sidebar. */
   .pocket-item[data-tip]:hover::after,
   .pocket-search[data-tip]:hover::after {
     content: attr(data-tip);

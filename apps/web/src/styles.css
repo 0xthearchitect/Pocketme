@@ -1,4 +1,4 @@
-/* Ponto de entrada estável dos estilos: o conteúdo vive em ./styles/.
-   Mantido como shim porque os entrypoints (incluindo os do overlay business)
-   importam './styles.css'. */
+/* Stable stylesheet entry point: the content lives in ./styles/. Kept as a shim
+   because the entrypoints, including the business overlay's, import
+   './styles.css'. */
 @import './styles/index.css';

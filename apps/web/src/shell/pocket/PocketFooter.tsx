@@ -1,12 +1,12 @@
 import { LogOut, Settings } from 'lucide-react';
 
-/** Rodapé do conceito: separador, definições e sair. */
+/** Footer: a separator, settings and sign out. */
 export function PocketFooter({
   settingsActive,
   onSettings,
   onLogout,
 }: {
-  /** true quando o painel de definições está aberto ao lado. */
+  /** true when the settings panel is open beside it. */
   settingsActive: boolean;
   onSettings: () => void;
   onLogout: () => void;

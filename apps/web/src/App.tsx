@@ -5,13 +5,13 @@ import { PocketShell } from './shell/PocketShell';
 import { useAtlasSession } from './shell/useAtlasSession';
 import { LoginView } from './views/LoginView';
 
-/** Tamanho compacto do login (casa com o default de tauri.conf.json). Sem
- * sessão não há PocketShell para repor a largura, e o plugin window-state pode
- * ter restaurado a janela grande de uma sessão anterior — daí o login aparecer
- * esticado. Repor aqui garante que o login abre sempre no seu tamanho. */
+/** Compact login size (matches tauri.conf.json's default). Without a
+ * session there's no PocketShell to restore the width, and the window-state
+ * plugin may have restored a large window from an earlier session, which is why
+ * login appeared stretched. Resetting here keeps it at its own size. */
 const LOGIN_SIZE = { width: 360, height: 600 };
 
-/** Login → widget pocket, dentro da moldura da janela desktop. */
+/** Login, then the pocket widget, inside the desktop window's frame. */
 export function App(): JSX.Element {
   const session = useAtlasSession();
   const loggedOut = !session.booting && !session.me;
@@ -22,15 +22,15 @@ export function App(): JSX.Element {
 
   if (session.booting) return <div className="login-screen" aria-busy="true" />;
 
-  // Antes de haver sessão só existe o login. No desktop vai dentro da moldura,
-  // para a janela sem decorações poder ser arrastada desde o primeiro ecrã.
+  // Before there's a session there's only login. On the desktop it goes inside
+  // the frame, so the undecorated window can be dragged from the very first
+  // screen.
   //
-  // No browser, não: a moldura É a janela do widget, e numa página ela ocupava
-  // o ecrã todo — e o `.pocket-window .login-card` (que no desktop tira ao
-  // cartão o fundo e os cantos, porque a moldura já os dá) esticava o formulário
-  // de ponta a ponta do monitor. Sem moldura, valem os estilos base do
-  // .login-card, que já são os certos para uma página: cartão de 380px centrado,
-  // com fundo e sombra próprios.
+  // In a browser it doesn't: the frame *is* the widget's window, and on a page
+  // it covered the whole screen — and `.pocket-window .login-card`, which strips
+  // the card's background and corners because the frame provides them,
+  // stretched the form across the entire monitor. Without the frame the base
+  // .login-card rules apply, and those were already right for a page.
   if (!session.me) {
     const login = <LoginView onLogin={session.onLogin} />;
     return isTauri() ? (

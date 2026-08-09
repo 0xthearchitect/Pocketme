@@ -1,12 +1,12 @@
 /**
- * Navegação entre módulos a partir de uma vista, sem passar `navigate` pelo
- * contrato do registry (que é só `render(focusId)`, de propósito — ver
- * registry.ts). Uma vista pede "abre o módulo X focado em Y" por um evento no
+ * Navigating between modules from inside a view, without threading `navigate`
+ * through the registry contract, which is deliberately just `render(focusId)`.
+ * A view asks for "open module X focused on Y" through an event on
  * window; o PocketShell escuta e faz o openPane. É tudo a mesma janela/webview,
  * por isso o evento chega sempre.
  *
- * Usado pelo cartão de Serviços do Dashboard para saltar para a app Services na
- * ficha do serviço clicado.
+ * Used by the dashboard's services card to jump into the Services app at the
+ * clicked service.
  */
 
 const EVENT = 'pocketme:navigate';
