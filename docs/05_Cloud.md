@@ -1,60 +1,64 @@
 # Cloud
 
-## Visão geral
-Os **Cloud Services** são a camada **opcional** do Pocketme. Como a plataforma é
-*offline-first* e *local-first*, a Cloud nunca é fonte de verdade: serve apenas
-sincronização entre dispositivos/filiais, backup remoto, distribuição do
-[Marketplace](13_Marketplace.md), licenciamento e atualizações.
+## Overview
+**Cloud Services** are Pocketme's **optional** layer. Because the platform is
+*offline-first* and *local-first*, the Cloud is never the source of truth: it
+serves only synchronisation between devices and branches, remote backup,
+[Marketplace](13_Marketplace.md) distribution, licensing and updates.
 
-## Responsabilidades
-- **Sincronização** — replicação eventual entre instâncias locais.
-- **Backup** — cópias cifradas fora do local.
-- **Licenciamento** — validação de licenças e módulos ativos.
-- **Marketplace** — catálogo e entrega de módulos.
-- **Atualizações** — distribuição de novas versões.
+## Responsibilities
+- **Synchronisation** — eventual replication between local instances.
+- **Backup** — encrypted copies held off-site.
+- **Licensing** — validating licences and active modules.
+- **Marketplace** — the module catalogue and its delivery.
+- **Updates** — distributing new versions.
 
-## Requisitos funcionais
-- Sincronizar alterações com resolução de conflitos determinística.
-- Realizar e restaurar backups cifrados.
-- Validar licenças mesmo com janelas offline (período de graça).
+## Functional requirements
+- Synchronise changes with deterministic conflict resolution.
+- Take and restore encrypted backups.
+- Validate licences even across offline windows, through a grace period.
 
-## Requisitos não funcionais
-- Zero dependência da Cloud para operação diária.
-- Dados cifrados em trânsito e em repouso.
-- Tolerância a longos períodos sem ligação.
+## Non-functional requirements
+- Zero dependence on the Cloud for daily operation.
+- Data encrypted in transit and at rest.
+- Tolerance of long periods without a connection.
 
-## Casos de uso
-- Loja sincroniza vendas do dia com a sede à noite.
-- Restauro de uma instância a partir de backup na Cloud.
-- Instalação de um módulo do Marketplace.
+## Use cases
+- A shop synchronises the day's sales with head office at night.
+- An instance is restored from a Cloud backup.
+- A Marketplace module is installed.
 
-## Fluxos
-Alteração local → fila de sync → Cloud → outras instâncias.
-Ver [18 — Fluxos](18_Fluxos.md).
+## Flows
+Local change → sync queue → Cloud → other instances. See
+[18 — Flows](18_Flows.md).
 
-## Permissões
-Administração de tenant e gestão de licenças. Ver [14 — Segurança](14_Seguranca.md).
+## Permissions
+Tenant administration and licence management. See
+[14 — Security](14_Security.md).
 
-## APIs relacionadas
-`/sync`, `/backup`, `/license`, `/marketplace`, `/updates`. Ver [08 — API](08_API.md).
+## Related APIs
+`/sync`, `/backup`, `/license`, `/marketplace`, `/updates`. See
+[08 — API](08_API.md).
 
-## Modelo de dados
-Registos de sincronização, snapshots de backup, licenças, catálogo de módulos.
-Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Data model
+Synchronisation records, backup snapshots, licences, the module catalogue. See
+[09 — Database](09_Database.md).
 
 ## Interface
-Painel de administração da conta/tenant. Ver [17 — UI/UX](17_UI_UX.md).
+An administration panel for the account or tenant. See
+[17 — UI/UX](17_UI_UX.md).
 
-## Segurança
-Cifra ponta-a-ponta dos backups; isolamento por tenant. Ver [14 — Segurança](14_Seguranca.md).
+## Security
+End-to-end encrypted backups; isolation per tenant. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-V1: backup + licenciamento. V2: sync multi-instância. V3: federação Enterprise.
-Ver [16 — Roadmap](16_Roadmap.md).
+V1: backup and licensing. V2: multi-instance sync. V3: Enterprise federation.
+See [16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- Sincronização seletiva por módulo.
-- Alta disponibilidade multi-região para Enterprise.
+## Future improvements
+- Selective synchronisation per module.
+- Multi-region high availability for Enterprise.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

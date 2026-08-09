@@ -1,72 +1,75 @@
 # Business Server
 
-## Visão geral
-O **Business Server** é o núcleo de gestão comercial do Pocketme. Concentra a
-operação de negócio de uma PME: ponto de venda, gestão de stock e inventário,
-clientes, compras, fornecedores, faturação e relatórios. Corre localmente
-(*offline-first*) e expõe tudo pela [API](08_API.md).
+## Overview
+The **Business Server** is Pocketme's commercial management core. It gathers a
+small company's business operation: point of sale, stock and inventory,
+customers, purchasing, suppliers, invoicing and reports. It runs locally
+(*offline-first*) and exposes everything through the [API](08_API.md).
 
-> **Edição:** este componente pertence ao **Pocketwork (pago)**. O núcleo de
-> comunicação e IA local é gratuito no **Pocketme (open-source)**. Ver
-> [21 — Edições](21_Edicoes.md).
+> **Edition:** this component belongs to **Pocketwork (paid)**. The
+> communication and local AI core is free in **Pocketme (open-source)**. See
+> [21 — Editions](21_Editions.md).
 
-## Módulos
-- **POS** — vendas em balcão, sessões de caixa, formas de pagamento, devoluções.
-- **Stock** — quantidades por artigo/armazém, movimentos, alertas de mínimos.
-- **Inventário** — contagens, ajustes, valorização.
-- **Clientes** — ficha, histórico, saldos, segmentação (CRM leve).
-- **Compras** — encomendas a fornecedores, receções, custos.
-- **Fornecedores** — ficha, condições, histórico de compras.
-- **Faturação** — documentos fiscais, séries, impostos, notas de crédito.
-- **Relatórios** — vendas, margens, stock, top produtos/clientes.
+## Modules
+- **POS** — counter sales, till sessions, payment methods, returns.
+- **Stock** — quantities per item and warehouse, movements, low-stock alerts.
+- **Inventory** — counts, adjustments, valuation.
+- **Customers** — records, history, balances, segmentation (a light CRM).
+- **Purchasing** — supplier orders, receipts, costs.
+- **Suppliers** — records, terms, purchase history.
+- **Invoicing** — tax documents, series, taxes, credit notes.
+- **Reports** — sales, margins, stock, top products and customers.
 
-## Requisitos funcionais
-- Registar vendas offline e sincronizar depois.
-- Atualizar stock automaticamente em vendas, compras e ajustes.
-- Emitir documentos de faturação com numeração sequencial e impostos.
-- Gerir clientes e fornecedores com histórico completo.
-- Produzir relatórios operacionais e financeiros.
+## Functional requirements
+- Record sales offline and synchronise later.
+- Update stock automatically on sales, purchases and adjustments.
+- Issue invoicing documents with sequential numbering and taxes.
+- Manage customers and suppliers with full history.
+- Produce operational and financial reports.
 
-## Requisitos não funcionais
-- POS responsivo mesmo com base de dados grande.
-- Integridade transacional em vendas e movimentos de stock.
-- Conformidade fiscal configurável por país/região.
+## Non-functional requirements
+- A responsive POS even with a large database.
+- Transactional integrity across sales and stock movements.
+- Tax compliance configurable per country or region.
 
-## Casos de uso
-- Operador realiza uma venda no POS e o stock desce em tempo real.
-- Gestor cria uma encomenda de compra e regista a receção.
-- Emissão de fatura a partir de uma venda com IVA correto.
+## Use cases
+- An operator makes a sale at the POS and stock drops in real time.
+- A manager creates a purchase order and records its receipt.
+- An invoice is issued from a sale with the correct tax.
 
-## Fluxos
-Venda → movimento de stock → documento de faturação → relatório.
-Ver [18 — Fluxos](18_Fluxos.md).
+## Flows
+Sale → stock movement → invoicing document → report. See
+[18 — Flows](18_Flows.md).
 
-## Permissões
-Papéis: Operador de caixa, Gestor de stock, Financeiro, Administrador.
-Ver [14 — Segurança](14_Seguranca.md).
+## Permissions
+Roles: till operator, stock manager, finance, administrator. See
+[14 — Security](14_Security.md).
 
-## APIs relacionadas
+## Related APIs
 `/sales`, `/products`, `/stock`, `/inventory`, `/customers`, `/purchases`,
-`/suppliers`, `/invoices`, `/reports`. Ver [08 — API](08_API.md).
+`/suppliers`, `/invoices`, `/reports`. See [08 — API](08_API.md).
 
-## Modelo de dados
-Entidades: Produto, Artigo/Variante, Armazém, MovimentoStock, Venda, LinhaVenda,
-Cliente, Fornecedor, Compra, Fatura, SessãoCaixa. Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Data model
+Entities: Product, Item/Variant, Warehouse, StockMovement, Sale, SaleLine,
+Customer, Supplier, Purchase, Invoice, TillSession. See
+[09 — Database](09_Database.md).
 
 ## Interface
-POS otimizado para toque/teclado; back-office para gestão. Ver [17 — UI/UX](17_UI_UX.md).
+A POS optimised for touch and keyboard; a back office for management. See
+[17 — UI/UX](17_UI_UX.md).
 
-## Segurança
-Auditoria de todas as operações financeiras e de stock. Ver [14 — Segurança](14_Seguranca.md).
+## Security
+Auditing of every financial and stock operation. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-MVP: POS + Stock + Clientes + Faturação. V1+: Compras, Inventário avançado,
-Relatórios. Ver [16 — Roadmap](16_Roadmap.md).
+MVP: POS, Stock, Customers and Invoicing. V1 onwards: Purchasing, advanced
+Inventory, Reports. See [16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- Multi-armazém e transferências entre lojas.
-- Integração com balanças, gavetas e leitores de código de barras.
-- Previsão de reposição assistida por [IA](10_IA.md).
+## Future improvements
+- Multi-warehouse and transfers between shops.
+- Integration with scales, cash drawers and barcode scanners.
+- Replenishment forecasting assisted by [AI](10_AI.md).
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

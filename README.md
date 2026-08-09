@@ -1,152 +1,154 @@
-# Projeto Pocketme
+# Pocketme
 
-## Objetivo
-Construir uma plataforma operacional híbrida, offline-first, modular e extensível para PMEs.
+## Goal
+A hybrid, offline-first, modular and extensible operating platform for small and
+medium companies.
 
-## Estrutura
-Ver os restantes documentos para a especificação funcional e técnica.
+## Structure
+See the remaining documents for the functional and technical specification.
 
-- `apps/server` — plataforma (auth, RBAC, audit, eventos, WebSocket) +
-  módulos Personal (chat, ficheiros, services)
-- `apps/web` — código-fonte da UI (React/Vite); compila para dentro da app
-  desktop (o cliente principal) e pode, opcionalmente, ser servida a um
-  browser normal — ver **Definições → Browser access** (desligado por
-  omissão)
-- `apps/desktop` — cliente desktop (Tauri) — embute o servidor como sidecar
-- `docs/` — especificação; `docs/adr/` — decisões de arquitetura
+- `apps/server` — the platform (auth, RBAC, audit, events, WebSocket) plus the
+  Personal modules (chat, files, services)
+- `apps/web` — the UI source (React/Vite); it compiles into the desktop app (the
+  main client) and can optionally be served to a normal browser — see
+  **Settings → Browser access** (off by default)
+- `apps/desktop` — the desktop client (Tauri), which embeds the server as a
+  sidecar
+- `docs/` — the specification; `docs/adr/` — architecture decisions
 
-## Edições e licença
-Modelo **open-core** em duas repositórios (ver
-[ADR-0002](docs/adr/0002-divisao-open-core.md)):
-- **Este repo (`pocketme`) é o Pocketme** — open-source e gratuito, sob
-  licença [MIT](LICENSE).
-- **Pocketwork** (produtos, stock, vendas, faturação) vive numa repo
-  privada `pocketwork`, como overlay proprietário sobre este core.
+## Editions and licence
+An **open-core** model across two repositories (see
+[ADR-0002](docs/adr/0002-open-core-split.md)):
+- **This repo (`pocketme`) is Pocketme** — open-source and free, under the
+  [MIT](LICENSE) licence.
+- **Pocketwork** (products, stock, sales, invoicing) lives in a private
+  `pocketwork` repository, as a proprietary overlay on top of this core.
 
-## Correr (Personal)
+## Running (Personal)
 ```bash
 npm install
-npm run dev                    # só o servidor, http://127.0.0.1:8080
-npm run build:desktop          # app desktop completa (web → sidecar → Tauri)
+npm run dev                    # the server only, http://127.0.0.1:8080
+npm run build:desktop          # the full desktop app (web → sidecar → Tauri)
 ```
 
-### Docker (dev/testes)
-`better-sqlite3` tem binários nativos por versão de Node; num host com uma
-versão muito recente (ex. Node 24.x) pode não haver prebuild disponível.
-`docker-compose.yml` fixa Node 20 para correr o servidor/testes sem
-depender da versão instalada no host:
+### Docker (dev and tests)
+`better-sqlite3` ships native binaries per Node version, and on a host running a
+very recent Node there may be no prebuild available. `docker-compose.yml` pins
+Node 20 so the server and tests run regardless of the host's version:
 ```bash
-docker compose up server                 # dev server com hot reload
-docker compose run --rm server npm test  # suite de testes
+docker compose up server                 # dev server with hot reload
+docker compose run --rm server npm test  # the test suite
 ```
-Só serve para dev/testes do `apps/server` — não substitui o build da app
-desktop (Tauri), que precisa de uma janela real do SO e por isso nunca
-corre dentro do container.
+This is only for developing and testing `apps/server`. It doesn't replace the
+desktop (Tauri) build, which needs a real OS window and therefore never runs
+inside the container.
 
-### App desktop fora de Linux
-`npm run dev:desktop` / `npm run build:desktop` correm nativamente no SO
-(nunca em Docker — precisam de uma janela real). O nome do binário do
-sidecar e o formato do instalador (`nsis`/`msi` no Windows, `deb`/`rpm` no
-Linux, `dmg`/`app` no macOS) são resolvidos automaticamente a partir do SO
-onde o build corre, sem passos extra por plataforma. Windows tem um guia
-dedicado abaixo por ser o caso testado e mais cheio de pré-requisitos; em
-macOS o equivalente é `xcode-select --install` (Xcode Command Line Tools)
-em vez do Visual Studio Build Tools — o resto (Node 20, Bun, `rustup`) é
-igual.
+### The desktop app outside Linux
+`npm run dev:desktop` and `npm run build:desktop` run natively on the OS, never
+in Docker, since they need a real window. The sidecar binary's name and the
+installer format (`nsis`/`msi` on Windows, `deb`/`rpm` on Linux, `dmg`/`app` on
+macOS) are resolved automatically from whichever OS runs the build, with no
+per-platform steps. Windows has a dedicated guide below, being the case tested
+and the one with the most prerequisites; on macOS the equivalent is
+`xcode-select --install` (the Xcode Command Line Tools) instead of the Visual
+Studio Build Tools — everything else (Node 20, Bun, `rustup`) is the same.
 
-### Ligar a partir de outro dispositivo na rede (LAN)
+### Connecting from another device on the network (LAN)
 
-A app desktop arranca o servidor como sidecar numa **porta fixa, 8722**, à
-escuta em **todas as interfaces** (`0.0.0.0`) — de propósito, para que
-outros PCs/dispositivos da mesma rede local possam ligar ao mesmo servidor.
+The desktop app starts the server as a sidecar on a **fixed port, 8722**,
+listening on **every interface** (`0.0.0.0`) — deliberately, so other computers
+and devices on the same local network can connect to the same server.
 
-No dispositivo que corre o servidor (o "host"):
-1. Descobre o IP do host na LAN — está no cartão **Network** do Dashboard
-   (ex. `wlan0 192.168.1.79`), ou via `ip addr` (Linux) / `ipconfig`
+On the device running the server (the "host"):
+1. Find the host's LAN IP — it's on the Dashboard's **Network** card (for
+   example `wlan0 192.168.1.79`), or via `ip addr` (Linux) / `ipconfig`
    (Windows).
 
-No dispositivo que se quer ligar (outro PC com a app Pocketme):
-2. No ecrã de login, no campo **Server**, põe `http://<ip-do-host>:8722`
-   (ex. `http://192.168.1.79:8722`).
-3. Faz login com uma conta que **já exista** nesse servidor — o botão diz
-   "Create and sign in" apenas quando o username indicado ainda não existe;
-   com um username existente, autentica em vez de criar.
+On the device that wants to connect (another computer with the Pocketme app):
+2. On the login screen, in the **Server** field, enter
+   `http://<host-ip>:8722` (for example `http://192.168.1.79:8722`).
+3. Sign in with an account that **already exists** on that server — the button
+   reads "Create and sign in" only when the username given doesn't exist yet;
+   with an existing username it authenticates instead of creating.
 
-Em vez do IP, o campo **Server** aceita um **nome** e um endereço "à mão":
-não precisas de escrever `http://` nem a porta — `casa-do-samu.local`,
-`rogerio` ou `192.168.1.70` chegam (assume-se `http://…:8722`). Os endereços
-por onde este servidor é alcançável estão em **Definições → This server**
-(nome simples para Windows, `<nome>.local` para Apple/telemóvel/Linux, e o
-IP para qualquer dispositivo), cada um com um botão **Copy**. O nome muda-se
-aí no campo **Network name**. Para o *quando* cada forma funciona, vê
-[Configuração de rede avançada](#configuração-de-rede-avançada-resolução-por-nome).
+Instead of the IP, the **Server** field accepts a **name** and a hand-typed
+address: there's no need to write `http://` or the port — `my-server.local`,
+`workshop` or `192.168.1.70` all work (`http://…:8722` is assumed). The addresses
+this server is reachable on are listed in **Settings → This server** (the plain
+name for Windows, `<name>.local` for Apple, mobile and Linux, and the IP for any
+device), each with a **Copy** button. The name is changed there in the **Network
+name** field. For *when* each form works, see
+[Advanced network configuration](#advanced-network-configuration-name-resolution).
 
-Notas:
-- O IP costuma ser atribuído por DHCP e **pode mudar** ao reiniciar o
-  router ou o host. Se um dia deixar de ligar, confirma o IP atual no
-  cartão Network. (Para um endereço estável, reserva o IP no router ou usa
-  o hostname do host.)
-- "Server unreachable" / "Failed to fetch" a partir de outro dispositivo
-  significa quase sempre que o servidor não está alcançável na rede: IP
-  errado/mudou, host desligado, ou uma **firewall no host** a bloquear a
-  porta 8722. No **Windows**, o instalador do Pocketme já abre as portas
-  necessárias na firewall automaticamente (ver a subsecção avançada) — mas
-  só se instalares pelo instalador (`…-setup.exe`), com o UAC, e não a
-  correr o `.exe` solto da pasta `target`. No **Linux**, `firewalld`/`ufw`
-  se estiverem ativos.
-- O acesso é protegido por login (password + token). Ainda assim, isto
-  expõe o servidor a toda a rede local — usa-o em redes de confiança.
+Notes:
+- The IP is usually assigned by DHCP and **can change** when the router or the
+  host restarts. If it stops connecting one day, check the current IP on the
+  Network card. (For a stable address, reserve the IP on the router or use the
+  host's hostname.)
+- "Server unreachable" or "Failed to fetch" from another device almost always
+  means the server isn't reachable on the network: a wrong or changed IP, the
+  host switched off, or a **firewall on the host** blocking port 8722. On
+  **Windows**, Pocketme's installer already opens the necessary firewall ports
+  automatically (see the advanced subsection) — but only if you install through
+  the installer (`…-setup.exe`), with UAC, rather than running the loose `.exe`
+  from the `target` folder. On **Linux**, check `firewalld` or `ufw` if they're
+  active.
+- Access is protected by a login (password plus token). Even so, this exposes
+  the server to the whole local network — use it on networks you trust.
 
-### Configuração de rede avançada (resolução por nome)
+### Advanced network configuration (name resolution)
 
-O IP funciona sempre, mas muda com o DHCP e é chato de ditar. O Pocketme
-tenta deixar-te ligar por um **nome** — mas na rede local **não existe um
-nome único que resolva em todos os SOs sem configuração**: cada sistema fala
-o seu próprio protocolo de descoberta, e eles não se entendem. Para o servidor
-ser encontrado pelo nome em cada dispositivo, o Pocketme responde em **duas
-vias ao mesmo tempo** (ambas arrancam sozinhas com o servidor):
+The IP always works, but it changes with DHCP and is tedious to dictate.
+Pocketme tries to let you connect by **name** — but on a local network **there is
+no single name that resolves on every OS without configuration**: each system
+speaks its own discovery protocol, and they don't understand each other. So the
+server can be found by name on each device, Pocketme answers over **two routes at
+once** (both start automatically with the server):
 
-| Via | Cobre nativamente | Nome a escrever |
+| Route | Covers natively | Name to type |
 |---|---|---|
-| **mDNS** (`.local`) | macOS, iOS, Android, Linux **com nss-mdns** | `<nome>.local` |
-| **LLMNR** | Windows (ligado por omissão) | `<nome>` (simples) |
-| — | qualquer dispositivo, sem depender de nada | o **IP** |
+| **mDNS** (`.local`) | macOS, iOS, Android, Linux **with nss-mdns** | `<name>.local` |
+| **LLMNR** | Windows (on by default) | `<name>` (plain) |
+| — | any device, depending on nothing | the **IP** |
 
-O `<nome>` define-se em **Definições → This server → Network name** (default:
-o hostname da máquina). Os três endereços copiáveis estão nesse mesmo painel.
+The `<name>` is set in **Settings → This server → Network name** (defaulting to
+the machine's hostname). All three copyable addresses are in that same panel.
 
-**Firewall (Windows, automático).** O servidor corre como um processo-filho, e
-a Firewall do Windows bloqueia **silenciosamente** a entrada para processos de
-fundo — sem sequer mostrar o pop-up "Permitir acesso?". Por isso o **instalador
-NSIS** do Pocketme adiciona sozinho as regras de entrada para **TCP 8722** (o
-servidor), **UDP 5353** (mDNS) e **UDP 5355** (LLMNR), e remove-as ao
-desinstalar. Requisitos: instalar pelo **instalador** (`Pocketme_*-setup.exe`),
-escolhendo **"para todos os utilizadores"** (é o que corre com elevação e deixa
-criar as regras) — abrir o `.exe` solto da pasta `target/release` **não** aplica
-as regras. Para confirmar/criar à mão, num `cmd` de administrador:
+**Firewall (Windows, automatic).** The server runs as a child process, and the
+Windows firewall **silently** blocks inbound traffic to background processes,
+without even showing the "Allow access?" prompt. Pocketme's **NSIS installer**
+therefore adds the inbound rules for **TCP 8722** (the server), **UDP 5353**
+(mDNS) and **UDP 5355** (LLMNR) by itself, and removes them on uninstall.
+Requirements: install through the **installer** (`Pocketme_*-setup.exe`),
+choosing **"for all users"** (that's what runs elevated and can create the
+rules) — opening the loose `.exe` from `target/release` does **not** apply them.
+To check or create them by hand, in an administrator `cmd`:
 ```cmd
 netsh advfirewall firewall show rule name="Pocketme Server"
 ```
 
-**Por cliente — o que cada SO precisa (ou não) para resolver o nome:**
+**Per client — what each OS needs (or doesn't) to resolve the name:**
 
-- **Windows** — nada. Resolve o **nome simples** (`<nome>`) de fábrica, via
-  LLMNR. O `.local` já não (é preciso o Bonjour da Apple, não recomendado).
-- **macOS / iOS** — nada. Resolvem `<nome>.local` (mDNS/Bonjour) de fábrica.
-- **Android** — nada. Resolve `<nome>.local` (mDNS) nas versões recentes.
-- **Linux (qualquer distro)** — precisa do **`nss-mdns`** ligado (ver abaixo).
-  É o único cliente que exige um passo, e é uma vez só.
+- **Windows** — nothing. It resolves the **plain name** (`<name>`) out of the
+  box, via LLMNR. Not `.local`, which would need Apple's Bonjour (not
+  recommended).
+- **macOS / iOS** — nothing. They resolve `<name>.local` (mDNS/Bonjour) out of
+  the box.
+- **Android** — nothing. Recent versions resolve `<name>.local` (mDNS).
+- **Linux (any distribution)** — needs **`nss-mdns`** enabled (see below). It's
+  the only client that requires a step, and only once.
 
-**Cliente Linux → resolver `.local` (nss-mdns).** Vale para **todas as
-distribuições**, não só o Arch — só muda o gestor de pacotes. Ter o Avahi a
-correr **não chega**: `avahi-resolve -n x.local` funciona (fala com o Avahi
-diretamente), mas as apps normais — incluindo a janela do Pocketme — resolvem
-nomes pelo **NSS** (`getaddrinfo`), e o NSS só chega ao Avahi com o **`nss-mdns`**
-instalado *e* ligado no `/etc/nsswitch.conf`.
+**Linux client → resolving `.local` (nss-mdns).** This applies to **every
+distribution**, not just Arch; only the package manager changes. Having Avahi
+running **isn't enough**: `avahi-resolve -n x.local` works because it talks to
+Avahi directly, but ordinary applications — including the Pocketme window —
+resolve names through **NSS** (`getaddrinfo`), and NSS only reaches Avahi with
+**`nss-mdns`** installed *and* enabled in `/etc/nsswitch.conf`.
 
-1. Instala o Avahi + nss-mdns e garante o daemon a correr (escolhe a tua distro):
+1. Install Avahi plus nss-mdns and make sure the daemon is running (pick your
+   distribution):
 
-   | Distro | Instalar |
+   | Distribution | Install |
    |---|---|
    | Arch / Manjaro | `sudo pacman -S avahi nss-mdns` |
    | Debian / Ubuntu / Mint / Pop!_OS | `sudo apt install avahi-daemon libnss-mdns` |
@@ -157,123 +159,121 @@ instalado *e* ligado no `/etc/nsswitch.conf`.
    ```bash
    sudo systemctl enable --now avahi-daemon
    ```
-   Nota: em **Debian/Ubuntu** o `libnss-mdns` costuma editar o `nsswitch.conf`
-   sozinho no install — se o passo 3 já resolver, salta o passo 2.
+   Note: on **Debian and Ubuntu**, `libnss-mdns` usually edits `nsswitch.conf`
+   itself during installation — if step 3 already resolves, skip step 2.
 
-2. Edita `/etc/nsswitch.conf` e, na linha `hosts:`, mete `mdns4_minimal
-   [NOTFOUND=return]` **antes** de `resolve`/`dns`:
+2. Edit `/etc/nsswitch.conf` and, on the `hosts:` line, put `mdns4_minimal
+   [NOTFOUND=return]` **before** `resolve`/`dns`:
    ```
    hosts: mymachines mdns4_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns
    ```
-3. Confirma (este comando usa o NSS, tal como a app):
+3. Check it (this command uses NSS, just as the app does):
    ```bash
-   getent hosts <nome>.local     # deve devolver o IP do servidor
+   getent hosts <name>.local     # should return the server's IP
    ```
-   Se `avahi-resolve` devolve o IP mas `getent hosts` não, é mesmo o
-   `nss-mdns` que falta ligar no passo 2.
+   If `avahi-resolve` returns the IP but `getent hosts` doesn't, it really is
+   `nss-mdns` that's missing from step 2.
 
-Depois disto, `<nome>.local` passa a ligar na app. **Sem** este setup, no Linux
-usa antes o **IP** (zero configuração).
+After this, `<name>.local` connects in the app. **Without** this setup, use the
+**IP** on Linux (zero configuration).
 
-**Nome verdadeiramente global (opcional, power-user).** Para *o mesmo* nome
-resolver em tudo, sem tocar em cada cliente, o caminho é um **registo DNS no
-router** (muitos routers, ou um Pi-hole/dnsmasq, deixam mapear `pocketme` → o
-IP do servidor) — a partir daí todos os dispositivos resolvem esse nome via o
-DNS da rede, sem `.local` nem dependência do SO. Para acesso *fora* da rede
-local, seria uma mesh tipo Tailscale/WireGuard — fora do âmbito desta secção.
+**A truly global name (optional, power user).** For *the same* name to resolve
+everywhere without touching each client, the route is a **DNS record on the
+router** (many routers, or a Pi-hole/dnsmasq, let you map `pocketme` to the
+server's IP) — from then on every device resolves that name through the
+network's DNS, with no `.local` and no OS dependency. For access *outside* the
+local network, that would be a mesh such as Tailscale or WireGuard — beyond the
+scope of this section.
 
-## Windows — passo a passo
+## Windows — step by step
 
-Testado numa instalação real. Todos os comandos são PowerShell, correndo
-na raiz do repo (`C:\Users\<utilizador>\Pocketme` ou equivalente).
+Tested on a real installation. Every command is PowerShell, run from the repo
+root (`C:\Users\<user>\Pocketme` or equivalent).
 
-**1. Node 20.x — não uma versão recente qualquer.** `npm install` na raiz
-instala as dependências de todos os workspaces numa só vez, incluindo o
-`better-sqlite3` do `apps/server`; em Node 24+ isso falha a instalar (sem
-prebuild disponível) e cai para compilar via `node-gyp`, que por sua vez
-precisa do mesmo toolset C++ do Rust — e num teste real em Windows o
-`node-gyp` não detetou esse toolset mesmo depois de instalado. Evita o
-problema todo instalando Node 20 à parte:
+**1. Node 20.x — not just any recent version.** `npm install` at the root
+installs every workspace's dependencies in one pass, including `apps/server`'s
+`better-sqlite3`; on Node 24 and above that fails to install (no prebuild
+available) and falls back to compiling through `node-gyp`, which in turn needs
+the same C++ toolset as Rust — and in a real test on Windows, `node-gyp` didn't
+detect that toolset even after it was installed. Avoid the whole problem by
+installing Node 20 separately:
 ```powershell
-# instala o gestor de versões (uma vez só)
+# install the version manager (once)
 winget install CoreyButler.NVMforWindows
-# fecha e reabre o terminal, depois:
+# close and reopen the terminal, then:
 nvm install 20
 nvm use 20
-node -v          # tem de mostrar 20.x
+node -v          # must show 20.x
 ```
 
-**2. Bun** (compila o sidecar do servidor):
+**2. Bun** (compiles the server sidecar):
 ```powershell
 powershell -c "irm bun.sh/install.ps1 | iex"
-# fecha e reabre o terminal, depois:
+# close and reopen the terminal, then:
 bun --version
 ```
 
-**3. Rust + o toolset C++ do Visual Studio** (o Cargo precisa do
-`link.exe`/Windows SDK para gerar o `.exe` — sem isto o `tauri build`/`tauri
-dev` falha com `error: linker link.exe not found`, mesmo com o Rust já
-instalado):
+**3. Rust plus the Visual Studio C++ toolset** (Cargo needs `link.exe` and the
+Windows SDK to produce the `.exe`; without it `tauri build` and `tauri dev` fail
+with `error: linker link.exe not found`, even with Rust already installed):
 ```powershell
 winget install Rustlang.Rustup
 ```
-Depois, à mão (não há flag de `winget` que garanta o workload certo):
-1. Abre o **"Visual Studio Installer"** (menu Iniciar — não é o "Visual
-   Studio Code", são produtos diferentes).
-2. No cartão **"Visual Studio Build Tools 2022"**, clica **"Modificar"**
-   (não "Iniciar"). Se o cartão não existir, instala primeiro os
-   [Build Tools for Visual Studio](https://visualstudio.microsoft.com/pt/downloads/#build-tools-for-visual-studio-2022).
-3. Separador **"Cargas de trabalho"** → marca **"Desenvolvimento para
-   ambiente de trabalho com C++"**.
-4. No painel da direita, confirma que ficam marcados: **"MSVC v143 - VS
-   2022 C++ x64/x86 build tools (Latest)"** e um **Windows SDK** (10 ou 11).
-5. Clica no botão azul **"Modificar"** (canto inferior direito) — é este
-   clique que efetivamente descarrega/instala (uns 4-7 GB); só marcar as
-   caixas não basta. Deixa a barra de progresso chegar ao fim sem fechar.
-6. Fecha e reabre o terminal. Confirma que o componente ficou instalado:
+Then, by hand (no `winget` flag guarantees the right workload):
+1. Open the **"Visual Studio Installer"** (from the Start menu — not "Visual
+   Studio Code", which is a different product).
+2. On the **"Visual Studio Build Tools 2022"** card, click **"Modify"** (not
+   "Launch"). If the card isn't there, first install the
+   [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022).
+3. In the **"Workloads"** tab, tick **"Desktop development with C++"**.
+4. In the right-hand pane, confirm that **"MSVC v143 - VS 2022 C++ x64/x86 build
+   tools (Latest)"** and a **Windows SDK** (10 or 11) are ticked.
+5. Click the blue **"Modify"** button (bottom right) — that click is what
+   actually downloads and installs (some 4-7 GB); ticking the boxes alone isn't
+   enough. Let the progress bar finish without closing it.
+6. Close and reopen the terminal. Confirm the component installed:
    ```powershell
    Get-ChildItem "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC"
    ```
-   Tem de listar pelo menos uma pasta com número de versão lá dentro — se
-   vier vazio, o passo 5 não chegou a correr até ao fim.
+   It must list at least one folder with a version number. If it comes back
+   empty, step 5 didn't run to completion.
 
-**4. Instalar as dependências do repo** (com Node 20 já ativo — `nvm use
-20` se abriste um terminal novo):
+**4. Install the repo's dependencies** (with Node 20 active — `nvm use 20` if
+you opened a new terminal):
 ```powershell
 git pull
-Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue   # só se já tentaste instalar noutra versão de Node antes
+Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue   # only if you already tried installing under another Node version
 npm install
 ```
-Se `npm install` falhar a meio (nomeadamente no `better-sqlite3`), o resto
-da árvore de dependências fica incompleto — é por isso que depois pode
-aparecer `'tauri' is not recognized as an internal or external command`:
-o `node_modules\.bin\tauri.cmd` nunca chegou a ser criado, não é um
-problema do Tauri em si. Corrigir a causa (Node 20) e repetir o `npm
-install` resolve.
+If `npm install` fails part-way (typically on `better-sqlite3`), the rest of the
+dependency tree is left incomplete — which is why `'tauri' is not recognized as
+an internal or external command` may appear afterwards: `node_modules\.bin\tauri.cmd`
+was never created. It isn't a problem with Tauri itself. Fixing the cause
+(Node 20) and repeating `npm install` resolves it.
 
-**5. Correr / compilar:**
+**5. Run and build:**
 ```powershell
-npm run dev                    # só o servidor, http://127.0.0.1:8080
+npm run dev                    # the server only, http://127.0.0.1:8080
 
-# app desktop em dev — dois terminais separados, o tauri.conf.json não
-# arranca o Vite sozinho (sem beforeDevCommand):
-npm run dev -w @pocketme/web   # terminal 1 — Vite em http://localhost:5173
-npm run dev:desktop            # terminal 2 — janela Tauri
+# the desktop app in dev — two separate terminals, since tauri.conf.json
+# doesn't start Vite itself (there's no beforeDevCommand):
+npm run dev -w @pocketme/web   # terminal 1 — Vite at http://localhost:5173
+npm run dev:desktop            # terminal 2 — the Tauri window
 
-npm run build:desktop          # build de release completo (web → sidecar → instalador)
+npm run build:desktop          # a full release build (web → sidecar → installer)
 ```
-`build:desktop` produz o sidecar em
+`build:desktop` produces the sidecar at
 `apps\desktop\src-tauri\binaries\pocketme-server-x86_64-pc-windows-msvc.exe`
-e o instalador em `apps\desktop\src-tauri\target\release\bundle\`
-(`nsis\` e/ou `msi\`, conforme o que o Tauri detetar disponível). Sem
-certificado de assinatura de código, o instalador vai disparar o aviso do
-SmartScreen ("Windows protegeu o seu PC") — normal para builds sem
-assinatura, não é um erro de build.
+and the installer in `apps\desktop\src-tauri\target\release\bundle\`
+(`nsis\` and/or `msi\`, depending on what Tauri finds available). Without a
+code-signing certificate the installer will trigger the SmartScreen warning
+("Windows protected your PC") — normal for unsigned builds, and not a build
+error.
 
-## Princípios
+## Principles
 - Offline First
 - Local First
 - API First
 - Modular
-- Segurança
-- IA Local
+- Security
+- Local AI

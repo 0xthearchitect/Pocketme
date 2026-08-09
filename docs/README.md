@@ -1,71 +1,72 @@
-# Documentação — Projeto Pocketme
+# Documentation — Pocketme
 
-Especificação funcional e técnica da plataforma **Pocketme**: um Sistema Operativo
-Empresarial para PMEs — híbrido, *offline-first*, modular e com IA local.
+Functional and technical specification for **Pocketme**: a business operating
+system for small and medium companies — hybrid, *offline-first*, modular, with
+local AI.
 
-## Princípios transversais
-- **Offline First** — funciona sem ligação; sincroniza quando possível.
-- **Local First** — os dados vivem primeiro na infraestrutura do cliente.
-- **API First** — todas as funcionalidades expostas por API antes da UI.
-- **Modular** — componentes acopláveis e substituíveis.
-- **Segurança** — cifra, RBAC e auditoria por omissão.
-- **IA Local** — Ollama + RAG, sem enviar dados para terceiros.
-- **Open-core** — núcleo pessoal open-source e gratuito; negócio pago.
+## Cross-cutting principles
+- **Offline First** — works without a connection; syncs when it can.
+- **Local First** — data lives on the customer's own infrastructure first.
+- **API First** — every feature is exposed through an API before a UI.
+- **Modular** — components that plug in and can be replaced.
+- **Security** — encryption, RBAC and auditing by default.
+- **Local AI** — Ollama plus RAG, without sending data to third parties.
+- **Open-core** — the personal core is open-source and free; the business side
+  is paid.
 
-## Edições
-- **Pocketme** — open-source e gratuita: self-hosting, mensagens
-  (Discord/WhatsApp-like), IA local e automações pessoais.
-- **Pocketwork** — paga: suíte de gestão comercial + Cloud + suporte.
+## Editions
+- **Pocketme** — open-source and free: self-hosting, messaging, local AI and
+  personal automations.
+- **Pocketwork** — paid: the commercial management suite, Cloud and support.
 
-Ver [21 — Edições](21_Edicoes.md).
+See [21 — Editions](21_Editions.md).
 
-## Índice
+## Index
 
-### Fundamentos
-- [01 — Visão](01_Visao.md)
-- [02 — Arquitetura](02_Arquitetura.md)
+### Foundations
+- [01 — Vision](01_Vision.md)
+- [02 — Architecture](02_Architecture.md)
 
-### Componentes principais
+### Main components
 - [03 — Business Server](03_Business_Server.md)
 - [04 — Workspace Server](04_Workspace_Server.md)
 - [05 — Cloud](05_Cloud.md)
 
-### Clientes
+### Clients
 - [06 — Mobile](06_Mobile.md)
 - [07 — Desktop](07_Desktop.md)
 
-### Plataforma técnica
+### Technical platform
 - [08 — API](08_API.md)
-- [09 — Base de Dados](09_Base_de_Dados.md)
+- [09 — Database](09_Database.md)
 
-### Inteligência Artificial
-- [10 — IA](10_IA.md)
+### Artificial intelligence
+- [10 — AI](10_AI.md)
 - [11 — RAG](11_RAG.md)
-- [12 — Agentes](12_Agentes.md)
+- [12 — Agents](12_Agents.md)
 
-### Ecossistema
+### Ecosystem
 - [13 — Marketplace](13_Marketplace.md)
-- [14 — Segurança](14_Seguranca.md)
-- [15 — Modelo Comercial](15_Modelo_Comercial.md)
-- [21 — Edições (Personal / Business)](21_Edicoes.md)
+- [14 — Security](14_Security.md)
+- [15 — Business Model](15_Business_Model.md)
+- [21 — Editions (Personal / Business)](21_Editions.md)
 
-### Planeamento e execução
+### Planning and delivery
 - [16 — Roadmap](16_Roadmap.md)
 - [17 — UI/UX](17_UI_UX.md)
-- [18 — Fluxos](18_Fluxos.md)
-- [19 — Tecnologias](19_Tecnologias.md)
+- [18 — Flows](18_Flows.md)
+- [19 — Technologies](19_Technologies.md)
 - [20 — Backlog](20_Backlog.md)
-- [22 — Plano de Implementação](22_Plano_Implementacao.md)
+- [22 — Implementation Plan](22_Implementation_Plan.md)
 
-### Decisões de arquitetura (ADR)
-- [ADR-0001 — Stack tecnológica](adr/0001-stack-tecnologica.md)
-- [ADR-0002 — Divisão open-core (2 repos)](adr/0002-divisao-open-core.md)
+### Architecture decisions (ADR)
+- [ADR-0001 — Technology stack](adr/0001-technology-stack.md)
+- [ADR-0002 — Open-core split (2 repos)](adr/0002-open-core-split.md)
 
-## Convenção dos documentos
-Cada documento segue o mesmo esqueleto: Visão geral, Requisitos funcionais,
-Requisitos não funcionais, Casos de uso, Fluxos, Permissões, APIs relacionadas,
-Modelo de dados, Interface, Segurança, Roadmap e Melhorias futuras. Nem todas as
-secções se aplicam a todos os componentes; as não aplicáveis são marcadas como
-*N/A*.
+## Document convention
+Every document follows the same skeleton: Overview, Functional requirements,
+Non-functional requirements, Use cases, Flows, Permissions, Related APIs, Data
+model, Interface, Security, Roadmap and Future improvements. Not every section
+applies to every component; those that don't are marked *N/A*.
 
-Ver também os [diagramas](../diagrams/README.md).
+See also the [diagrams](../diagrams/README.md).

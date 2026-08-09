@@ -1,53 +1,57 @@
 # Mobile
 
-## Visão geral
-O cliente **Mobile** dá acesso ao Pocketme em smartphone/tablet, com ênfase em
-operações de campo e consulta rápida. É *offline-first*: guarda dados
-localmente e sincroniza com o servidor quando há ligação. Consome a mesma
-[API](08_API.md) dos restantes clientes.
+## Overview
+The **Mobile** client gives access to Pocketme on a phone or tablet, with an
+emphasis on field operations and quick lookups. It is *offline-first*: it stores
+data locally and synchronises with the server when a connection is available. It
+consumes the same [API](08_API.md) as every other client.
 
-## Requisitos funcionais
-- POS móvel e consulta de stock/clientes.
-- Chat, tarefas e tickets em mobilidade.
-- Notificações push de eventos relevantes.
-- Leitura de código de barras/QR pela câmara.
+## Functional requirements
+- A mobile POS, plus stock and customer lookups.
+- Chat, tasks and tickets on the move.
+- Push notifications for relevant events.
+- Barcode and QR scanning through the camera.
 
-## Requisitos não funcionais
-- Operação offline com fila de sincronização.
-- Consumo eficiente de bateria e dados.
-- Arranque rápido e UI adaptada a toque.
+## Non-functional requirements
+- Offline operation with a synchronisation queue.
+- Efficient use of battery and data.
+- Fast start-up and a touch-adapted UI.
 
-## Casos de uso
-- Vendedor em feira regista vendas offline.
-- Técnico atualiza um ticket no local do cliente.
-- Gestor consulta relatórios a partir do telemóvel.
+## Use cases
+- A seller at a market records sales offline.
+- A technician updates a ticket at the customer's site.
+- A manager checks reports from their phone.
 
-## Fluxos
-Ação offline → armazenamento local → sync ao recuperar rede.
-Ver [18 — Fluxos](18_Fluxos.md).
+## Flows
+Offline action → local storage → sync once the network returns. See
+[18 — Flows](18_Flows.md).
 
-## Permissões
-Herdadas do RBAC central; sessão por dispositivo. Ver [14 — Segurança](14_Seguranca.md).
+## Permissions
+Inherited from central RBAC, with one session per device. See
+[14 — Security](14_Security.md).
 
-## APIs relacionadas
-Mesma [API](08_API.md); endpoints de sync e push.
+## Related APIs
+The same [API](08_API.md), plus the sync and push endpoints.
 
-## Modelo de dados
-Réplica local parcial + fila de operações pendentes. Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Data model
+A partial local replica and a queue of pending operations. See
+[09 — Database](09_Database.md).
 
 ## Interface
-Navegação simples, gestos, modo offline visível. Ver [17 — UI/UX](17_UI_UX.md).
+Simple navigation, gestures, and a visible offline mode. See
+[17 — UI/UX](17_UI_UX.md).
 
-## Segurança
-Armazenamento cifrado no dispositivo; bloqueio por PIN/biometria.
-Ver [14 — Segurança](14_Seguranca.md).
+## Security
+Encrypted storage on the device; PIN or biometric lock. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-V1: consulta + chat/tarefas. V2: POS móvel + scanner. Ver [16 — Roadmap](16_Roadmap.md).
+V1: lookups plus chat and tasks. V2: mobile POS and scanner. See
+[16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- Modo quiosque para POS dedicado.
-- IA local no dispositivo para consultas rápidas.
+## Future improvements
+- A kiosk mode for a dedicated POS.
+- On-device local AI for quick questions.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

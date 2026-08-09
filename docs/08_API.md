@@ -1,59 +1,62 @@
 # API
 
-## Visão geral
-A **API** é o contrato central do Pocketme. Pelo princípio *API First*, toda a
-funcionalidade é exposta primeiro por API e só depois consumida pelo cliente —
-hoje só o [Desktop](07_Desktop.md); [Mobile](06_Mobile.md) e um cliente Web
-ficam no roadmap. Concentra autenticação, autorização (RBAC), validação e
-versionamento.
+## Overview
+The **API** is Pocketme's central contract. Under the *API First* principle,
+every feature is exposed through an API first and only then consumed by a
+client — today the [Desktop](07_Desktop.md) one, with [Mobile](06_Mobile.md) and
+a web client on the roadmap. It concentrates authentication, authorisation
+(RBAC), validation and versioning.
 
-## Estilo e protocolos
-- REST/JSON como base; gRPC opcional para integrações de alto débito.
-- Canal de tempo real (WebSocket) para chat e notificações.
-- Webhooks para eventos de domínio.
+## Style and protocols
+- REST/JSON as the base; gRPC optional for high-throughput integrations.
+- A realtime channel (WebSocket) for chat and notifications.
+- Webhooks for domain events.
 
-## Requisitos funcionais
-- Expor os domínios Business e Workspace.
-- Autenticação por token e sessões por dispositivo.
-- Autorização RBAC por endpoint.
-- Endpoints de sincronização para operação offline.
+## Functional requirements
+- Expose the Business and Workspace domains.
+- Token authentication with one session per device.
+- RBAC authorisation per endpoint.
+- Synchronisation endpoints for offline operation.
 
-## Requisitos não funcionais
-- Contrato versionado e retrocompatível.
-- Documentação OpenAPI gerada.
-- Idempotência nas operações de sync.
+## Non-functional requirements
+- A versioned, backwards-compatible contract.
+- Generated OpenAPI documentation.
+- Idempotent sync operations.
 
-## Casos de uso
-- Cliente autentica e obtém token.
-- App móvel envia lote de operações offline via `/sync`.
-- Módulo do Marketplace regista webhooks.
+## Use cases
+- A client authenticates and receives a token.
+- A mobile app sends a batch of offline operations through `/sync`.
+- A Marketplace module registers webhooks.
 
-## Fluxos
-Pedido → auth → RBAC → validação → serviço de domínio → resposta.
-Ver [18 — Fluxos](18_Fluxos.md).
+## Flows
+Request → auth → RBAC → validation → domain service → response. See
+[18 — Flows](18_Flows.md).
 
-## Permissões
-Cada endpoint declara os papéis autorizados. Ver [14 — Segurança](14_Seguranca.md).
+## Permissions
+Each endpoint declares the roles it allows. See [14 — Security](14_Security.md).
 
-## APIs relacionadas
-Agrupa os endpoints de todos os módulos (ver [03](03_Business_Server.md),
-[04](04_Workspace_Server.md), [05](05_Cloud.md), [10](10_IA.md)).
+## Related APIs
+It groups every module's endpoints (see [03](03_Business_Server.md),
+[04](04_Workspace_Server.md), [05](05_Cloud.md), [10](10_AI.md)).
 
-## Modelo de dados
-DTOs de entrada/saída desacoplados do esquema interno. Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Data model
+Request and response DTOs decoupled from the internal schema. See
+[09 — Database](09_Database.md).
 
 ## Interface
-Documentação OpenAPI + consola de testes. Ver [17 — UI/UX](17_UI_UX.md).
+OpenAPI documentation plus a test console. See [17 — UI/UX](17_UI_UX.md).
 
-## Segurança
-Tokens, rate limiting, validação estrita, auditoria. Ver [14 — Segurança](14_Seguranca.md).
+## Security
+Tokens, rate limiting, strict validation, auditing. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-MVP: núcleo REST + auth. V1+: WebSocket, webhooks, gRPC. Ver [16 — Roadmap](16_Roadmap.md).
+MVP: the REST core plus auth. V1 onwards: WebSocket, webhooks, gRPC. See
+[16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- SDKs oficiais para clientes e módulos.
-- GraphQL como camada de consulta agregada.
+## Future improvements
+- Official SDKs for clients and modules.
+- GraphQL as an aggregated query layer.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

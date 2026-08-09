@@ -1,50 +1,53 @@
 # Roadmap
 
-## Visão geral
-O Pocketme evolui em quatro etapas: **MVP → V1 → V2 → V3 Enterprise**. Cada etapa
-acrescenta valor mantendo os princípios *offline-first*, *modular* e *IA local*.
+## Overview
+Pocketme evolves in four stages: **MVP → V1 → V2 → V3 Enterprise**. Each stage
+adds value while keeping the *offline-first*, *modular* and *local AI*
+principles.
 
-## MVP — Núcleo
-Inclui o núcleo **Pocketme (open-source)** e os primeiros módulos
-**Business (pago)**. Ver [21 — Edições](21_Edicoes.md).
+## MVP — the core
+Covers the **Pocketme (open-source)** core and the first **Business (paid)**
+modules. See [21 — Editions](21_Editions.md).
 
-- **Personal (OSS)**: [Workspace Server](04_Workspace_Server.md) (Chat/mensagens,
-  Notas/Wiki, Tarefas), [IA local](10_IA.md) + automações pessoais, self-hosting.
-- **Business (pago)**: [Business Server](03_Business_Server.md) — POS, Stock,
-  Clientes, Faturação.
-- [API](08_API.md) REST + [Segurança](14_Seguranca.md) base (auth, RBAC, auditoria).
-- Cliente [Desktop](07_Desktop.md).
-- [Base de Dados](09_Base_de_Dados.md) relacional + ficheiros.
+- **Personal (open-source)**: the [Workspace Server](04_Workspace_Server.md)
+  (chat and messaging, files, services), self-hosting.
+- **Business (paid)**: the [Business Server](03_Business_Server.md) — POS,
+  stock, customers, invoicing.
+- A REST [API](08_API.md) plus base [security](14_Security.md) (auth, RBAC,
+  auditing).
+- The [Desktop](07_Desktop.md) client.
+- A relational [database](09_Database.md) plus files.
 
-## V1 — Plataforma PME completa
-- Compras, Fornecedores, Inventário, Relatórios.
-- Workspace: Tickets, Calendário, Password Vault, Emails.
-- Cliente [Mobile](06_Mobile.md).
-- [IA](10_IA.md) v1: chat, pesquisa semântica ([RAG](11_RAG.md)), resumos.
-- [Cloud](05_Cloud.md): backup + licenciamento.
+## V1 — a complete platform for small companies
+- Purchasing, Suppliers, Inventory, Reports.
+- Workspace: Tickets, Calendar, Password Vault, Email.
+- The [Mobile](06_Mobile.md) client.
+- [AI](10_AI.md) v1: chat, semantic search ([RAG](11_RAG.md)), summaries.
+- [Cloud](05_Cloud.md): backup and licensing.
 
-## V2 — IA avançada e ecossistema
-- IA: SQL natural + primeiros [Agentes](12_Agentes.md).
-- [Marketplace](13_Marketplace.md) com módulos oficiais.
-- Cloud: sincronização multi-instância.
+## V2 — advanced AI and the ecosystem
+- AI: natural SQL plus the first [Agents](12_Agents.md).
+- A [Marketplace](13_Marketplace.md) with official modules.
+- Cloud: multi-instance synchronisation.
 
 ## V3 — Enterprise
-- Multi-instância e federação entre filiais.
-- Marketplace de terceiros e monetização.
-- Agentes agendados, SSO, alta disponibilidade, SLA.
+- Multi-instance operation and federation between branches.
+- A third-party Marketplace and monetisation.
+- Scheduled agents, SSO, high availability, SLAs.
 
-## Requisitos não funcionais transversais
-- Cada etapa entregável e utilizável de forma autónoma.
-- Retrocompatibilidade da [API](08_API.md).
+## Cross-cutting non-functional requirements
+- Every stage is deliverable and usable on its own.
+- Backwards compatibility of the [API](08_API.md).
 
-## Fluxos / Casos de uso / Interface
-Ver [18 — Fluxos](18_Fluxos.md) e [17 — UI/UX](17_UI_UX.md).
+## Flows / Use cases / Interface
+See [18 — Flows](18_Flows.md) and [17 — UI/UX](17_UI_UX.md).
 
-## Permissões / APIs / Modelo de dados / Segurança
-Ver [14 — Segurança](14_Seguranca.md), [08 — API](08_API.md), [09 — Base de Dados](09_Base_de_Dados.md).
+## Permissions / APIs / Data model / Security
+See [14 — Security](14_Security.md), [08 — API](08_API.md) and
+[09 — Database](09_Database.md).
 
-## Melhorias futuras
-Recolhidas continuamente no [20 — Backlog](20_Backlog.md).
+## Future improvements
+Collected continuously in the [20 — Backlog](20_Backlog.md).
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

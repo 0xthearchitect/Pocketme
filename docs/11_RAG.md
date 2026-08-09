@@ -1,89 +1,95 @@
 # RAG
 
-## Visão geral
-O **RAG** (Retrieval-Augmented Generation) é o mecanismo que dá à [IA](10_IA.md)
-respostas fundamentadas nos dados reais do cliente. Indexa conteúdo (wiki,
-documentos, tickets, registos de negócio) em embeddings e recupera os trechos
-mais relevantes para cada pergunta — tudo localmente.
+## Overview
+**RAG** (retrieval-augmented generation) is the mechanism that grounds the
+[AI](10_AI.md)'s answers in the customer's real data. It indexes content
+(documentation, files, tickets, business records) as embeddings and retrieves
+the most relevant passages for each question — all locally.
+
+> **Status:** planned, alongside the rest of the [AI](10_AI.md) layer.
 
 ## Pipeline
-1. **Ingestão** — extrair texto de documentos, wiki, mensagens, registos.
-2. **Chunking** — dividir em fragmentos com metadados e permissões.
-3. **Embeddings** — gerar vetores com modelo local (Ollama).
-4. **Indexação** — guardar no índice vetorial ([09 — Base de Dados](09_Base_de_Dados.md)).
-5. **Recuperação** — pesquisa por similaridade filtrada por permissões.
-6. **Geração** — o modelo responde citando as fontes recuperadas.
+1. **Ingestion** — extract text from documents, files, messages and records.
+2. **Chunking** — split into fragments carrying metadata and permissions.
+3. **Embeddings** — generate vectors with a local model (Ollama).
+4. **Indexing** — store in the vector index ([09 — Database](09_Database.md)).
+5. **Retrieval** — similarity search filtered by permissions.
+6. **Generation** — the model answers, citing the retrieved sources.
 
-## Requisitos funcionais
-- Indexar múltiplas fontes de conteúdo.
-- Reindexar de forma incremental ao alterar dados.
-- Filtrar resultados pelas permissões do utilizador.
-- Devolver respostas com citações rastreáveis.
+## Functional requirements
+- Index several content sources.
+- Reindex incrementally as data changes.
+- Filter results by the user's permissions.
+- Return answers with traceable citations.
 
-## Requisitos não funcionais
-- Processamento totalmente local (privacidade).
-- Indexação incremental eficiente.
-- Recuperação de baixa latência.
+## Non-functional requirements
+- Entirely local processing (privacy).
+- Efficient incremental indexing.
+- Low-latency retrieval.
 
-## Trade-off: E2EE vs. indexação de conteúdo
-As mensagens do [Workspace Server](04_Workspace_Server.md) são **cifradas
-ponta-a-ponta (E2EE)** para resistir a MITM na rede local (ver
-[14 — Segurança](14_Seguranca.md#comunicação-segura-na-rede-local-anti-mitm)).
-Isso significa que **o servidor local não consegue ler o texto** — logo, não o
-pode indexar nem gerar embeddings a partir dele. Há uma tensão direta entre a
-garantia de E2EE e a capacidade de pesquisa/IA sobre mensagens.
+## Trade-off: end-to-end encryption versus indexing content
+The [Workspace Server](04_Workspace_Server.md)'s messages are **end-to-end
+encrypted** to resist interception on the local network (see
+[14 — Security](14_Security.md#secure-communication-on-the-local-network-anti-mitm)).
+That means **the local server cannot read the text**, and so cannot index it or
+generate embeddings from it. There is a direct tension between the end-to-end
+guarantee and the ability to search or reason over messages.
 
-### Opções
-1. **Indexação no cliente (recomendada para E2EE)** — o conteúdo é decifrado no
-   dispositivo do utilizador, onde os embeddings/índice são gerados e guardados
-   **cifrados** (índice por-utilizador/por-dispositivo). O servidor nunca vê o
-   texto em claro. Custo: índice não partilhado entre utilizadores; reindexação
-   por dispositivo.
-2. **Indexação no servidor (sem E2EE nesse conteúdo)** — aplica-se apenas a
-   conteúdo **não** E2EE (wiki, documentação, registos de negócio), onde o
-   servidor é legitimamente detentor dos dados. Mais simples e partilhável, mas
-   inadequado para mensagens privadas.
+### Options
+1. **Client-side indexing (recommended with end-to-end encryption)** — content is
+   decrypted on the user's device, where embeddings and the index are generated
+   and stored **encrypted**, per user and per device. The server never sees
+   plaintext. The cost: the index isn't shared between users, and reindexing
+   happens per device.
+2. **Server-side indexing (no end-to-end encryption for that content)** — applies
+   only to content that isn't end-to-end encrypted (documentation, business
+   records), where the server legitimately holds the data. Simpler and
+   shareable, but unsuitable for private messages.
 
-### Regra
-- **Conteúdo E2EE (mensagens diretas/privadas)** → **só indexação no cliente**.
-- **Conteúdo não-E2EE (wiki, docs, negócio)** → indexação no servidor, filtrada
-  por [permissões](14_Seguranca.md).
-- O índice E2EE herda a proteção das mensagens: cifrado em repouso e nunca
-  exposto a outro utilizador ou a um MITM.
+### Rule
+- **Encrypted content (direct and private messages)** → **client-side indexing
+  only**.
+- **Non-encrypted content (documentation, business records)** → server-side
+  indexing, filtered by [permissions](14_Security.md).
+- The encrypted index inherits the messages' protection: encrypted at rest and
+  never exposed to another user or to an interceptor.
 
-## Casos de uso
-- Responder a "onde está a política de devoluções?" com citação da wiki.
-- Contextualizar um resumo com documentos relacionados.
+## Use cases
+- Answering "where is the returns policy?" with a citation.
+- Contextualising a summary with related documents.
 
-## Fluxos
-Alteração de conteúdo → reindexação → disponível para pesquisa/geração.
-Ver [18 — Fluxos](18_Fluxos.md).
+## Flows
+Content changes → reindexing → available for search and generation. See
+[18 — Flows](18_Flows.md).
 
-## Permissões
-Filtragem por ACL antes da recuperação: o utilizador só "vê" o que pode aceder.
-Ver [14 — Segurança](14_Seguranca.md).
+## Permissions
+ACL filtering before retrieval: a user only "sees" what they may access. See
+[14 — Security](14_Security.md).
 
-## APIs relacionadas
-`/ai/search`, `/ai/index`. Ver [08 — API](08_API.md).
+## Related APIs
+`/ai/search`, `/ai/index`. See [08 — API](08_API.md).
 
-## Modelo de dados
-Fragmentos, embeddings, metadados de origem e ACL. Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Data model
+Fragments, embeddings, source metadata and ACLs. See
+[09 — Database](09_Database.md).
 
 ## Interface
-Resultados com fontes citadas na UI de [IA](10_IA.md). Ver [17 — UI/UX](17_UI_UX.md).
+Results with cited sources in the [AI](10_AI.md) UI. See
+[17 — UI/UX](17_UI_UX.md).
 
-## Segurança
-Isolamento de dados por permissões na recuperação. Ver [14 — Segurança](14_Seguranca.md).
+## Security
+Data isolation by permissions at retrieval time. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-V1: ingestão + pesquisa semântica. V2: reindexação incremental e citações.
-Ver [16 — Roadmap](16_Roadmap.md).
+V1: ingestion and semantic search. V2: incremental reindexing and citations.
+See [16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- Reranking e recuperação híbrida (léxica + vetorial).
-- Grafo de conhecimento sobre entidades do negócio.
-- Modelos de embedding executáveis no cliente para indexar conteúdo E2EE sem
-  sobrecarregar dispositivos modestos.
+## Future improvements
+- Reranking and hybrid (lexical plus vector) retrieval.
+- A knowledge graph over the business's entities.
+- Embedding models runnable on the client, so encrypted content can be indexed
+  without overloading modest devices.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

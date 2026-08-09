@@ -1,56 +1,60 @@
 # UI/UX
 
-## Visão geral
-A experiência do Pocketme deve fazer sentir uma plataforma única, apesar de
-modular. Prioriza clareza operacional (POS rápido, back-office denso),
-consistência entre clientes — hoje só o [Desktop](07_Desktop.md); a mesma
-linguagem visual deve estender-se a [Mobile](06_Mobile.md) e a um cliente Web
-quando existirem — e um estado offline sempre visível e confiável.
+## Overview
+Pocketme's experience should feel like one platform despite being modular. It
+prioritises operational clarity (a fast POS, a dense back office), consistency
+across clients — today only the [Desktop](07_Desktop.md) one, with the same
+visual language extending to [Mobile](06_Mobile.md) and a web client when they
+exist — and an offline state that is always visible and trustworthy.
 
-## Princípios de design
-- **Consistência** — mesma linguagem visual em todos os módulos e clientes.
-- **Offline visível** — o utilizador sabe sempre o estado de sincronização.
-- **Eficiência** — atalhos, poucos cliques nas tarefas frequentes.
-- **Acessibilidade** — contraste, teclado, tamanhos adaptáveis.
-- **IA embebida** — assistente disponível no contexto de cada módulo.
+## Design principles
+- **Consistency** — the same visual language across every module and client.
+- **Visible offline state** — the user always knows the sync status.
+- **Efficiency** — shortcuts, and few clicks for frequent tasks.
+- **Accessibility** — contrast, keyboard use, adaptable sizes.
+- **Embedded AI** — the assistant available in each module's context.
 
-## Requisitos funcionais
-- Navegação unificada entre módulos ativos.
-- Indicador de estado offline/sincronização.
-- Temas claro/escuro.
+## Functional requirements
+- Unified navigation between active modules.
+- An offline and synchronisation status indicator.
+- Light and dark themes.
 
-## Requisitos não funcionais
-- UI responsiva e performante.
-- Adaptação a toque (Mobile) e a densidade (Desktop).
+## Non-functional requirements
+- A responsive, performant UI.
+- Adapted to touch (Mobile) and to density (Desktop).
 
-## Casos de uso
-- Operador conclui uma venda em poucos toques no POS.
-- Utilizador alterna entre chat e tarefas sem perder contexto.
+## Use cases
+- An operator completes a sale in a few taps at the POS.
+- A user moves between chat and files without losing context.
 
-## Fluxos
-Padrões de navegação e estados de erro/offline. Ver [18 — Fluxos](18_Fluxos.md).
+## Flows
+Navigation patterns and error/offline states. See [18 — Flows](18_Flows.md).
 
-## Permissões
-A UI adapta-se ao RBAC: mostra apenas o permitido. Ver [14 — Segurança](14_Seguranca.md).
+## Permissions
+The UI adapts to RBAC, showing only what's permitted. See
+[14 — Security](14_Security.md).
 
-## APIs relacionadas
-Consome a [API](08_API.md); sem lógica de negócio no cliente.
+## Related APIs
+It consumes the [API](08_API.md); no business logic lives in the client.
 
-## Modelo de dados
-N/A (camada de apresentação). Estado local para offline. Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Data model
+N/A (a presentation layer). Local state for offline use. See
+[09 — Database](09_Database.md).
 
 ## Interface
-Design system partilhado (componentes, tokens, ícones).
+A shared design system (components, tokens, icons).
 
-## Segurança
-Não expõe dados fora do âmbito; sessão e bloqueio visíveis. Ver [14 — Segurança](14_Seguranca.md).
+## Security
+It never exposes data outside scope; the session and lock are visible. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-MVP: design system + Desktop. V1: Mobile + temas. Ver [16 — Roadmap](16_Roadmap.md).
+MVP: the design system plus Desktop. V1: Mobile plus themes. See
+[16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- Personalização de dashboards por utilizador.
-- Comandos em linguagem natural na UI.
+## Future improvements
+- Per-user dashboard customisation.
+- Natural-language commands in the UI.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

@@ -1,16 +1,18 @@
-# Diagramas
+# Diagrams
 
-Repositório de diagramas do Projeto Pocketme. Guardar aqui C4, UML, ERD,
-fluxogramas e diagramas de arquitetura que apoiam a documentação em
-[../docs](../docs/README.md).
+The Pocketme project's diagram repository. C4, UML, ERD, flowcharts and
+architecture diagrams supporting the documentation in
+[../docs](../docs/README.md) belong here.
 
-## Diagramas previstos
-- **Contexto (C4 nível 1)** — Pocketme e atores externos. Apoia [02 — Arquitetura](../docs/02_Arquitetura.md).
-- **Contentores (C4 nível 2)** — Business/Workspace/Cloud, clientes, IA.
-- **ERD** — modelo de dados. Apoia [09 — Base de Dados](../docs/09_Base_de_Dados.md).
-- **Sequência** — fluxos de [18 — Fluxos](../docs/18_Fluxos.md) (venda, sync, IA).
-- **Pipeline RAG** — apoia [11 — RAG](../docs/11_RAG.md).
+## Planned diagrams
+- **Context (C4 level 1)** — Pocketme and its external actors. Supports
+  [02 — Architecture](../docs/02_Architecture.md).
+- **Containers (C4 level 2)** — Business, Workspace and Cloud, clients, AI.
+- **ERD** — the data model. Supports [09 — Database](../docs/09_Database.md).
+- **Sequence** — the flows in [18 — Flows](../docs/18_Flows.md) (sale, sync, AI).
+- **RAG pipeline** — supports [11 — RAG](../docs/11_RAG.md).
 
-## Convenção
-- Preferir formatos versionáveis (ex.: Mermaid/PlantUML em texto) além das imagens exportadas.
-- Nome do ficheiro: `NN_nome.ext`, alinhado ao documento que ilustra.
+## Convention
+- Prefer versionable formats (Mermaid or PlantUML as text) alongside exported
+  images.
+- File naming: `NN_name.ext`, aligned with the document it illustrates.

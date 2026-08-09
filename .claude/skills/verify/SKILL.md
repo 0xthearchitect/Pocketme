@@ -1,13 +1,14 @@
 ---
 name: verify
-description: Verificar o Pocketme Server end-to-end — arrancar o servidor real e conduzir a API com curl.
+description: Verify the Pocketme Server end to end — start the real server and drive the API with curl.
 ---
 
-# Verificar o Pocketme Server
+# Verifying the Pocketme Server
 
-Superfície: API HTTP (`apps/server`). Não há UI ainda.
+Surface: the HTTP API (`apps/server`), plus the UI when it's worth driving a
+real browser.
 
-## Arrancar
+## Starting
 
 ```bash
 cd apps/server
@@ -15,38 +16,49 @@ POCKETME_EDITION=business POCKETME_PORT=8091 POCKETME_DB=/tmp/pocketme-e2e.db np
 curl -s http://127.0.0.1:8091/health   # {"status":"ok","edition":"business",...}
 ```
 
-Env úteis: `POCKETME_EDITION=personal|business`, `POCKETME_PORT`, `POCKETME_DB` (aceita
-`:memory:`), `POCKETME_RATE_LIMIT=off` (para sondas repetidas de login).
+Useful env vars: `POCKETME_EDITION=personal|business`, `POCKETME_PORT`,
+`POCKETME_DB` (accepts `:memory:`), `POCKETME_RATE_LIMIT=off` (for repeated
+login probes), `POCKETME_DOCKER=on` (real containers for the Services module).
 
-## Fluxo canónico
+## Canonical flow
 
-1. `POST /auth/register` `{username,password}` — só funciona com 0 utilizadores (bootstrap admin).
-2. `POST /auth/login` → `{token}`; usar `Authorization: Bearer <token>`.
-3. `POST /products` → `POST /stock/adjustments` (qty +N) → `POST /sales` `{lines:[{product_id,qty}]}`.
-4. Confirmar: `GET /stock` desceu; `GET /audit` tem `sale.create`; número `FT <ano>/<seq>`.
-5. Workspace: `POST /wiki`, `POST /chat/channels`, mensagens.
+1. `POST /auth/register` `{username,password}` — only works with 0 users
+   (admin bootstrap).
+2. `POST /auth/login` → `{token}`; use `Authorization: Bearer <token>`.
+3. Business edition: `POST /products` → `POST /stock/adjustments` (qty +N) →
+   `POST /sales` `{lines:[{product_id,qty}]}`.
+4. Check: `GET /stock` went down, `GET /audit` has `sale.create`, and the
+   document number is sequential.
+5. Personal: `POST /chat/channels` plus messages, `POST /files/upload`,
+   `POST /services`.
 
 ## UI (apps/web)
 
-A SPA é servida pelo servidor em `/` (precisa de `npm run build -w @pocketme/web`
-primeiro). Verificação GUI completa sem dependências novas — Chromium do
-sistema via CDP:
+The SPA is served at `/` **only when browser access is enabled** (it's off by
+default): `PUT /settings/web {"enabled":true}` with an admin token, after
+`npm run build -w @pocketme/web`. A full GUI check needs no new dependencies —
+the system Chromium over CDP:
 
 ```bash
 chromium --headless=new --remote-debugging-port=9333 --user-data-dir=/tmp/chrome-prof about:blank &
-cd apps/server && node e2e-ui.mjs http://127.0.0.1:8093 9333 /tmp/shots
+cd apps/server && node e2e-personal.mjs http://127.0.0.1:8091 9333 /tmp/shots
 ```
 
-O guião `apps/server/e2e-ui.mjs` conduz: bootstrap admin pela UI → indicador
-WS online → venda no POS → chat em tempo real entre 2 janelas → gating RBAC
-do cashier. Termina com `E2E-UI: PASS`.
+`apps/server/e2e-personal.mjs` drives: admin bootstrap through the UI → the
+online WS indicator → personal-only modules in the navigation → realtime chat
+between two windows. It ends with `E2E-PERSONAL: PASS`.
 
-⚠️ `pkill -f` num comando composto que contenha o padrão mata o próprio shell
-(exit 144 sem output) — usar `pkill -f '[t]sx src/main'` em chamada separada.
+⚠️ A `pkill -f` inside a compound command that contains the pattern kills the
+shell itself (exit 144 with no output) — use `pkill -f '[t]sx src/main'` in a
+separate call.
 
 ## Gotchas
 
-- Edição `personal` responde 404 nas rotas business (`/products`, `/sales`) — é o gating esperado, não um bug.
-- Rate limit do login: 30/min → 429 depois disso; desligar com `POCKETME_RATE_LIMIT=off`.
-- Sessões vivem na BD: o token sobrevive a restart do servidor (comportamento correto).
-- OpenAPI navegável em `/docs`, JSON em `/docs/json`.
+- The `personal` edition answers 404 on the business routes (`/products`,
+  `/sales`) — that's the expected gating, not a bug.
+- Login rate limit: 30/min, then 429; disable it with `POCKETME_RATE_LIMIT=off`.
+- Sessions live in the DB, so a token survives a server restart. That's correct.
+- OpenAPI is browsable at `/docs`, with JSON at `/docs/json`.
+- The Services module only uses real Docker with `POCKETME_DOCKER=on` *and* a
+  responding daemon; otherwise it runs a modelled control plane with no
+  containers.

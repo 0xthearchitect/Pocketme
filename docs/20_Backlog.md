@@ -1,55 +1,52 @@
 # Backlog
 
-## Visão geral
-Registo vivo de ideias, requisitos e melhorias ainda não priorizadas. Alimenta o
-[16 — Roadmap](16_Roadmap.md). Organizado por componente; cada item deve, quando
-priorizado, mover-se para o roadmap com a etapa correspondente.
+## Overview
+A living record of ideas, requirements and improvements not yet prioritised. It
+feeds the [16 — Roadmap](16_Roadmap.md). Organised by component; when an item is
+prioritised it should move to the roadmap under the matching stage.
 
 ## Business Server
-- Multi-armazém e transferências entre lojas.
-- Integração com periféricos (balança, gaveta, leitor).
-- Previsão de reposição assistida por [IA](10_IA.md).
+- Multi-warehouse operation and transfers between shops.
+- Integration with peripherals (scales, cash drawer, scanner).
+- Replenishment forecasting assisted by [AI](10_AI.md).
 
 ## Workspace Server
-- Automação de tarefas via [Agentes](12_Agentes.md).
-- Resumo automático de reuniões e conversas.
-- Integração de email bidirecional.
+- Task automation through [Agents](12_Agents.md).
+- Automatic summaries of meetings and conversations.
+- Two-way email integration.
 
-## IA / RAG / Agentes
-- SQL natural com validação avançada.
-- Recuperação híbrida e reranking no [RAG](11_RAG.md).
-- Biblioteca de agentes no [Marketplace](13_Marketplace.md).
+## AI / RAG / Agents
+- Natural SQL with advanced validation.
+- Hybrid retrieval and reranking in [RAG](11_RAG.md).
+- An agent library in the [Marketplace](13_Marketplace.md).
 
 ## Cloud
-- Sincronização seletiva por módulo.
-- Alta disponibilidade multi-região (Enterprise).
+- Selective synchronisation per module.
+- Multi-region high availability (Enterprise).
 
-## Segurança
-- SSO e integração com diretórios.
-- Deteção de anomalias por IA.
+## Security
+- SSO and directory integration.
+- AI-assisted anomaly detection.
 
 ## UI/UX
-- Dashboards personalizáveis.
-- Comandos em linguagem natural na interface.
+- Customisable dashboards.
+- Natural-language commands in the interface.
 
-## Plataforma
-- Barramento de eventos entre módulos.
-- SDKs oficiais e GraphQL.
-- Registo de decisões de arquitetura (ADR).
+## Platform
+- An event bus between modules.
+- Official SDKs and GraphQL.
+- A record of architecture decisions (ADR).
 
-## Services (centro de aplicações)
-- **Terraria: configuração personalizável na instalação.** Hoje o servidor arranca
-  com defaults fixos semeados em `serverconfig.txt` (mundo médio, dificuldade
-  normal, 8 jogadores, sem palavra-passe). Deixar o utilizador escolher no wizard:
-  tamanho do mundo, dificuldade (normal/expert/master/journey), máximo de
-  jogadores e palavra-passe. Implica estender o wizard genérico (só nome +
-  integrações) com campos por-app e passá-los ao `serverconfig.txt` semeado.
-- Campos de configuração por-app no wizard, de forma geral (não só Terraria).
-- Mais serviços de jogo/TCP (`network: 'game'`): Minecraft, etc.
+## Services (the app centre)
+- Per-app configuration fields in the install wizard, in a general way. The
+  first case (a game server's world settings) is already implemented, with its
+  own wizard step and a settings panel in the Game Station; the generic
+  mechanism is what remains.
+- More game and raw-TCP services (`network: 'game'`).
 
-## Processo
-- Itens priorizados passam a [16 — Roadmap](16_Roadmap.md).
-- Especificação detalhada no documento do componente respetivo.
+## Process
+- Prioritised items move to the [16 — Roadmap](16_Roadmap.md).
+- Detailed specification lives in the respective component's document.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.

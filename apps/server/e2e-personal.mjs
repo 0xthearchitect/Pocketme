@@ -1,4 +1,4 @@
-// Verificação end-to-end do núcleo Personal (open-source) via Chromium+CDP.
+// End-to-end verification of the Personal (open-source) core, via Chromium+CDP.
 // Uso: node e2e-personal.mjs <base-url> <cdp-port> <screenshot-dir>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ async function waitFor(expression, sessionId, timeoutMs = 8000) {
     if (await evaluate(expression, sessionId)) return;
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error(`timeout à espera de: ${expression}`);
+  throw new Error(`timed out waiting for: ${expression}`);
 }
 async function screenshot(name, sessionId) {
   const res = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
@@ -74,45 +74,45 @@ await evaluate(
   page,
 );
 await waitFor(`!!document.querySelector('.sidebar')`, page);
-console.log('[ok] bootstrap admin + login pela UI');
+console.log('[ok] admin bootstrap plus login through the UI');
 
-// 2. só módulos personal na navegação
+// 2. personal modules only in the navigation
 const nav = await evaluate(
   `[...document.querySelectorAll('.sidebar .nav-item')].map((b) => b.textContent.trim()).join('|')`,
   page,
 );
-console.log(`[ok] navegação: ${nav}`);
-if (/POS|Produtos|Clientes/.test(nav)) throw new Error('core Personal não devia mostrar módulos business');
-if (!/Chat/.test(nav) || !/Tarefas/.test(nav) || !/Wiki/.test(nav)) throw new Error('faltam módulos personal');
+console.log(`[ok] navigation: ${nav}`);
+if (/POS|Products|Customers/.test(nav)) throw new Error('the Personal core must not show business modules');
+if (!/Chat/.test(nav) || !/Files/.test(nav) || !/Services/.test(nav)) throw new Error('personal modules are missing');
 
 // 3. WebSocket ligado + chat em tempo real entre 2 janelas
 await waitFor(`!!document.querySelector('.status-dot.online')`, page);
-console.log('[ok] WebSocket ligado');
+console.log('[ok] WebSocket connected');
 
 const login = await fetch(`${base}/auth/login`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ username: 'samu', password: 'palavra-passe-1', device_name: 'e2e' }),
 }).then((r) => r.json());
 const authHeaders = { 'content-type': 'application/json', authorization: `Bearer ${login.token}` };
-await fetch(`${base}/chat/channels`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ name: 'geral' }) });
+await fetch(`${base}/chat/channels`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ name: 'general' }) });
 
 await evaluate(`[...document.querySelectorAll('.nav-item')].find((b) => b.textContent.trim() === 'Chat').click(); true`, page);
-await waitFor(`[...document.querySelectorAll('.nav-item')].some((b) => b.textContent.includes('geral'))`, page);
-await evaluate(`[...document.querySelectorAll('.nav-item')].find((b) => b.textContent.includes('geral')).click(); true`, page);
+await waitFor(`[...document.querySelectorAll('.nav-item')].some((b) => b.textContent.includes('general'))`, page);
+await evaluate(`[...document.querySelectorAll('.nav-item')].find((b) => b.textContent.includes('general')).click(); true`, page);
 
 const page2 = await openPage(base);
 await waitFor(`!!document.querySelector('.sidebar')`, page2);
-await waitFor(`[...document.querySelectorAll('.nav-item')].some((b) => b.textContent.includes('geral'))`, page2);
-await evaluate(`[...document.querySelectorAll('.nav-item')].find((b) => b.textContent.includes('geral')).click(); true`, page2);
+await waitFor(`[...document.querySelectorAll('.nav-item')].some((b) => b.textContent.includes('general'))`, page2);
+await evaluate(`[...document.querySelectorAll('.nav-item')].find((b) => b.textContent.includes('general')).click(); true`, page2);
 await evaluate(
   `${SET_INPUT}
-   setInput(document.querySelector('.chat-compose input'), 'Olá em tempo real — Personal!');
+   setInput(document.querySelector('.chat-compose input'), 'Hello in realtime — Personal!');
    document.querySelector('.chat-compose button').click();
    true`,
   page2,
 );
-await waitFor(`document.body.textContent.includes('Olá em tempo real — Personal!')`, page);
-console.log('[ok] mensagem chegou à outra janela via WebSocket');
+await waitFor(`document.body.textContent.includes('Hello in realtime — Personal!')`, page);
+console.log('[ok] the message reached the other window over the WebSocket');
 await screenshot('40-personal.png', page);
 
 console.log('E2E-PERSONAL: PASS');

@@ -1,80 +1,87 @@
 # Workspace Server
 
-## Visão geral
-O **Workspace Server** é o núcleo de produtividade e colaboração do Pocketme.
-Reúne comunicação, conhecimento e gestão de trabalho: chat, wiki, projetos,
-tarefas, tickets, emails, calendário, cofre de passwords e documentação. Corre
-localmente e expõe tudo pela [API](08_API.md).
+## Overview
+The **Workspace Server** is Pocketme's productivity and collaboration core. It
+brings together communication, knowledge and work management: chat, files,
+projects, tickets, email, calendar, a password vault and documentation. It runs
+locally and exposes everything through the [API](08_API.md).
 
-## Módulos
-Feitos (MVP Personal):
-- **Chat** — canais (criar/apagar/tópico geridos por quem modera), mensagens
-  em tempo real com edição e apagar (autor, ou moderação), agrupadas por
-  autor/dia, avatares, notificação nativa do SO quando a janela não está em
-  foco. Sem mensagens diretas ainda — só canais.
-- **Wiki** — base de conhecimento com páginas e ligações.
-- **Tarefas** — quadros/kanban, atribuições, prazos.
+## Modules
+Done (Personal MVP):
+- **Chat** — channels (creating, deleting and retopicking are moderator
+  actions), realtime messages with editing and deletion (by the author, or by
+  moderation), grouped by author and day, avatars, and a native OS notification
+  when the window isn't focused. No direct messages yet, only channels.
+- **Files** — the storage centre: a single tree of files and folders, a Trash by
+  soft delete, private folders with per-user and per-role sharing, and public
+  share links.
+- **Services** — the app centre: installable self-hosted apps running as real
+  containers, reached through an authenticated reverse proxy.
 
-Por fazer (roadmap V1+):
-- **Projetos** — projetos com marcos, membros e progresso.
-- **Tickets** — pedidos de suporte com estados e SLAs.
-- **Emails** — caixa de correio integrada.
-- **Calendário** — eventos, reuniões, disponibilidade.
-- **Password Vault** — cofre cifrado de credenciais partilhadas.
-- **Documentação** — ficheiros e documentos versionados.
+Removed by design: Wiki and Tasks were part of an earlier Personal MVP and were
+taken out of the core entirely, along with their permissions and tables.
 
-## Requisitos funcionais
-- Comunicar em tempo real e offline com sincronização posterior.
-- Organizar trabalho em projetos, tarefas e tickets.
-- Gerir conhecimento em wiki e documentação pesquisável.
-- Guardar credenciais de forma cifrada e partilhada por equipa.
+To do (V1 roadmap onwards):
+- **Projects** — projects with milestones, members and progress.
+- **Tickets** — support requests with states and SLAs.
+- **Email** — an integrated mailbox.
+- **Calendar** — events, meetings, availability.
+- **Password Vault** — an encrypted vault of shared credentials.
+- **Documentation** — versioned files and documents.
 
-## Requisitos não funcionais
-- Baixa latência no chat.
-- Pesquisa rápida sobre wiki, docs e mensagens (ver [RAG](11_RAG.md)).
-- Cifra forte no Password Vault.
-- **Mensagens cifradas ponta-a-ponta (E2EE) e mTLS mesmo em LAN/P2P**, para
-  resistir a interceção/MITM na rede local. Ver [14 — Segurança](14_Seguranca.md#comunicação-segura-na-rede-local-anti-mitm).
+## Functional requirements
+- Communicate in realtime and offline, synchronising afterwards.
+- Organise work into projects, tasks and tickets.
+- Manage knowledge in searchable documentation.
+- Store credentials encrypted and shared across a team.
 
-## Casos de uso
-- Equipa abre um projeto, cria tarefas e comunica no chat associado.
-- Cliente abre um ticket que gera notificação e SLA.
-- Documento da wiki é indexado e respondido pela [IA](10_IA.md).
+## Non-functional requirements
+- Low latency in chat.
+- Fast search over documents and messages (see [RAG](11_RAG.md)).
+- Strong encryption in the Password Vault.
+- **End-to-end encrypted messages and mTLS even on a LAN or peer-to-peer**, to
+  resist interception on the local network. See
+  [14 — Security](14_Security.md#secure-communication-on-the-local-network-anti-mitm).
 
-## Fluxos
-Ticket → tarefa → projeto → documentação. Ver [18 — Fluxos](18_Fluxos.md).
+## Use cases
+- A team opens a project, creates tasks and talks in the associated chat.
+- A customer opens a ticket, generating a notification and an SLA.
+- A document is indexed and answered over by the [AI](10_AI.md).
 
-## Permissões
-Papéis do núcleo (feito): `admin`, `moderator`, `member` — `manager` e
-`cashier` são conceitos do Business (`docs/03`) e não vivem aqui (ver
-[ADR-0002](adr/0002-divisao-open-core.md)). Por módulo, a permissão distingue
-usar de administrar: `chat:read`/`chat:write` (falar) vs `chat:manage`
-(criar/apagar canais, editar tópico, moderar mensagens de outros) — o
-`admin` passa por tudo. Projetos/Tickets trarão os seus próprios papéis
-(Gestor de projeto, Agente de suporte) quando existirem. Acesso ao Vault por
-grupo, quando existir. Ver [14 — Segurança](14_Seguranca.md).
+## Flows
+Ticket → task → project → documentation. See [18 — Flows](18_Flows.md).
 
-## APIs relacionadas
-`/chat`, `/wiki`, `/projects`, `/tasks`, `/tickets`, `/mail`, `/calendar`,
-`/vault`, `/docs`. Ver [08 — API](08_API.md).
+## Permissions
+Core roles (done): `admin`, `moderator`, `member`. Business-flavoured roles
+belong to the Business edition and don't live here (see
+[ADR-0002](adr/0002-open-core-split.md)). Per module, permissions separate using
+from administering: `chat:read` and `chat:write` (speaking) versus `chat:manage`
+(creating and deleting channels, editing the topic, moderating other people's
+messages) — `admin` passes everything. Projects and Tickets will bring their own
+roles when they exist, as will the Vault. See [14 — Security](14_Security.md).
 
-## Modelo de dados
-Entidades: Canal, Mensagem, PáginaWiki, Projeto, Tarefa, Ticket, Email, Evento,
-SegredoVault, Documento. Ver [09 — Base de Dados](09_Base_de_Dados.md).
+## Related APIs
+`/chat`, `/files`, `/services`, `/projects`, `/tasks`, `/tickets`, `/mail`,
+`/calendar`, `/vault`, `/docs`. See [08 — API](08_API.md).
+
+## Data model
+Entities: Channel, Message, File, Service, Project, Task, Ticket, Email, Event,
+VaultSecret, Document. See [09 — Database](09_Database.md).
 
 ## Interface
-Navegação unificada entre módulos de trabalho. Ver [17 — UI/UX](17_UI_UX.md).
+Unified navigation across the work modules. See [17 — UI/UX](17_UI_UX.md).
 
-## Segurança
-Vault com cifra dedicada e controlo de acesso granular. Ver [14 — Segurança](14_Seguranca.md).
+## Security
+A vault with dedicated encryption and granular access control. See
+[14 — Security](14_Security.md).
 
 ## Roadmap
-MVP: Chat + Tarefas + Wiki. V1+: Tickets, Calendário, Vault, Emails.
-Ver [16 — Roadmap](16_Roadmap.md).
+MVP: Chat, Files and Services. V1 onwards: Tickets, Calendar, Vault, Email.
+See [16 — Roadmap](16_Roadmap.md).
 
-## Melhorias futuras
-- Automação de tarefas por [Agentes](12_Agentes.md).
-- Resumo automático de conversas e reuniões.
+## Future improvements
+- Task automation through [Agents](12_Agents.md).
+- Automatic summaries of conversations and meetings.
 
-## Notas
-Este documento faz parte da documentação mestre do Projeto Pocketme.
+## Notes
+This document is part of the Pocketme master documentation.
