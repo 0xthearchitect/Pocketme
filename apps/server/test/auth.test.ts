@@ -125,7 +125,7 @@ describe('auth', () => {
     });
     expect(change.statusCode).toBe(200);
 
-    // O outro dispositivo (A) foi desligado; o que mudou a password (B) fica.
+    // The other device (A) was signed out; the one that changed the password (B) stays.
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(tokenA) })).statusCode).toBe(401);
     expect((await app.inject({ method: 'GET', url: '/auth/me', headers: auth(tokenB) })).statusCode).toBe(200);
   });

@@ -6,8 +6,8 @@
  * chunk, which the browser bundle never loads.
  *
  * The matching permissions live in
- * apps/desktop/src-tauri/capabilities/default.json; sem elas estas chamadas
- * falham em runtime.
+ * apps/desktop/src-tauri/capabilities/default.json; without them these calls
+ * fail at runtime.
  */
 
 /** True only inside the Tauri webview (not to be confused with needsServerUrl). */
@@ -21,7 +21,7 @@ export async function hideWindow(): Promise<void> {
   await (await appWindow()).hide();
 }
 
-/** Fixa (ou solta) a janela por cima das outras. */
+/** Pins (or unpins) the window above the others. */
 export async function setAlwaysOnTop(value: boolean): Promise<void> {
   if (!isTauri()) return;
   await (await appWindow()).setAlwaysOnTop(value);
@@ -47,8 +47,8 @@ export async function setWindowSize(size: WindowSize): Promise<void> {
 }
 
 /**
- * Inicia o redimensionamento a partir do canto inferior-direito. Sem
- * decorations the window manager offers no reliable resize borders, so the
+ * Starts a resize from the bottom-right corner. With no window decorations
+ * the window manager offers no reliable resize borders, so the
  * pocket draws a grip of its own.
  */
 export async function startResizeDragging(): Promise<void> {
@@ -58,8 +58,8 @@ export async function startResizeDragging(): Promise<void> {
 
 /**
  * Requests the system notification permission. Called once after
- * login chega: o SO lembra-se da resposta entre arranques, e pedir de novo a
- * anyone who already answered it does nothing.
+ * login is enough: the OS remembers the answer across restarts, and asking
+ * again does nothing for anyone who already answered.
  */
 export async function requestNotificationPermission(): Promise<void> {
   if (!isTauri()) return;
@@ -82,7 +82,7 @@ export async function notify(title: string, body: string): Promise<void> {
 /**
  * Opens a URL in the system's default browser rather than the pocket's webview.
  * On the desktop this uses the shell plugin (permission shell:allow-open in
- * capabilities/default.json); no browser cai para window.open.
+ * capabilities/default.json); in a browser it falls back to window.open.
  */
 export async function openExternal(url: string): Promise<void> {
   if (!isTauri()) {
@@ -95,8 +95,8 @@ export async function openExternal(url: string): Promise<void> {
 
 /**
  * Trusts (or untrusts) Pocketme's local CA in the browser's trust store for the
- * utilizador — para as apps HTTPS (Vaultwarden) abrirem sem aviso de certificado.
- * Corre o comando de trust por SO (comando Rust). Devolve a mensagem de resultado
+ * current user, so HTTPS apps open with no certificate warning. Runs the
+ * per-OS trust command on the Rust side and returns the result message
  * (such as "restart your browser") and throws on failure. Meaningless outside
  * Tauri.
  */

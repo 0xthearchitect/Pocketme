@@ -40,10 +40,10 @@ function resetStalePanes(): void {
 }
 resetStalePanes();
 
-/** Largura da sidebar em modo rail. */
+/** Sidebar width in rail mode. */
 const RAIL_WIDTH = 72;
 /** Below this there's no room for text and the panel becomes an icon rail.
-    Tem de casar com a container query de shell-pocket.css. */
+    Must match the container query in shell-pocket.css. */
 const RAIL_THRESHOLD = 192;
 const DEFAULT_SIDEBAR_WIDTH = 360;
 /** Gap between the sidebar and the cards. */
@@ -85,15 +85,15 @@ const readPane = (key: string): PaneSize | null => {
 };
 
 /**
- * Shell do cliente desktop: o widget compacto que vive na bandeja
- * and, beside it, the open module's cards
+ * Desktop client shell: the compact widget that lives in the tray and, beside
+ * it, the open module's cards
  * (pocketme_content_dashboard.png).
  *
  * The sidebar and the cards are the *same* window, which is what keeps them
  * together. Two windows wouldn't do: on Wayland an application can neither know
  * nor set its own window positions, so it could never keep them joined. The
  * window is just the sidebar with no module open, and grows rightwards
- * quando abres um.
+ * when one opens.
  */
 export function PocketShell({ session, me }: { session: AtlasSession; me: Me }): JSX.Element {
   const { nav, navigate, badgeFor } = session;
@@ -115,7 +115,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
    * window by itself — Files' properties panel, Chat's info panel — and that
    * transient size is *not* a user choice: saved, the module would reopen
    * stretched with
-   * uma zona morta onde o painel esteve. Ver desk-grip / PocketFrame. */
+   * a dead strip where the panel used to be. See desk-grip / PocketFrame. */
   const draggingRef = useRef(false);
 
   // Always-on-top belongs to the system, not the DOM: reapply on each start.
@@ -145,7 +145,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
       const key = openRef.current;
       clearTimeout(timer);
       if (key) {
-        // Sem drag do utilizador, este resize veio de uma vista a esticar-se
+        // With no user drag, this resize came from a view stretching itself
         // for a panel, so it isn't the module's width and isn't stored.
         if (!draggingRef.current) return;
         const pane = { width: Math.max(240, width - sidebarRef.current - GAP), height };
@@ -210,12 +210,12 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
     void applyWindowSize(sidebarWidth, paneFor(key));
   };
 
-  /** Clicar no painel aberto fecha-o — o mesmo gesto liga e desliga. */
+  /** Clicking the open pane closes it — one gesture toggles both ways. */
   const togglePane = (key: string): void => (openKey === key ? closePane() : openPane(key));
 
   // Navigation requests from inside a view, such as the dashboard's services
   // card opening the Services app at that service. openPane changes on
-  // cada render; um ref garante que o listener (registado uma vez) usa o atual.
+  // every render, so a ref keeps the once-registered listener on the current one.
   const openPaneRef = useRef(openPane);
   openPaneRef.current = openPane;
   useEffect(() => onNavigateRequest((req) => openPaneRef.current(req.view, req.focusId)), []);
@@ -227,7 +227,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
     },
   );
 
-  // Encolher/expandir a sidebar encolhe a janela na mesma medida.
+  // Collapsing or expanding the sidebar resizes the window by the same amount.
   const toggleRail = (): void => {
     const next = rail ? Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT_SIDEBAR_WIDTH : RAIL_WIDTH;
     if (!rail) localStorage.setItem(WIDTH_KEY, String(sidebarWidth));

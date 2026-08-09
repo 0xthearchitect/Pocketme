@@ -246,10 +246,9 @@ function sendFile(
 }
 
 /**
- * Junta um caminho relativo a uma raiz e garante que NÃO escapa dela — a defesa
- * contra path traversal (`../../etc/passwd`, caminhos absolutos). path.resolve
- * colapsa os `..`; depois exige-se que o resultado seja a raiz ou fique dentro
- * dela. Devolve null se escapa. Usado em todas as rotas da view "Services".
+ * Joins a relative path to a root and guarantees it cannot escape — the defence
+ * against path traversal (`../../etc/passwd`, absolute paths). Returns null when
+ * it escapes. Used by every route of the "Services" view.
  */
 function safeJoin(root: string, rel: string): string | null {
   const target = path.resolve(root, rel);
@@ -277,7 +276,7 @@ function folderSize(dir: string): number {
       try {
         total += fs.statSync(full).size;
       } catch {
-        /* corrida: sumiu entre o readdir e o stat — ignora */
+        /* race: it vanished between the readdir and the stat — ignore */
       }
     }
   }
@@ -325,7 +324,7 @@ function serviceEntries(dir: string): { name: string; kind: 'file' | 'folder'; s
         modified: st.mtime.toISOString(),
       });
     } catch {
-      /* corrida: o ficheiro sumiu entre o readdir e o stat — ignora */
+      /* race: the file vanished between the readdir and the stat — ignore */
     }
   }
   out.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'folder' ? -1 : 1));
@@ -341,8 +340,8 @@ const fieldValue = (fields: import('@fastify/multipart').MultipartFields, name: 
   return typeof f.value === 'string' ? f.value : undefined;
 };
 
-// Prazos aceites para um link de quick-share, em horas: 1h / 1 dia / 7 dias /
-// Validated in the POST route as a union of literals; the UI offers only these.
+// Accepted lifetimes for a quick-share link, in hours. Validated in the POST
+// route as a union of literals; the UI offers only these.
 
 /** Base URL of a public quick-share, from the point of view of someone *on the
  * network* rather than the owner: the owner reaches the server on loopback, so
@@ -595,8 +594,8 @@ export const filesModule: AtlasModule = {
         preHandler: requirePermission('files:write'),
       },
       async (req, reply) => {
-        // Teto de bytes deste upload = o menor entre o limite por-ficheiro e o
-        // and what's left of the personal quota. Either may be null (unlimited),
+        // Byte ceiling for this upload: the smaller of the per-file limit and
+        // what's left of the personal quota. Either may be null (unlimited),
         // in which case only the global disk quota stops it. The personal quota
         // is a snapshot of what this owner already uses.
         const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
@@ -640,9 +639,10 @@ export const filesModule: AtlasModule = {
         const diskName = newId();
         const dest = path.join(dir, diskName);
 
-        // Streaming socket→disco. Se o teto for ultrapassado o busboy trunca
-        // (throwFileSizeLimit:false) e marca `truncated` — apagamos o parcial e
-        // distinguimos 413 (teto por ficheiro) de 507 (quota) pelo que bateu.
+        // Streams socket→disk. Past the ceiling busboy truncates
+        // (throwFileSizeLimit:false) and marks `truncated`, so the partial file
+        // is unlinked and the response is 413 (per-file cap) or 507 (quota)
+        // depending on which bound was binding.
         await pipeline(data.file, fs.createWriteStream(dest));
         if (data.file.truncated) {
           await fs.promises.unlink(dest).catch(() => {});
@@ -1067,12 +1067,12 @@ export const filesModule: AtlasModule = {
 
     // ── "Services" view: each service's shared folder ────────────────────────
     //
-    // Backed pelo sistema de ficheiros real (data/services/<id>, a mesma pasta
-    // mounted into the service's container, *not* the files table. It's a
+    // Backed by the real filesystem (data/services/<id>, the same folder
+    // mounted into the service's container), *not* the files table. It's a
     // browser over that folder: dropping a file here drops it inside the app.
     // No Trash and no per-user sharing (those belong to the Files tree) — it's a
     // service-level shared folder, visible to anyone with files:read.
-    // Todos os caminhos passam por safeJoin (defesa contra path traversal).
+    // Every path goes through safeJoin, the path-traversal defence.
 
     r.get(
       '/files/services',
@@ -1139,7 +1139,7 @@ export const filesModule: AtlasModule = {
           });
         };
 
-        // Uma pasta desce compactada em .zip, como no explorador normal.
+        // A folder comes down zipped, as in the normal explorer.
         if (stat.isDirectory()) {
           const files = collectDirFiles(target, '');
           if (files.length === 0) return reply.code(400).send({ error: 'Folder is empty' });
@@ -1264,8 +1264,8 @@ export const filesModule: AtlasModule = {
         if (!share) return reply.code(404).send({ error: 'Service share not found' });
 
         // The shared folder isn't tracked in the files table, so only the
-        // por ficheiro se aplica aqui (a quota de disco global continua no
-        // preHandler). null = ilimitado.
+        // per-file limit applies here; the global disk quota still runs in the
+        // preHandler. null means unlimited.
         const maxFile = resolveLimit(app.db, req.user!.id, req.user!.roleId, 'files.max_file_bytes');
         // fileSize always explicit (Infinity = no cap) — see the note on the
         // /files/upload: omiti-lo cairia no bodyLimit de 1 MB do Fastify.
@@ -1299,8 +1299,8 @@ export const filesModule: AtlasModule = {
         const size = fs.statSync(target).size;
 
         // owner_id is whoever uploaded, which is what stops the client
-        // auto-notificar (o mesmo truque do /files/upload normal), mesmo sem
-        // a real "owner" for this file, since it's a shared folder.
+        // from notifying itself (the same trick as the normal /files/upload),
+        // even though a shared folder has no real "owner" for this file.
         app.events.publish({
           type: 'files.file.created',
           permission: 'files:read',

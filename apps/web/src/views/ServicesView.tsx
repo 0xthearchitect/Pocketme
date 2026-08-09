@@ -81,23 +81,23 @@ interface Installed {
   author: string;
   license: string;
   website: string | null;
-  /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
+  /** Authenticated reverse-proxy path (`/services/<id>/app/`); null with no container. */
   openPath: string | null;
   /** 'web' = an HTTP app (Open goes through the proxy); 'game' = a TCP server
    *  reached at a direct host:port. See the server's `network` field. */
   network: 'web' | 'game';
   /** A web app opened at its direct URL rather than the proxy: it serves assets
    *  from the root and won't run on a sub-path. Open uses
-   *  serviceDirectUrl e o toggle reverse-proxy fica escondido. */
+   *  serviceDirectUrl and the reverse-proxy toggle is hidden. */
   directAccess: boolean;
-  /** A app exige HTTPS (Vaultwarden) — o Open abre numa janela segura da app e
-   *  only available with HTTPS enabled in Settings. */
+  /** The app requires HTTPS (Vaultwarden): Open goes through the local TLS
+   *  terminator, and is only available with HTTPS enabled in Settings. */
   requiresHttps: boolean;
   /** Reachable through Pocketme's authenticated proxy (reverse-proxy). */
   reverseProxy: boolean;
   /** Exposed directly on the LAN, with no login (public-access). */
   publicAccess: boolean;
-  /** A app suporta uma pasta partilhada com o Files (declara filesMount). */
+  /** The app supports a folder shared with Files (it declares filesMount). */
   supportsFilesShare: boolean;
   /** The folder shared with Files is enabled on this instance. */
   filesShare: boolean;
@@ -127,7 +127,7 @@ interface CatalogApp {
   version: string;
   website?: string;
   featured?: boolean;
-  /** 'game' = servidor TCP (Terraria): o wizard ganha um passo de config do mundo. */
+  /** 'game' = a TCP server (Terraria): the wizard gains a world-config step. */
   network?: 'web' | 'game';
   port?: number;
   singleton?: boolean;
@@ -155,16 +155,15 @@ interface Runtime {
 
 type Tab = 'store' | 'installed' | 'updates' | 'categories' | 'runtime';
 
-/** Estado do HTTPS local (GET /system) — para o Open das apps que o exigem. */
+/** Local HTTPS state (GET /system), for the Open button of apps that need it. */
 interface HttpsInfo {
   enabled: boolean;
   port: number;
 }
 
 // Only the real integrations, each of which actually does something in the
-// code. The decorative ones were removed: they were checkboxes with
-// Backups, Notifications, Mobile) foram removidas: eram checkboxes sem
-// nothing reading them.
+// code. The decorative ones were removed: they were checkboxes with nothing
+// reading them.
 const INTEGRATION_LABELS: Record<string, string> = {
   files: 'Files',
   dashboard: 'Dashboard',
@@ -174,7 +173,7 @@ const INTEGRATION_LABELS: Record<string, string> = {
 
 // ── Category icons (lucide, not emoji) ───────────────────────────────────────
 
-/** Ícone de cada categoria (lucide). Fallback: Boxes. */
+/** Icon for each category, falling back to Boxes. */
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
   ai: Bot,
   development: Code2,
@@ -197,14 +196,14 @@ function CategoryIcon({ id, size = 16 }: { id: string; size?: number }): JSX.Ele
   return <Icon size={size} aria-hidden />;
 }
 
-// ── Vista raiz ───────────────────────────────────────────────────────────────
+// ── Root view ────────────────────────────────────────────────────────────────
 
 export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Element {
   const [me, setMe] = useState<Me | null>(null);
   const [tab, setTab] = useState<Tab>('store');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [installed, setInstalled] = useState<Installed[]>([]);
-  // HTTPS local (para apps como o Vaultwarden que o exigem) — de GET /system.
+  // Local HTTPS, for apps like Vaultwarden that require it, from GET /system.
   const [https, setHttps] = useState<HttpsInfo>({ enabled: false, port: 8723 });
   const [query, setQuery] = useState('');
   const [storeCategory, setStoreCategory] = useState<string | null>(null);
@@ -251,9 +250,8 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
     }
   }, [focusId]);
 
-  // While something is installing or updating (a container provisioning in the
-  // plano no servidor), refresca a lista para a UI passar de installing→running
-  // sozinha, sem o utilizador ter de reabrir.
+  // While something is installing or updating, refresh the list so the UI moves
+  // from installing to running on its own, with nothing to reopen.
   useEffect(() => {
     const transitional = installed.some((s) => s.status === 'installing' || s.status === 'updating');
     if (!transitional) return;
@@ -535,9 +533,9 @@ function AppCard({
 // ── Installed ────────────────────────────────────────────────────────────────
 
 /**
- * Como abrir uma app do Services, sempre no browser do sistema. Normal (web) →
- * URL http do proxy autenticado. Exige HTTPS (Vaultwarden) → URL https do
- * terminador TLS local (o browser mostra o aviso do certificado auto-assinado
+ * How a Services app is opened, always in the system browser. A normal web app
+ * uses the authenticated proxy's http URL. One that requires HTTPS uses the
+ * local TLS terminator's https URL (the browser warns about the self-signed
  * once, since it's the owner's own machine), but only with HTTPS enabled in
  * Settings; with it off this returns `needsHttps` so the UI shows a hint instead
  * of the Open button. (Such vaults are heavy SPAs that the embedded webview
@@ -626,8 +624,8 @@ function InstalledCard({
   const [busy, setBusy] = useState(false);
   const running = svc.status === 'running';
   const transitional = svc.status === 'installing' || svc.status === 'updating';
-  // Apps que exigem HTTPS (Vaultwarden): o Open abre numa janela segura da app
-  // through the local TLS terminator, and only exists with HTTPS enabled.
+  // Apps that require HTTPS (Vaultwarden): Open goes through the local TLS
+  // terminator, and only exists with HTTPS enabled.
   const secureOpen = openHandler(svc, https);
   // Game service: instead of an HTTP Open, what matters is the TCP address to
   // paste into the client — only when running *and* exposed on the LAN.
@@ -1248,7 +1246,7 @@ function ServiceDetail({
   );
 }
 
-// ── Detalhe de uma app da loja ───────────────────────────────────────────────
+// ── Store app detail ────────────────────────────────────────────────────────
 
 function StoreDetail({
   app,
@@ -1348,7 +1346,7 @@ function InstallWizard({
   onClose: () => void;
   onInstalled: (created: Installed) => void;
 }): JSX.Element {
-  // Apps de jogo (Terraria) ganham um passo "World" para a config do mundo.
+  // Game apps (Terraria) gain a "World" step for the world configuration.
   const isGame = app.network === 'game';
   const steps = isGame ? ['Name', 'World', 'Integrations', 'Confirm'] : ['Name', 'Integrations', 'Confirm'];
   const [step, setStep] = useState(0);

@@ -44,7 +44,7 @@
 .gs-rail-item.active { border-color: var(--accent); }
 .gs-rail-name { font-size: var(--fs-sm); font-weight: 600; }
 
-/* Painel de controlo do jogo selecionado */
+/* Control panel for the selected game */
 .gs-control { display: flex; flex-direction: column; gap: var(--space-4); }
 
 .gs-hero {
@@ -75,7 +75,7 @@
 .gs-dot.err { background: var(--danger, #e5484d); }
 
 /* Sections (Join address, Server settings) as cards alongside the hero —
-   sem isto ficavam full-bleed e cruas neste painel largo. */
+   without this they were full-bleed and raw in this wide pane. */
 .gs .svc-detail-section {
   padding: var(--space-4);
   border-radius: var(--radius-md, 12px);
@@ -83,8 +83,8 @@
   border: 1px solid var(--stroke-soft);
 }
 
-/* As primitivas .svc-form foram feitas para o overlay estreito do wizard; num
-   in a wide pane they stretched across the whole width. Contained to a readable
+/* The .svc-form primitives were made for the wizard's narrow overlay, and in a
+   wide pane they stretched across the whole width. Contained to a readable
    column, with the numeric field sized to what it shows. */
 .gs .svc-form { max-width: 460px; }
 .gs .svc-form input[type='number'] { width: 96px; }

@@ -18,7 +18,7 @@ const MESSAGE_COLUMNS = `
   ru.username AS reply_to_username
 `;
 
-/** O FROM que casa com MESSAGE_COLUMNS: autor + mensagem citada + autor dela. */
+/** The FROM matching MESSAGE_COLUMNS: author + quoted message + its author. */
 const MESSAGE_FROM = `
   FROM messages m
   JOIN users u ON u.id = m.author_id
@@ -44,7 +44,7 @@ export const chatModule: AtlasModule = {
       '/chat/channels',
       { schema: { tags: ['chat'], summary: 'List channels' }, preHandler: requirePermission('chat:read') },
       async (req) =>
-        // `unread`: mensagens de OUTROS, ainda vivas, chegadas depois da minha
+        // `unread`: other people's live messages that arrived after your own
         // read mark for this channel. Timestamps are ISO and sort as text, so
         // `> ''` counts everything when the channel was never read.
         app.db

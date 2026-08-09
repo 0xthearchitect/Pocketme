@@ -89,8 +89,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
       const cookies = parseCookies(req.headers.cookie);
       const token = (typeof q === 'string' && q) || cookies[cookieName(id)] || null;
       // req.user is already resolved from the Bearer token by the global hook;
-      // in the query or cookie is the path for clients that can't send an
-      // browser do sistema que o "Open" abre).
+      // in the query or cookie is the path for clients that can't send a
+      // header, such as the system browser that "Open" launches.
       const user = req.user ?? (token ? resolveToken(app.db, token) : null);
       if (!user || !hasPermission(user, 'services:read')) {
         reply.header('content-type', 'text/html; charset=utf-8');
@@ -159,8 +159,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
         return reply.code(502).send({ error: 'The app is not responding' });
       }
 
-      // A partir daqui tomamos conta do socket cru: hijack para transmitir a
-      // response through untouched, bypassing Fastify's serialisation.
+      // From here the raw socket is ours: hijack passes the response through
+      // untouched, bypassing Fastify's serialisation.
       reply.hijack();
       const raw = reply.raw;
       const out: Record<string, string | string[]> = {};
@@ -243,8 +243,8 @@ export function registerServiceProxy(app: FastifyInstance, deps: ServiceProxyDep
 
       const upstream = new WebSocket(target, { headers });
 
-      // Mensagens do cliente antes de o upstream abrir ficam em fila — enviar
-      // num ws antes do 'open' rebenta.
+      // Client messages arriving before the upstream opens are queued: sending
+      // on a ws before 'open' throws.
       const pending: Array<{ data: WebSocket.RawData; binary: boolean }> = [];
       let upstreamOpen = false;
       client.on('message', (data, isBinary) => {

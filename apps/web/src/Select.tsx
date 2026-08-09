@@ -4,13 +4,13 @@ import { createPortal } from 'react-dom';
 
 /**
  * A themed dropdown replacing the native <select>, whose option list the OS
- * draws without following the theme. Follows the pattern
- * visual dos menus dos Files.
+ * draws without following the theme. Follows the visual pattern of the Files
+ * menus.
  *
  * The list opens in a portal positioned `fixed` from the trigger rather than
  * `absolute` in flow, so an ancestor with `overflow` can't clip it — such as the
  * Security permissions table, which scrolls horizontally.
- * Fecha ao clicar fora, ao rolar e ao carregar em Escape.
+ * Closes on an outside click, on scroll and on Escape.
  */
 export interface SelectOption {
   value: string;
@@ -59,7 +59,7 @@ export function Select({
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKey);
-    // Fechar ao rolar (a lista fixa deixaria de estar colada ao gatilho).
+    // Close on scroll: the fixed list would otherwise drift off its trigger.
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {

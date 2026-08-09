@@ -7,7 +7,7 @@ export type { EmbeddedMigration };
 
 /**
  * Minimal database interface, satisfied by two drivers:
- * - better-sqlite3 em Node (dev, testes, servidor standalone);
+ * - better-sqlite3 under Node (dev, tests, the standalone server);
  * - bun:sqlite in the compiled sidecar binary, where better-sqlite3
  *   doesn't work there (it aborts silently when opening the DB).
  */

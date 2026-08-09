@@ -13,8 +13,8 @@ import { DeskCard } from '../shell/desk/DeskCard';
  * permissions, limits, sessions) in one panel. Per-role baselines, the audit log
  * and the summary are secondary.
  *
- * Tudo por baixo segue "base por papel → override por utilizador": o RBAC
- * manda pelo papel e um override ajusta a pessoa. Ver core/routes/security.ts.
+ * Everything below follows "role baseline → per-user override": RBAC decides
+ * by role and an override adjusts one person. See core/routes/security.ts.
  */
 
 type Tab = 'people' | 'roles' | 'audit' | 'overview';
@@ -128,7 +128,7 @@ interface AuditRow {
   entity_id: string | null;
 }
 
-// ── Pessoas: a lista + o painel de controlo por utilizador ───────────────────
+// ── People: the list plus the per-user control panel ─────────────────────────
 
 function PeopleTab({
   me,
@@ -384,7 +384,7 @@ function UserControl({
       {error && <p className="error-text" role="alert">{error}</p>}
       {flash && <p className="sec-flash">{flash}</p>}
 
-      {/* Papel */}
+      {/* Role */}
       <section className="sec-section">
         <div className="sec-section-head"><h3>Role</h3></div>
         {isSelf ? (
@@ -591,7 +591,7 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
 
   // One button for everything: the matrix and every role's limits are already
   // edited in place in their own cells, so there's no sense in asking to
-  // escolher outra vez qual papel guardar.
+  // pick again which role to save.
   const saveAll = async (): Promise<void> => {
     setError('');
     try {

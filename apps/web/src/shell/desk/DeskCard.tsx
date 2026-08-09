@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
  * A floating card beside the sidebar.
  *
  * No chrome: no title bar, no buttons, no drag of its own. It's the same
- * janela da sidebar, por isso anda sempre com ela; fecha-se pelo mesmo item do
- * menu que o abriu.
+ * window as the sidebar, so it always travels with it, and closes through the
+ * same menu item that opened it.
  */
 export function DeskCard({
   title,

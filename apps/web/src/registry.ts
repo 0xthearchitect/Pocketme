@@ -43,7 +43,7 @@ export interface NavSubItem {
   label: string;
   /** The app's slug, for showing its logo (optional). */
   slug?: string;
-  /** Estado, para o ponto de cor. 'running' fica verde; ausente/parado, apagado. */
+  /** Status, for the colour dot: 'running' is green, absent or stopped is dimmed. */
   status?: string;
   onSelect: () => void;
 }

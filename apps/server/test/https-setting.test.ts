@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 
-describe('HTTPS opcional — setting', () => {
+describe('optional HTTPS setting', () => {
   it('GET /system reports httpsEnabled=false by default, plus the port', async () => {
     const app = await makeApp();
     const token = await bootstrapAdmin(app);
@@ -13,7 +13,7 @@ describe('HTTPS opcional — setting', () => {
     await app.close();
   });
 
-  it('PUT /settings/https alterna a setting sem abrir sockets TLS (refresh undefined nos testes)', async () => {
+  it('PUT /settings/https toggles the setting without opening TLS sockets', async () => {
     const app = await makeApp();
     const token = await bootstrapAdmin(app);
 
@@ -26,7 +26,7 @@ describe('HTTPS opcional — setting', () => {
     expect(on.statusCode).toBe(200);
     expect(on.json()).toMatchObject({ enabled: true, port: 8723 });
     // app.https.current stays null: buildApp defines no refresh, so the
-    // terminador nunca arranca num teste.
+    // terminator never starts in a test.
     expect(app.https.current).toBeNull();
 
     const sys = await app.inject({ method: 'GET', url: '/system', headers: auth(token) });
@@ -42,7 +42,7 @@ describe('HTTPS opcional — setting', () => {
     await app.close();
   });
 
-  it('PUT /settings/https exige o tier de admin (storage:manage)', async () => {
+  it('PUT /settings/https requires the admin tier (storage:manage)', async () => {
     const app = await makeApp();
     const adminToken = await bootstrapAdmin(app);
     const memberToken = await createUserAs(app, adminToken, 'bob', 'member');

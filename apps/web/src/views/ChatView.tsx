@@ -375,7 +375,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
   const myUsername = me?.username.toLowerCase();
 
   // Popup candidates: first the broadcasts matching the
-  // texto, depois os membros. Poucos, para caber por cima da barra de escrita.
+  // typed text, then the members. Few of them, to fit above the input bar.
   const mentionCandidates = useMemo(() => {
     if (!mention) return [] as MentionOption[];
     const q = mention.query.toLowerCase();
@@ -434,7 +434,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
             setMessages((current) =>
               current.some((m) => m.id === message.id) ? current : [...current, message],
             );
-            markRead(message.channel_id!); // estou a olhar para ele: continua lido
+            markRead(message.channel_id!); // you're looking at it: it stays read
           } else if (message.author_id !== me?.id) {
             // Arrived in another channel: add an unread (your own don't count).
             setChannels((current) =>
@@ -476,8 +476,8 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages]);
 
-  // Marcar um canal como lido: limpa o badge localmente e persiste a marca no
-  // servidor (idempotente). Abrir o canal ou receber-lhe mensagem chama isto.
+  // Marks a channel read: clears the badge locally and persists the mark on the
+  // server (idempotent). Opening the channel or receiving in it calls this.
   const markRead = (id: string): void => {
     setChannels((current) => current.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
     void api('PUT', `/chat/channels/${id}/read`).catch(() => undefined);
@@ -564,7 +564,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
     }
   };
 
-  // Responder: guarda a mensagem citada e leva o cursor para a barra de escrita.
+  // Reply: stores the quoted message and moves the cursor to the input bar.
   const startReply = (message: Message): void => {
     setReplyTo(message);
     requestAnimationFrame(() => composeRef.current?.focus());
@@ -658,8 +658,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
 
   // One permission for everything structural in the chat — creating channels,
   // editing topics, deleting them, moderating others' messages. chat:write is
-  // only
-  // para falar. O admin passa por aqui na mesma: can() aceita '*'.
+  // only for talking. The admin passes either way: can() accepts '*'.
   const manage = me ? can(me, 'chat:manage') : false;
 
   return (
@@ -817,7 +816,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
                         aria-selected={index === mentionIndex}
                         className={`chat-mention-item ${index === mentionIndex ? 'active' : ''}`}
                         // mousedown rather than click: preventDefault keeps focus (and the
-                        // cursor) no input para o acceptMention o ler.
+                        // cursor) in the input, for acceptMention to read.
                         onMouseDown={(event) => {
                           event.preventDefault();
                           acceptMention(option);

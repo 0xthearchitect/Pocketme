@@ -1,5 +1,5 @@
 /* Services — the app centre. An app-store-like grid of cards,
-   detalhe e wizard em camadas por cima do painel. Segue os tokens pocketme
+   with detail and wizard layered over the pane. Follows the pocketme tokens,
    in the same visual language as the rest: opaque surfaces, wide corners and
    plenty of space. */
 
@@ -154,7 +154,7 @@
 }
 .svc-https-hint svg { color: var(--warn); }
 
-/* ---------- pill de estado ---------- */
+/* ---------- status pill ---------- */
 .svc-pill {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: var(--fs-xs); font-weight: 600;
@@ -287,7 +287,7 @@
 
 .svc-detail-section h3 { margin: 0 0 var(--space-2); font-size: var(--fs-md); }
 
-/* ---------- config de servidor de jogo (Terraria) ---------- */
+/* ---------- game server config (Terraria) ---------- */
 .svc-form { display: flex; flex-direction: column; gap: var(--space-3); }
 /* Segmented group (world size, difficulty) — a row of buttons. */
 .svc-seg { display: flex; flex-wrap: wrap; gap: 6px; }

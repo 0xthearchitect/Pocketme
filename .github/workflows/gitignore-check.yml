@@ -14,7 +14,7 @@ jobs:
 
       - name: Check that nothing sensitive was committed
         run: |
-          patterns='\.env$|\.db$|\.db-journal$|\.db-wal$|\.db-shm$|(^|/)node_modules/|(^|/)dist/|(^|/)coverage/|apps/desktop/src-tauri/target/|apps/desktop/src-tauri/binaries/'
+          patterns='\.env$|\.db$|\.db-journal$|\.db-wal$|\.db-shm$|(^|/)node_modules/|(^|/)dist/|(^|/)coverage/|(^|/)data/|(^|/)\.claude/|^CLAUDE\.md$|apps/desktop/src-tauri/target/|apps/desktop/src-tauri/binaries/|apps/desktop/src-tauri/gen/'
           matches=$(git ls-files | grep -E "$patterns" || true)
           if [ -n "$matches" ]; then
             echo "::error::Files that should be gitignored were committed:"

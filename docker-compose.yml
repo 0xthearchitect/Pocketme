@@ -13,9 +13,9 @@ services:
     volumes:
       # Source mounted from the host for hot reload.
       - .:/app
-      # node_modules ficam em volumes nomeados, nunca vindos do bind mount —
+      # node_modules live in named volumes, never from the bind mount:
       # better-sqlite3 has native binaries compiled inside the container
-      # (Linux/glibc); se o node_modules do host (ex. macOS, ou outra glibc)
+      # (Linux/glibc), and a host node_modules (macOS, or another glibc)
       # overwrote the container's, loading the native binary would fail.
       - node_modules_root:/app/node_modules
       - node_modules_server:/app/apps/server/node_modules

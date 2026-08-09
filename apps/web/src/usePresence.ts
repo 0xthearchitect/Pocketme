@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import { realtime } from './ws';
 
-/** Conjunto de utilizadores online, semeado por /presence e mantido pelos
- * eventos presence.changed em tempo real. */
+/** The set of online users, seeded by /presence and kept up to date by
+ * realtime presence.changed events. */
 export function usePresence(): Set<string> {
   const [online, setOnline] = useState<Set<string>>(new Set());
 

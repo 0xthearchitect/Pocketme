@@ -45,8 +45,8 @@ describe('presence', () => {
     expect(presence.json().online).not.toContain(meId);
   });
 
-  it('emite presence.changed a outros clientes ao ligar', async () => {
-    const otherToken = await createUserAs(app, admin, 'outro', 'member');
+  it('publishes presence.changed to other clients on connect', async () => {
+    const otherToken = await createUserAs(app, admin, 'other', 'member');
     const watcher = await connect(`${base}/ws?token=${admin}`);
     await wait(100);
 

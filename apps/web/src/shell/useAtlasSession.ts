@@ -31,8 +31,8 @@ const PREVIEW_LENGTH = 120;
 const preview = (text: string): string =>
   text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text;
 
-/** Broadcasts call everyone; an @username calls one
-    pessoa. Uma mensagem "menciona-me" se traz qualquer uma que me diga respeito. */
+/** Broadcasts call everyone; an @username calls one person. A message "mentions
+    me" when it carries either one that concerns me. */
 const MENTION_RE = /@([a-z0-9_.-]+)/gi;
 const mentionsMe = (content: string, username?: string): boolean => {
   for (const match of content.matchAll(MENTION_RE)) {
@@ -124,12 +124,12 @@ export function useAtlasSession(): AtlasSession {
           const message = event.data as unknown as ChatMessage;
           // The counter above only tracks whether the module is open; an OS
           // notification asks for more — the window must also actually be
-          // focused, otherwise the
-          // pocket escondido na bandeja nunca avisaria de nada.
+          // focused, otherwise a pocket hidden in the tray would never warn
+          // about anything.
           const looking = focus.view === 'chat' && document.hasFocus();
           if (!looking && message.author_id !== me?.id) {
-            // Se a mensagem me menciona (a mim ou a @channel/@here), a
-            // notification says so, which is more urgent than an ordinary one.
+            // When the message mentions you (directly or via @channel/@here)
+            // the notification says so: it's more urgent than an ordinary one.
             const mentioned = mentionsMe(message.content, me?.username.toLowerCase());
             void notify(
               mentioned ? `${message.display_name} mentioned you` : message.display_name,
@@ -147,15 +147,14 @@ export function useAtlasSession(): AtlasSession {
         if (event.type === 'files.file.downloaded') {
           const file = event.data as unknown as DownloadedFile;
           // Unlike an upload, a download leaves no trace in the
-          // listagem — por isso notifica mesmo que a vista Files esteja
-          // open, this is the only way the owner learns of it.
+          // listing, so it notifies even with the Files view open: this is the
+          // only way the owner learns of it.
           if (file.owner_id === me?.id && file.downloaded_by !== me?.id) {
             void notify('File downloaded', `${file.downloaded_by_name} downloaded ${file.name}`);
           }
           // For the downloader: a "complete", most useful for a large folder
           // zipped server-side, which takes a moment to prepare — without it
-          // there'd be no
-          // havia nenhum sinal de que o download tinha mesmo terminado.
+          // there'd be no signal at all that the download had finished.
           if (file.downloaded_by === me?.id) {
             void notify('Download complete', file.name);
           }

@@ -27,7 +27,7 @@ describe('RBAC', () => {
       method: 'POST',
       url: '/users',
       headers: auth(adminToken),
-      payload: { username: 'caixa1', password: 'caixa-pass-123', role: 'cashier' },
+      payload: { username: 'nobody1', password: 'nobody-pass-123', role: 'cashier' },
     });
     expect(created.statusCode).toBe(400);
 
@@ -55,8 +55,8 @@ describe('RBAC', () => {
     expect(channels.statusCode).toBe(200);
   });
 
-  it('member pode ler e escrever nos ficheiros', async () => {
-    const memberToken = await createUserAs(app, adminToken, 'membro-files', 'member');
+  it('a member can read and write files', async () => {
+    const memberToken = await createUserAs(app, adminToken, 'files-member', 'member');
     const created = await app.inject({
       method: 'POST',
       url: '/files/folders',
@@ -86,7 +86,7 @@ describe('RBAC', () => {
     expect(allowed.statusCode).toBe(201);
   });
 
-  it('moderator consegue ler auditoria', async () => {
+  it('a moderator can read the audit log', async () => {
     const moderatorToken = await createUserAs(app, adminToken, 'mod1', 'moderator');
     const audit = await app.inject({ method: 'GET', url: '/audit', headers: auth(moderatorToken) });
     expect(audit.statusCode).toBe(200);

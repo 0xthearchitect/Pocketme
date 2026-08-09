@@ -25,7 +25,7 @@
 
 /* Resize grip: without decorations the window manager offers no reliable resize
    borders. Deliberately invisible — just the drag zone,
-   sem marca visual. */
+   with no visual mark. */
 .pocket-grip {
   position: absolute;
   right: 0; bottom: 0;
@@ -42,7 +42,7 @@
   gap: var(--space-3);
   padding: clamp(10px, 3cqw, 16px);
   background: var(--surface-header);
-  /* O cursor indica que a barra arrasta a janela. */
+  /* The cursor signals that the bar drags the window. */
   cursor: grab;
   user-select: none;
 }
@@ -230,7 +230,7 @@
   .pocket-search { position: relative; }
 }
 
-/* Painel largo: mais respiro, sem deixar de ser um widget. */
+/* Wide pane: more breathing room, while still a widget. */
 @container pocket (min-width: 480px) {
   .pocket-item { min-height: 52px; }
 }

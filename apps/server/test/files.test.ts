@@ -35,7 +35,7 @@ function readZipEntries(buf: Buffer): { path: string; data: string }[] {
 
 const MIN_LIMIT = 64 * 1024 * 1024;
 
-describe('files: o centro de armazenamento', () => {
+describe('files: the storage centre', () => {
   let app: FastifyInstance;
   let token: string;
   let dir: string;
@@ -89,7 +89,7 @@ describe('files: o centro de armazenamento', () => {
       payload: parent_id === null ? { name } : { name, parent_id },
     });
 
-  it('envia e descarrega um ficheiro — os bytes voltam iguais', async () => {
+  it('uploads and downloads a file — the bytes come back identical', async () => {
     const res = await upload('note.txt', 'test content');
     expect(res.statusCode).toBe(201);
     const { id } = res.json();
@@ -104,7 +104,7 @@ describe('files: o centro de armazenamento', () => {
     expect(preview.headers['content-disposition']).toMatch(/inline/);
   });
 
-  it('limite files.download_rate_per_min trava os downloads em excesso', async () => {
+  it('the files.download_rate_per_min limit throttles excess downloads', async () => {
     const meId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(token) })).json()
       .id as string;
     const set = await app.inject({
@@ -174,7 +174,7 @@ describe('files: o centro de armazenamento', () => {
     });
     expect(ownRename.statusCode).toBe(200);
 
-    // admin tem '*', que cobre files:manage — mexe em qualquer ficheiro.
+    // admin has '*', which covers files:manage — it can touch any file.
     const adminAttempt = await app.inject({
       method: 'PATCH',
       url: `/files/${mine.id}`,
@@ -183,7 +183,7 @@ describe('files: o centro de armazenamento', () => {
     });
     expect(adminAttempt.statusCode).toBe(200);
 
-    // moderator tem files:manage — apaga o ficheiro de outra pessoa.
+    // moderator has files:manage — it deletes someone else's file.
     const moderatorAttempt = await app.inject({ method: 'DELETE', url: `/files/${mine.id}`, headers: auth(moderator) });
     expect(moderatorAttempt.statusCode).toBe(200);
   });
@@ -226,7 +226,7 @@ describe('files: o centro de armazenamento', () => {
     expect(second.json().name).toBe('note (1).txt');
   });
 
-  it('mover para Lixo e restaurar', async () => {
+  it('moves to Trash and restores', async () => {
     const file = (await upload('a.txt', 'a')).json();
 
     const del = await app.inject({ method: 'DELETE', url: `/files/${file.id}`, headers: auth(token) });
@@ -245,7 +245,7 @@ describe('files: o centro de armazenamento', () => {
     expect(listAfter.json().map((f: { id: string }) => f.id)).toContain(file.id);
   });
 
-  it('trashar uma pasta arrasta os filhos; restaurar traz-os de volta', async () => {
+  it('trashing a folder drags its children along; restoring brings them back', async () => {
     const folder = (await mkdir('projects')).json();
     const file = (await upload('plano.txt', 'x', { parent_id: folder.id })).json();
 
@@ -260,7 +260,7 @@ describe('files: o centro de armazenamento', () => {
     expect(insideFolder.map((f: { id: string }) => f.id)).toContain(file.id);
   });
 
-  it('apagar definitivamente exige estar no Lixo primeiro, e remove o blob do disco', async () => {
+  it('deleting permanently requires the Trash first, and removes the blob from disk', async () => {
     const file = (await upload('a.txt', 'content')).json();
 
     const tooEarly = await app.inject({ method: 'DELETE', url: `/files/${file.id}/permanent`, headers: auth(token) });
@@ -338,7 +338,7 @@ describe('files: o centro de armazenamento', () => {
     expect((await app.inject({ method: 'GET', url: `/files/${inside.id}/download`, headers: auth(bob) })).statusCode).toBe(
       404,
     );
-    // …nem listar a pasta diretamente.
+    // …nor list the folder directly.
     expect((await app.inject({ method: 'GET', url: `/files?parent_id=${folder.id}`, headers: auth(bob) })).statusCode).toBe(
       404,
     );
@@ -397,15 +397,15 @@ describe('files: o centro de armazenamento', () => {
     expect((await setShares(folder.id, { user_ids: [bobId] }, bob)).statusCode).toBe(403);
   });
 
-  it('a privacidade herda: subpasta e ficheiros fundos ficam escondidos', async () => {
+  it('privacy is inherited: nested subfolders and files stay hidden', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const bob = await createUserAs(app, token, 'bob', 'member');
     const outer = (await mkdir('project', null, ana)).json();
     const inner = (await mkdir('interno', outer.id, ana)).json();
-    const deep = (await upload('fundo.txt', 'x', { parent_id: inner.id }, ana)).json();
+    const deep = (await upload('deep.txt', 'x', { parent_id: inner.id }, ana)).json();
     await setPrivate(outer.id, true, ana);
 
-    const bobSearch = ids(await app.inject({ method: 'GET', url: '/files/search?q=fundo', headers: auth(bob) }));
+    const bobSearch = ids(await app.inject({ method: 'GET', url: '/files/search?q=deep', headers: auth(bob) }));
     expect(bobSearch).not.toContain(deep.id);
     expect(bobSearch).not.toContain(inner.id);
     // bob can't download a file deep inside a private folder, two levels down.
@@ -426,7 +426,7 @@ describe('files: o centro de armazenamento', () => {
 
     const anaStorage = (await app.inject({ method: 'GET', url: '/files/storage', headers: auth(ana) })).json();
     expect(anaStorage.fileCount).toBe(1);
-    expect(anaStorage.folderCount).toBe(2); // Downloads + a sua pasta privada
+    expect(anaStorage.folderCount).toBe(2); // Downloads + their own private folder
   });
 
   it('only folders can be private — a file gives 400', async () => {
@@ -451,7 +451,7 @@ describe('files: o centro de armazenamento', () => {
     expect(link.url).toMatch(/\/s\/.+\/download$/);
     expect(link.expires_at).toBeTruthy();
 
-    // GET a seguir devolve o mesmo link ativo.
+    // A following GET returns the same active link.
     const got = (await app.inject({ method: 'GET', url: `/files/${file.id}/quick-share`, headers: auth(token) })).json();
     expect(got.token).toBe(link.token);
 
@@ -473,7 +473,7 @@ describe('files: o centro de armazenamento', () => {
     expect((await quickShare(modFile.id, 24, moder)).statusCode).toBe(201);
   });
 
-  it('um override files:share deixa um member concreto criar links', async () => {
+  it('a files:share override lets one specific member create links', async () => {
     const member = await createUserAs(app, token, 'ted', 'member');
     const tedId = (await app.inject({ method: 'GET', url: '/auth/me', headers: auth(member) })).json()
       .id as string;
@@ -493,7 +493,7 @@ describe('files: o centro de armazenamento', () => {
     expect((await quickShare(file.id, 24, member)).statusCode).toBe(201);
   });
 
-  it('o link de uma pasta desce compactado em .zip, sem login', async () => {
+  it('a folder link downloads zipped, with no login', async () => {
     const root = (await mkdir('bundle')).json();
     await upload('um.txt', 'primeiro', { parent_id: root.id });
     await upload('dois.txt', 'segundo', { parent_id: root.id });
@@ -507,7 +507,7 @@ describe('files: o centro de armazenamento', () => {
     expect(entries).toContainEqual({ path: 'bundle/dois.txt', data: 'segundo' });
   });
 
-  it('o token ignora a privacidade — uma pasta privada descarrega na mesma', async () => {
+  it('the token ignores privacy — a private folder downloads all the same', async () => {
     const ana = await createUserAs(app, token, 'ana', 'member');
     const folder = (await mkdir('cofre', null, ana)).json();
     await upload('segredo.txt', 'shh', { parent_id: folder.id }, ana);
@@ -529,7 +529,7 @@ describe('files: o centro de armazenamento', () => {
     // Revoked: the public download becomes a 404.
     expect((await app.inject({ method: 'DELETE', url: `/files/${file.id}/quick-share`, headers: auth(token) })).statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: `/s/${tk}/download` })).statusCode).toBe(404);
-    // E o GET deixa de ter link ativo.
+    // And the GET no longer has an active link.
     expect((await app.inject({ method: 'GET', url: `/files/${file.id}/quick-share`, headers: auth(token) })).json().token).toBeNull();
 
     // A link with an expiry in the past (set by hand) gives 410.
@@ -537,7 +537,7 @@ describe('files: o centro de armazenamento', () => {
     app.db.prepare('INSERT INTO file_share_links (token, file_id, created_by, expires_at) VALUES (?, ?, ?, ?)').run('velho', file.id, null, past);
     expect((await app.inject({ method: 'GET', url: '/s/velho/download' })).statusCode).toBe(410);
 
-    // Ficheiro no Lixo → 404 mesmo com um link ativo.
+    // A file in the Trash gives 404 even with an active link.
     const link2 = (await quickShare(file.id)).json();
     await app.inject({ method: 'DELETE', url: `/files/${file.id}`, headers: auth(token) });
     expect((await app.inject({ method: 'GET', url: `/s/${tokenOf(link2.url)}/download` })).statusCode).toBe(404);
@@ -552,7 +552,7 @@ describe('files: o centro de armazenamento', () => {
     expect((await quickShare(mine.id, 24, bob)).statusCode).toBe(403);
   });
 
-  it('recusa um prazo fora dos valores permitidos', async () => {
+  it('refuses a lifetime outside the allowed values', async () => {
     const file = (await upload('x.txt', 'x')).json();
     expect((await quickShare(file.id, 5)).statusCode).toBe(400);
   });

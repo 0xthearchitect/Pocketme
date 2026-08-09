@@ -42,7 +42,7 @@ describe('chat: incremental polling', () => {
       method: 'POST',
       url: `/chat/channels/${channelId}/messages`,
       headers: auth(token),
-      payload: { content: 'Segunda mensagem' },
+      payload: { content: 'Second message' },
     });
 
     const delta = await app.inject({
@@ -51,6 +51,6 @@ describe('chat: incremental polling', () => {
       headers: auth(token),
     });
     expect(delta.json()).toHaveLength(1);
-    expect(delta.json()[0].content).toBe('Segunda mensagem');
+    expect(delta.json()[0].content).toBe('Second message');
   });
 });

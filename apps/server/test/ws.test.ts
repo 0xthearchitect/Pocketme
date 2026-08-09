@@ -9,9 +9,9 @@ interface WsEvent {
 }
 
 /**
- * Liga e acumula mensagens numa fila desde antes do 'open' — o primeiro
- * evento pode chegar no mesmo segmento TCP que o upgrade e ser emitido
- * antes de qualquer listener registado depois.
+ * Connects and queues messages from before 'open': the first event can arrive
+ * in the same TCP segment as the upgrade and be emitted before any listener
+ * registered afterwards.
  */
 function connect(url: string): Promise<{ ws: WebSocket; next: () => Promise<WsEvent> }> {
   const ws = new WebSocket(url);
@@ -57,7 +57,7 @@ describe('websocket', () => {
     expect(code).toBe(4401);
   });
 
-  it('recebe hello e depois a mensagem de chat em tempo real', async () => {
+  it('receives hello and then the chat message in realtime', async () => {
     const { ws, next } = await connect(`${base}/ws?token=${token}`);
     const hello = await next();
     expect(hello.type).toBe('hello');

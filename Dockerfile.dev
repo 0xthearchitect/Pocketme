@@ -7,8 +7,8 @@ FROM node:20-bookworm-slim
 
 WORKDIR /app
 
-# Toolchain de build para o caso de o node-gyp precisar de compilar
-# better-sqlite3 from source, the fallback when no prebuild exists for the
+# Build toolchain, in case node-gyp has to compile better-sqlite3 from source,
+# the fallback when no prebuild exists for the
 # image's exact platform and architecture.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
@@ -17,10 +17,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the whole repository before `npm ci`, rather than just the
-# manifestos primeiro para aproveitar cache de layers): o builder "bake"
-# do Docker Compose recente falha a resolver `COPY <ficheiro> <ficheiro> ./`
-# with several individually named files on Windows ("not found"
-# para um ficheiro que existe no contexto) — copiar tudo de uma vez evita
+# manifests first for layer caching: recent Docker Compose's "bake" builder
+# fails to resolve `COPY <file> <file> ./` with several individually named
+# files on Windows ("not found" for a file that exists in the context), and
+# copying everything at once avoids
 # that pattern. It costs a dependency reinstall on each image rebuild, but this
 # is a dev image with the code mounted as a volume, not the path
 # quente.

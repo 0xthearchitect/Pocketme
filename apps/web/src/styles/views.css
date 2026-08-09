@@ -184,8 +184,8 @@
 .msg-group.mine .msg-bubble { background: var(--accent); color: #fff; align-self: flex-end; }
 .msg-group.mine .msg-edited { color: rgba(255, 255, 255, 0.75); }
 
-/* Barra de escrita, agora envolta num composer para a faixa de "a responder"
-   assentar por cima do input, dentro do mesmo separador. */
+/* The input bar, wrapped in a composer so the "replying to" strip sits above
+   the input inside the same separator. */
 .chat-composer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
 .chat-reply-bar {
   display: flex; align-items: center; gap: var(--space-2);
@@ -200,7 +200,6 @@
 
 /* Mentions as bold coloured text only, with no pill or background, so they
    blend into the sentence instead of jumping out as a button. The one pointing
-   ganha sublinhado (ainda sem caixa) para se distinguir sem deixar de ser
    at you gains an underline to stand out while staying plain text. Broadcasts
    use a different colour from a person mention. */
 .mention { font-weight: 700; color: var(--accent); }
@@ -208,14 +207,14 @@
 .mention.me { text-decoration: underline; text-underline-offset: 2px; }
 
 /* In your own bubbles the background is the accent itself and the text white,
-   a mesma cor de accent desapareceria nele. Tal como o WhatsApp adapta o
-   so the mention colour is swapped for a dark tone that
-   continua a ler-se sobre o roxo claro, sem precisar de caixa nenhuma. */
+   the accent colour would disappear against it. As WhatsApp does, the mention
+   colour is swapped for a dark tone that still reads over the light purple,
+   with no box needed. */
 .msg-group.mine .mention { color: #2b2470; }
 .msg-group.mine .mention.broadcast { color: #6b3f00; }
 
-/* Popup do autocomplete: assenta por cima da barra de escrita, sem tapar a
-   the conversation, ordered from most to least likely. */
+/* Autocomplete popup: sits above the input bar without covering the
+   conversation, ordered from most to least likely. */
 .chat-mentions {
   position: absolute; bottom: calc(100% + 6px); left: 0; right: 44px;
   margin: 0; padding: var(--space-1); list-style: none;
@@ -244,8 +243,8 @@
 .chat-channel { position: relative; }
 .chat-channel.unread span:not(.chat-unread-badge) { font-weight: 700; }
 .chat-unread-badge {
-  /* flex: none — sem isto herdava o `flex: 1` de `.nav-item span` e esticava
-     into a huge pill across the row. It's a compact counter, not a bar. */
+  /* flex: none — without it this inherited `flex: 1` from `.nav-item span` and
+     stretched into a huge pill across the row. It's a counter, not a bar. */
   flex: none; margin-left: auto;
   min-width: 20px; height: 20px; padding: 0 6px;
   display: inline-grid; place-items: center;
@@ -299,8 +298,8 @@
 /* "Services" view: a grid of cards, one per service with a shared folder.
  * Fixed-width columns rather than 1fr: with few items, a 1fr grid stretched a
  * lone card across the whole row — ugly and inconsistent
- * com o resto da app (AppCard/InstalledCard em ServicesView, sempre no
- * mesmo tamanho independente de quantos existem). */
+ * with the rest of the app, where cards keep one size regardless of how many
+ * there are. */
 .svc-share-grid {
   display: grid; grid-template-columns: repeat(auto-fill, 128px);
   justify-content: start; gap: var(--space-3); padding-top: var(--space-2);
@@ -369,8 +368,8 @@
 .files-crumb-btn.drop-target { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--text); }
 /* Item being dragged: the "move" cursor on draggable rows and tiles. */
 .files-table tr[draggable='true'], .files-tile[draggable='true'] { -webkit-user-select: none; user-select: none; }
-/* Resize gracioso: quando o explorador estreita (janela pequena), a tabela
-   Details drops the less essential columns rather than clipping them or forcing
+/* Graceful resize: as the explorer narrows, the Details table drops the less
+   essential columns rather than clipping them or forcing
    horizontal scroll. Only affects the normal table, whose columns have their own
    classes; the Services table has none and is untouched. */
 @container (max-width: 520px) {
@@ -380,7 +379,7 @@
   .files-col-owner { display: none; }
 }
 
-/* Seletor de modo de vista (Icons/Compact/Details) na toolbar. */
+/* View-mode selector (Icons/Compact/Details) in the toolbar. */
 .files-layout-toggle { display: inline-flex; gap: 2px; }
 .files-layout-toggle .btn.active { background: var(--surface-active); color: var(--text); }
 
@@ -406,7 +405,7 @@
 .files-tile-mark { position: absolute; top: 10px; left: 10px; }
 /* The tile's `⋮`, top right, appears only on hover. The selector deliberately
    leads with `.files-tile`: the button also carries the class
-   `.files-row-actions` (position: relative, para o fecho-ao-clicar-fora), que
+   `.files-row-actions` (position: relative, for the close-on-outside-click),
    defined later in the file, and without this extra specificity that rule won
    and the button fell to the bottom of the tile, below the name. */
 .files-tile .files-tile-menu-btn { position: absolute; top: 4px; right: 4px; opacity: 0; }
@@ -692,9 +691,9 @@
   /* The "Channels" header and its + stay pinned to the start of the row. */
   .chat-channels-head { flex-shrink: 0; }
   /* The storage meter is what made the Files bar fat: in a column it
-     vive no fundo (margin-top:auto), mas numa fila passa a um bloco de duas
-     lines that drags the whole height up. It goes — the same number is on the
-     volta assim que houver largura para a coluna. */
+     lives at the bottom (margin-top:auto), but in a row it becomes a two-line
+     block that drags the whole height up. It goes — the same number is on the
+     dashboard — and returns as soon as there is width for the column. */
   .files-rail .files-storage-meter { display: none; }
   /* A tall column's breathing room is excessive in a single-row bar. The radius
      drops for the same reason as the Security cards: a scrollbar is a straight
@@ -737,7 +736,7 @@
    tall. */
 .sec-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
 
-/* Pessoas: lista + detalhe. Preenche a altura que sobra e cada lado rola por si. */
+/* People: list plus detail. Fills the remaining height, each side scrolling on its own. */
 .sec-people {
   display: grid;
   grid-template-columns: 220px 1fr;
@@ -821,15 +820,15 @@
 @container pane (max-width: 560px) {
   .sec-people {
     grid-template-columns: 1fr;
-    /* Duas linhas: a lista fica do tamanho que precisa (com teto) e o detalhe
+    /* Two rows: the list takes the size it needs (capped) and the detail
        takes the rest; otherwise they would split the height evenly. */
     grid-template-rows: auto 1fr;
   }
   .sec-people-list { max-height: 30cqh; }
 
   /* The pill tabs must not wrap: wrapping turns the pill
-     num bloco alto e torto (o contorno arredondado deixa de fazer sentido).
-     into a tall, crooked box. They stay in one row that scrolls horizontally. */
+     into a tall, crooked box, where the rounded outline stops making sense.
+     They stay in one row that scrolls horizontally. */
   .sec-tabs {
     width: 100%;
     flex-wrap: nowrap;

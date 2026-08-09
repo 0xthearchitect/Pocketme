@@ -8,8 +8,8 @@ export const setToken = (token: string | null): void => {
 };
 
 /**
- * Pocketme server base. Empty means same-origin (the SPA served by the
- * servidor). No cliente Desktop (origem tauri://) tem de ser um URL absoluto.
+ * Pocketme server base. Empty means same-origin (the SPA served by the server
+ * itself). On the desktop client (origin tauri://) it has to be an absolute URL.
  */
 export const getServerUrl = (): string =>
   (localStorage.getItem(SERVER_KEY) ?? '').replace(/\/+$/, '');
@@ -20,11 +20,11 @@ export const setServerUrl = (url: string): void => {
 };
 
 /**
- * Accepts a hand-typed server address and returns a canonical URL, so the
- * utilizador escrever um nome simples (`casa-do-samu.local`) ou um IP em vez do
- * `http://…:8722` completo. Sem esquema → assume `http://`; sem porta num http →
- * assume a 8722 (a porta fixa do sidecar, o caso comum da LAN). Um `https://…`
- * left intact. Returns `''` when empty or unusable.
+ * Accepts a hand-typed server address and returns a canonical URL, so someone
+ * can write a plain name (`my-house.local`) or an IP instead of a full
+ * `http://…:8722`. No scheme assumes `http://`; an http URL with no port
+ * assumes 8722, the sidecar's fixed port. An `https://…` is left intact.
+ * Returns `''` when empty or unusable.
  */
 export const normalizeServerUrl = (input: string): string => {
   const raw = input.trim().replace(/\/+$/, '');
@@ -44,13 +44,11 @@ export const normalizeServerUrl = (input: string): string => {
  * URL for opening a Services app through Pocketme's authenticated
  * reverse-proxy. The container is bound to the server's loopback and
  * unreachable from the LAN, so this is the only way in, and it goes through the
- * same
- * login/RBAC do resto da app. `openPath` (`/services/<id>/app/`) vem de
- * GET /services. O `?token=` autentica o primeiro pedido — o browser do sistema
- * the browser that Open launches has no session; the server immediately swaps
- * it for a scoped cookie and cleans the URL. null when the app isn't running in
- * a
- * container (modelo de controlo, sem nada a abrir).
+ * same login and RBAC as the rest of the app. `openPath` comes from
+ * GET /services. The `?token=` authenticates the first request, since the
+ * system browser that Open launches has no session; the server immediately
+ * swaps it for a scoped cookie and cleans the URL. null when the app isn't
+ * running in a container (modelled control plane, nothing to open).
  */
 export const serviceProxyUrl = (openPath: string | null | undefined): string | null => {
   if (!openPath) return null;
@@ -59,10 +57,10 @@ export const serviceProxyUrl = (openPath: string | null | undefined): string | n
 
 /**
  * Direct-access URL for a service with public-access on: the container is
- * exposto na LAN em IP:porta, sem passar pelo Pocketme nem pelo login. Usa o
- * mesmo host por onde este cliente chegou ao servidor (localhost para o dono, o
- * the server's LAN IP for others — never a hardcoded localhost, or a remote
- * cliente remoto abria o localhost dele. null sem porta (sem container).
+ * exposed on the LAN at IP:port, bypassing Pocketme and its login. Uses the
+ * same host this client reached the server through — never a hardcoded
+ * localhost, which a remote client would resolve to its own machine. null
+ * without a port (no container).
  */
 export const serviceDirectUrl = (port: number | null | undefined): string | null => {
   if (!port) return null;
@@ -72,7 +70,7 @@ export const serviceDirectUrl = (port: number | null | undefined): string | null
     try {
       host = new URL(base).hostname;
     } catch {
-      /* base malformado — fica o location.hostname */
+      /* malformed base — keep location.hostname */
     }
   }
   // `localhost` is an IPv4/IPv6 trap: on a dual-stack host it resolves to ::1
@@ -86,8 +84,8 @@ export const serviceDirectUrl = (port: number | null | undefined): string | null
  * HTTPS URL for a service that requires it. Points at the local TLS terminator,
  * the only scheme such apps accept. The certificate is self-signed, so the
  * browser asks for confirmation once. Always loopback: the terminator is bound
- * there and the app only runs in a secure context, on the machine
- * do dono. null sem openPath.
+ * there and the app only runs in a secure context, on the owner's own machine.
+ * null without an openPath.
  */
 export const serviceSecureUrl = (
   openPath: string | null | undefined,
@@ -99,10 +97,9 @@ export const serviceSecureUrl = (
 
 /**
  * Connection address for a game service with public-access on: `host:port` with
- * no scheme — not a browser URL, but what you paste
- * no cliente do jogo (ex.: Terraria → Multiplayer → Join via IP). Mesmo host que
- * serviceDirectUrl (aquele por onde este cliente chegou ao servidor, nunca
- * localhost fixo). null sem porta (sem container).
+ * no scheme — not a browser URL, but what you paste into the game client
+ * (e.g. Terraria → Multiplayer → Join via IP). Same host as serviceDirectUrl.
+ * null without a port (no container).
  */
 export const serviceConnectAddress = (port: number | null | undefined): string | null => {
   const url = serviceDirectUrl(port);
@@ -147,8 +144,8 @@ export async function api<T = unknown>(
 }
 
 /** Sends multipart/form-data — the only way to send real bytes, unlike api()
- * which speaks JSON only. No content-type of its own: the browser
- * preenche a boundary sozinho a partir do FormData. */
+ * which speaks JSON only. Sets no content-type of its own: the browser fills in
+ * the boundary from the FormData. */
 export async function apiUpload<T = unknown>(path: string, form: FormData): Promise<T> {
   const headers: Record<string, string> = {};
   const token = getToken();
@@ -163,7 +160,6 @@ export async function apiUpload<T = unknown>(path: string, form: FormData): Prom
 }
 
 /** URL with the token in the query, for <img>, <iframe> and <a>, which can't
- * Authorization, o servidor aceita o token assim nessas rotas (core/routes/ws
  * send an Authorization header (the same trick the WebSocket uses). */
 export const fileUrl = (path: string): string =>
   `${getServerUrl()}${path}${path.includes('?') ? '&' : '?'}token=${getToken() ?? ''}`;
@@ -173,7 +169,7 @@ export interface Me {
   username: string;
   display_name: string;
   avatar_color: string | null;
-  /** Foto como data URI; null = iniciais sobre avatar_color. */
+  /** Photo as a data URI; null means initials over avatar_color. */
   avatar_image: string | null;
   role: string;
   /** This client's session, distinguishing "this device" from the others. */

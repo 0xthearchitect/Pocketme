@@ -158,7 +158,7 @@ export function GameStationView(): JSX.Element {
   );
 }
 
-// ── Painel de controlo de um servidor de jogo ────────────────────────────────
+// ── Control panel for a game server ──────────────────────────────────────────
 
 function GameControl({
   svc,
@@ -181,7 +181,7 @@ function GameControl({
   const connectAddr = running && svc.publicAccess ? serviceConnectAddress(svc.port) : null;
   const busyAll = busy || transitional;
 
-  // Contagem de jogadores ao vivo: enquanto o servidor corre, sonda a REST do
+  // Live player count: while the server runs, this polls the game's REST API
   // every few seconds. `available:false` — server booting, REST not up — only
   // means "no count": the UI falls back to "Up to N" and never errors.
   useEffect(() => {
@@ -297,7 +297,7 @@ function GameControl({
         </p>
       )}
 
-      {/* Como ligar-se ao servidor */}
+      {/* How to join the server */}
       <section className="svc-detail-section">
         <h3>Join address</h3>
         {connectAddr ? (
@@ -415,7 +415,7 @@ function GameSettings({
     setBusy(true);
     setError('');
     try {
-      // Guarda a config do novo mundo (tamanho/dificuldade/nome) e regenera.
+      // Stores the new world's config (size, difficulty, name) and regenerates.
       await api('PATCH', `/services/${svc.id}/game`, {
         ...world,
         maxPlayers: live.maxPlayers,

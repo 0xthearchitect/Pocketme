@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { startResizeDragging } from '../../desktop/tauri';
 
 /**
- * Moldura do widget: o painel navy com cantos arredondados.
+ * The widget's frame: the navy panel with rounded corners.
  *
  * The window is frameless and transparent, so everything that looks like a
  * "window" is

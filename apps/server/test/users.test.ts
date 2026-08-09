@@ -24,7 +24,7 @@ describe('user management and profile', () => {
     return res.json().id as string;
   };
 
-  it('admin muda o papel de um utilizador', async () => {
+  it('an admin changes a user\'s role', async () => {
     const id = await createUser('joana', 'member');
     const patch = await app.inject({
       method: 'PATCH',

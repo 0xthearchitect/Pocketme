@@ -148,7 +148,7 @@ describe('security', () => {
     expect((await upload(member, 'big.txt', 'abcdefgh')).statusCode).toBe(413);
   });
 
-  it('quota de disco por utilizador enche (507)', async () => {
+  it('a per-user disk quota fills up (507)', async () => {
     const member = await createUserAs(app, admin, 'quo', 'member');
     const id = await meId(member);
     await app.inject({
@@ -161,7 +161,7 @@ describe('security', () => {
     expect((await upload(member, 'b.txt', 'efgh')).statusCode).toBe(507); // 4+4 > 6
   });
 
-  it('override de limite por utilizador vence o do papel', async () => {
+  it('a per-user limit override beats the role\'s', async () => {
     const member = await createUserAs(app, admin, 'ovr', 'member');
     const id = await meId(member);
     await app.inject({
@@ -204,7 +204,7 @@ describe('security', () => {
     expect((await send('123456')).statusCode).toBe(413); // > 5 bytes
     expect((await send('oi')).statusCode).toBe(201);
     expect((await send('ok')).statusCode).toBe(201);
-    expect((await send(' up')).statusCode).toBe(429); // 3ª mensagem no minuto
+    expect((await send(' up')).statusCode).toBe(429); // third message within the minute
   });
 
   // ── Sessions and audit ──────────────────────────────────────────────────────

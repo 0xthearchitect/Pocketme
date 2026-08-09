@@ -1,5 +1,5 @@
 // End-to-end verification of the Personal (open-source) core, via Chromium+CDP.
-// Uso: node e2e-personal.mjs <base-url> <cdp-port> <screenshot-dir>
+// Usage: node e2e-personal.mjs <base-url> <cdp-port> <screenshot-dir>
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -60,13 +60,13 @@ async function openPage(url) {
   return sessionId;
 }
 
-// 1. bootstrap admin pela UI
+// 1. admin bootstrap through the UI
 const page = await openPage(base);
 await waitFor(`!!document.querySelector('input[autocomplete="username"]')`, page);
 await evaluate(
   `${SET_INPUT}
    setInput(document.querySelector('input[autocomplete="username"]'), 'samu');
-   setInput(document.querySelector('input[autocomplete="current-password"]'), 'palavra-passe-1');
+   setInput(document.querySelector('input[autocomplete="current-password"]'), 'e2e-password-1');
    const chk = document.querySelector('input[type="checkbox"]');
    if (chk && !chk.checked) chk.click();
    document.querySelector('button[type="submit"]').click();
@@ -85,13 +85,13 @@ console.log(`[ok] navigation: ${nav}`);
 if (/POS|Products|Customers/.test(nav)) throw new Error('the Personal core must not show business modules');
 if (!/Chat/.test(nav) || !/Files/.test(nav) || !/Services/.test(nav)) throw new Error('personal modules are missing');
 
-// 3. WebSocket ligado + chat em tempo real entre 2 janelas
+// 3. WebSocket connected + realtime chat between two windows
 await waitFor(`!!document.querySelector('.status-dot.online')`, page);
 console.log('[ok] WebSocket connected');
 
 const login = await fetch(`${base}/auth/login`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ username: 'samu', password: 'palavra-passe-1', device_name: 'e2e' }),
+  body: JSON.stringify({ username: 'samu', password: 'e2e-password-1', device_name: 'e2e' }),
 }).then((r) => r.json());
 const authHeaders = { 'content-type': 'application/json', authorization: `Bearer ${login.token}` };
 await fetch(`${base}/chat/channels`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ name: 'general' }) });

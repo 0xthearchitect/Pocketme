@@ -35,7 +35,7 @@ import { getWindowSize, setWindowSize } from '../desktop/tauri';
 import { formatBytes } from '../format';
 import { realtime } from '../ws';
 
-/** Tem de casar com o gap de .files em views.css — o mesmo truque do ChatView
+/** Must match the gap of .files in views.css — the same trick ChatView uses
  * for the channel info panel (see INFO_PANEL_DELTA there). */
 const PROPS_PANEL_DELTA = 240 + 14;
 
@@ -146,8 +146,8 @@ function Preview({ item }: { item: FileItem }): JSX.Element | null {
 
 /** Sharing dialog for a private folder: pick users and roles that may see it.
  * Replaces the whole set at once. Candidates come from a files:read-gated
- * endpoint, because the owner doesn't have
- * users:read para chamar GET /users/roles. */
+ * endpoint, because the owner doesn't necessarily have users:read to call
+ * GET /users/roles. */
 function ShareDialog({ item, onClose }: { item: FileItem; onClose: () => void }): JSX.Element {
   const [users, setUsers] = useState<{ id: string; display_name: string }[]>([]);
   const [roles, setRoles] = useState<{ id: string; name: string }[]>([]);
@@ -258,16 +258,16 @@ interface QuickShareLink {
 }
 
 const SHARE_DURATIONS: { hours: 1 | 24 | 168 | 720; label: string }[] = [
-  { hours: 1, label: '1 hora' },
-  { hours: 24, label: '1 dia' },
-  { hours: 168, label: '7 dias' },
-  { hours: 720, label: '30 dias' },
+  { hours: 1, label: '1 hour' },
+  { hours: 24, label: '1 day' },
+  { hours: 168, label: '7 days' },
+  { hours: 720, label: '30 days' },
 ];
 
 /** Quick share dialog: creates (or revokes) a public link to download this item
- * without signing in. Unlike ShareDialog, which shares by user or
- * papel dentro do servidor), o link serve qualquer pessoa na rede — o token na
- * the URL itself is the credential. It arrives ready from the server, with the
+ * without signing in. Unlike ShareDialog, which shares by user or role inside
+ * the server, this link works for anyone on the network — the token in the URL
+ * itself is the credential. It arrives ready from the server, with the
  * LAN IP. */
 function QuickShareDialog({ item, onClose }: { item: FileItem; onClose: () => void }): JSX.Element {
   const [link, setLink] = useState<QuickShareLink | null>(null);
@@ -339,8 +339,8 @@ function QuickShareDialog({ item, onClose }: { item: FileItem; onClose: () => vo
           </button>
         </div>
         <p className="files-share-hint">
-          Qualquer pessoa na rede com este link descarrega {item.kind === 'folder' ? 'esta pasta (.zip)' : 'este ficheiro'}, sem
-          precisar de conta.
+          Anyone on the network with this link can download {item.kind === 'folder' ? 'this folder (.zip)' : 'this file'}, with no
+          account needed.
         </p>
         {error && (
           <p className="error-text" role="alert">
@@ -440,7 +440,8 @@ export function FilesView(): JSX.Element {
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Drag and drop: the item being dragged, in a ref to avoid re-rendering on
-  // dragstart) e o alvo destacado (state, para o realce da pasta sob o rato).
+  // dragstart, and the highlighted target in state, for the folder under the
+  // cursor.
   const dragItem = useRef<FileItem | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
@@ -451,7 +452,7 @@ export function FilesView(): JSX.Element {
   const canTouch = (item: FileItem): boolean => manage || (write && item.owner_id === me?.id);
 
   // A click outside the actions menu closes it; without this it only closed by
-  // volta nos 3 pontinhos que o abriram.
+  // clicking the same three dots that opened it.
   useEffect(() => {
     if (!menuFor) return;
     const onPointerDown = (event: PointerEvent): void => {
@@ -501,9 +502,9 @@ export function FilesView(): JSX.Element {
     void loadStorage();
   }, []);
 
-  // Ficheiros mudam pouco (comparado com mensagens de chat) — em vez de mesclar
-  // caso a caso por tipo de evento, um refetch simples da pasta atual chega e
-  // fica bem mais simples de acompanhar.
+  // Files change rarely compared to chat messages, so instead of merging each
+  // event type into local state, a plain refetch of the current folder is
+  // enough and far easier to follow.
   useEffect(
     () =>
       realtime.on((event) => {
@@ -575,9 +576,9 @@ export function FilesView(): JSX.Element {
 
   // The window grows while the properties panel is open and shrinks again when
   // it closes *or* when the view unmounts (switching module, navigating away).
-  // Tying the resize to the effect's lifecycle keeps grow and shrink
-  // equilibrado — antes eram chamadas soltas e um desmonte com o painel aberto
-  // deixava a janela larga com a lista esticada para o vazio.
+  // Tying the resize to the effect's lifecycle keeps grow and shrink balanced:
+  // they used to be loose calls, and unmounting with the panel open left the
+  // window wide with the list stretched into empty space.
   useEffect(() => {
     if (!propsOpen) return;
     void growWindow(PROPS_PANEL_DELTA);
@@ -629,7 +630,7 @@ export function FilesView(): JSX.Element {
     try {
       const next = item.private !== 1;
       await api('PATCH', `/files/${item.id}`, { private: next });
-      // Espelha logo no painel de propriedades (o refetch atualiza a lista).
+      // Mirror it in the properties panel right away; the refetch updates the list.
       setSelected((cur) => (cur?.id === item.id ? { ...cur, private: next ? 1 : 0 } : cur));
       await loadItems();
     } catch (err) {
@@ -686,8 +687,8 @@ export function FilesView(): JSX.Element {
   const listed = searchResults ?? items;
   const viewLabel = QUICK_ACCESS.find((q) => q.key === view)?.label;
 
-  // Mover um item para dentro de uma pasta (ou para a raiz, parent=null). O
-  // the backend validates cycles, name collisions, visibility and permissions.
+  // Moves an item into a folder, or to the root with parent=null. The backend
+  // validates cycles, name collisions, visibility and permissions.
   const moveItem = async (item: FileItem, targetParentId: string | null): Promise<void> => {
     if (item.parent_id === targetParentId) return; // already there
     setError('');
@@ -715,8 +716,8 @@ export function FilesView(): JSX.Element {
             dragItem.current = item;
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', item.name);
-            // Drag image: a chip with just the name, rather than the whole row
-            // (que arrastava owner/size/data/⋮ todos juntos). Cria-se um
+            // Drag image: a chip with just the name, rather than the whole row,
+            // which dragged owner, size, date and ⋮ along with it. Build the
             // element off-screen, take the snapshot, and remove it a tick later
             // — removing it immediately erased the snapshot in some browsers.
             const ghost = document.createElement('div');
@@ -738,8 +739,8 @@ export function FilesView(): JSX.Element {
           onDragOver: (e: ReactDragEvent) => {
             const d = dragItem.current;
             if (d && d.id !== item.id && d.parent_id !== item.id) {
-              // preventDefault allows the drop; dropEffect gives the cursor for
-              // "mover" (sem ele, o Chromium mostra 🚫 mesmo com preventDefault).
+              // preventDefault allows the drop; dropEffect gives the "move"
+              // cursor — without it Chromium shows 🚫 even with preventDefault.
               e.preventDefault();
               e.dataTransfer.dropEffect = 'move';
               setDropTarget(item.id);
@@ -756,9 +757,9 @@ export function FilesView(): JSX.Element {
         }
       : {};
 
-  // Interactions shared by every view mode, table or grid:
-  // clicar abre as propriedades, duplo-clique entra numa pasta, e o clique
-  // right-click opens the row's actions menu.
+  // Interactions shared by every view mode, table or grid: a click opens the
+  // properties, a double-click enters a folder, and a right-click opens the
+  // row's actions menu.
   const itemHandlers = (item: FileItem): {
     onClick: () => void;
     onDoubleClick: () => void;
@@ -934,9 +935,9 @@ export function FilesView(): JSX.Element {
       <div
         className="files-explorer"
         onContextMenu={(event) => {
-          // Right-click on the explorer's empty space: a menu with New folder and
-          // Upload, em vez do menu nativo do WebView. Inputs (procura, nome de
-          // keep the native menu, so copy and paste remain available.
+          // Right-click on the explorer's empty space: a menu with New folder
+          // and Upload, instead of the WebView's native one. Inputs keep the
+          // native menu, so copy and paste remain available.
           if ((event.target as HTMLElement).closest('input, textarea')) return;
           event.preventDefault();
           if (!write || view !== 'browse') {
@@ -961,7 +962,7 @@ export function FilesView(): JSX.Element {
                     type="button"
                     className={`files-crumb-btn ${dropTarget === `crumb:${crumb.id}` ? 'drop-target' : ''}`}
                     onClick={() => goToCrumb(index)}
-                    // Largar um item num crumb move-o para essa pasta (ex.: um
+                    // Dropping an item on a crumb moves it into that folder, so
                     // a parent crumb means "move out". Only on crumbs that aren't
                     // the current one, since moving where you already are is a no-op.
                     onDragOver={dnd && index < crumbs.length - 1 ? (e) => {
@@ -1304,8 +1305,8 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
   const dlUrl = (name: string): string =>
     fileUrl(`/files/services/${activeId}/download?path=${encodeURIComponent(entryPath(name))}`);
 
-  // The window grows while the properties panel is open (the same pattern
-  // do explorador normal) e volta a encolher ao fechar ou desmontar.
+  // The window grows while the properties panel is open (the same pattern as
+  // the normal explorer) and shrinks again on close or unmount.
   useEffect(() => {
     if (!propsOpen) return;
     void growWindow(PROPS_PANEL_DELTA);
@@ -1492,8 +1493,8 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
       },
     };
   };
-  // Largar num crumb move o item para essa pasta ancestral (ex.: "tirar para
-  // out". A depth of -1 is the share's root, the service-name crumb.
+  // Dropping on a crumb moves the item into that ancestor folder — the usual
+  // "move it out". A depth of -1 is the share's root, the service-name crumb.
   const crumbDrop = (destDir: string, key: string): Record<string, unknown> =>
     write
       ? {
@@ -1566,7 +1567,7 @@ function ServicesFiles({ write, layout, changeLayout }: { write: boolean; layout
     },
   });
 
-  // Ícone por tipo (tamanho 16; a grelha Icons amplia-o via CSS, como no normal).
+  // Icon by type, at size 16; the Icons grid scales it up via CSS.
   const entryIcon = (entry: ServiceShareEntry): JSX.Element => {
     if (entry.kind === 'folder') return <Folder size={16} aria-hidden />;
     const ext = extOf(entry.name);

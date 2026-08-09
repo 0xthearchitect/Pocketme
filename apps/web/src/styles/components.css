@@ -61,13 +61,13 @@ select.input {
 select.input:hover:not(:disabled) { border-color: var(--stroke); background-color: var(--surface-hover); }
 select.input:disabled { cursor: not-allowed; background-image: none; }
 
-/* Variante compacta para selects dentro de tabelas/linhas — a largura e a
-   height come from the call site; this only tightens the vertical padding, with
+/* Compact variant for selects inside tables and rows. Width and height come
+   from the call site; this only tightens the vertical padding, with
    the horizontal left to the base input, which reserves room for the chevron. */
 .input.sm { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
 
-/* Sem as setas nativas de incremento: num campo estreito (ex.: limites de
-   narrow field they sat on top of the value and were unreadable. Typing the
+/* No native spinner arrows: in a narrow field (such as the storage limits)
+   they sat on top of the value and were unreadable. Typing the
    number is the normal path here, and the spinner adds nothing. */
 input.input[type='number'] { -moz-appearance: textfield; }
 input.input[type='number']::-webkit-outer-spin-button,
@@ -79,7 +79,7 @@ input.input[type='number']::-webkit-inner-spin-button {
 /* ---------- checkboxes ----------
    The browser's native box is tiny and clashes with the palette — a small white
    square on dark navy. One global rule:
-   qualquer checkbox da app fica consistente, sem precisar de classe. */
+   every checkbox in the app stays consistent, with no class needed. */
 input[type='checkbox'] {
   appearance: none;
   -webkit-appearance: none;
@@ -222,7 +222,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 }
 .meter-fill { display: block; height: 100%; border-radius: var(--radius-pill); }
 .meter-fill.storage { background: #22c55e; }
-/* Estados do que tem teto: a cor diz o que o servidor vai fazer a seguir. */
+/* States of anything with a ceiling: the colour says what the server does next. */
 .meter-fill.ok { background: var(--ok); }
 .meter-fill.warn { background: var(--warn); }
 .meter-fill.full { background: var(--danger); }

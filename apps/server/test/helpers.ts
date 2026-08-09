@@ -60,7 +60,7 @@ export async function createUserAs(
     headers: { authorization: `Bearer ${adminToken}` },
     payload: { username, password, role },
   });
-  if (res.statusCode !== 201) throw new Error(`criar utilizador falhou: ${res.body}`);
+  if (res.statusCode !== 201) throw new Error(`creating the user failed: ${res.body}`);
   return login(app, username, password);
 }
 

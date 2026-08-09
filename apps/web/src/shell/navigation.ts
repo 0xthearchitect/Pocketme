@@ -2,8 +2,8 @@
  * Navigating between modules from inside a view, without threading `navigate`
  * through the registry contract, which is deliberately just `render(focusId)`.
  * A view asks for "open module X focused on Y" through an event on
- * window; o PocketShell escuta e faz o openPane. É tudo a mesma janela/webview,
- * por isso o evento chega sempre.
+ * the window; PocketShell listens and calls openPane. It's all one
+ * window/webview, so the event always arrives.
  *
  * Used by the dashboard's services card to jump into the Services app at the
  * clicked service.

@@ -1,3 +1,3 @@
 /// <reference types="vite/client" />
-// Declara os tipos de imports de assets do Vite (png, svg, …), para o
-// `import logo from './x.png'` ter tipo (string com o URL) no typecheck.
+// Declares the types of Vite's asset imports (png, svg, …) so that
+// `import logo from './x.png'` is typed as a string URL.

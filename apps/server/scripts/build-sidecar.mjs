@@ -1,7 +1,7 @@
-// Compila o sidecar (bun --compile) com o nome de ficheiro que o Tauri
-// espera para o externalBin "pocketme-server": <nome>-<target-triple>[.exe].
-// O triple vem de `rustc -vV` (o mesmo host que o Tauri vai usar para
-// resolve the sidecar) rather than process.platform, so it works the same on
+// Compiles the sidecar (bun --compile) under the filename Tauri expects for
+// the "pocketme-server" externalBin: <name>-<target-triple>[.exe]. The triple
+// comes from `rustc -vV` — the same host Tauri itself will use to resolve the
+// sidecar — rather than process.platform, so it works the same on
 // Linux, Windows and macOS with no per-OS branching in package.json.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -26,7 +26,7 @@ function rustHostTriple() {
   return line.slice('host:'.length).trim();
 }
 
-// Mapeia o target triple do Rust para o valor --target do `bun build --compile`.
+// Maps a Rust target triple to the --target value of `bun build --compile`.
 // https://bun.com/docs/bundler/executables#cross-compiling
 const BUN_TARGET_BY_RUST_TRIPLE = {
   'x86_64-unknown-linux-gnu': 'bun-linux-x64',
@@ -40,7 +40,7 @@ const triple = rustHostTriple();
 const bunTarget = BUN_TARGET_BY_RUST_TRIPLE[triple];
 if (!bunTarget) {
   throw new Error(
-    `Target Rust "${triple}" sem mapeamento para um alvo do Bun em BUN_TARGET_BY_RUST_TRIPLE (scripts/build-sidecar.mjs) — adiciona-o.`,
+    `Rust target "${triple}" has no Bun target mapped in BUN_TARGET_BY_RUST_TRIPLE (scripts/build-sidecar.mjs) — add it.`,
   );
 }
 

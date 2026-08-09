@@ -10,5 +10,5 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value < 10 && power > 0 ? 1 : 0)} ${UNITS[power]}`;
 }
 
-/** A unidade em que se pensa um teto de disco. */
+/** The unit a disk ceiling is thought about in. */
 export const GIB = 1024 ** 3;

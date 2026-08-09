@@ -12,8 +12,8 @@ import { UsersView } from './views/UsersView';
 
 /**
  * Registers the core repository's modules: platform (users) plus domain
- * Personal (chat, ficheiros). Chamado pelo entrypoint antes de montar.
- * Overlays (business) registam os seus com order >= 100.
+ * Personal (chat, files). Called by the entrypoint before mounting.
+ * Business overlays register theirs with order >= 100.
  */
 export function registerPersonalModules(): void {
   // Only the admin sees it: it shows machine telemetry (CPU, disk, network
@@ -28,8 +28,7 @@ export function registerPersonalModules(): void {
     key: 'chat', label: 'Chat', icon: MessageSquare, module: 'chat',
     // The channel info panel isn't counted here: ChatView grows the window when
     // it opens and shrinks it on close (see INFO_PANEL_DELTA), so this size is
-    // only that of
-    // sempre, canais + conversa.
+    // only that of the base layout: channels plus conversation.
     permission: 'chat:read', order: 10, paneSize: { width: 560, height: 620 },
     render: (id) => <ChatView focusId={id} />,
   });

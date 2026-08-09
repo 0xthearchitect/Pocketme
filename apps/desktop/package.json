@@ -2,7 +2,7 @@
   "name": "@pocketme/desktop",
   "private": true,
   "version": "0.1.0",
-  "description": "Pocketme Desktop — shell Tauri sobre a app web",
+  "description": "Pocketme Desktop — a Tauri shell around the web app",
   "license": "MIT",
   "scripts": {
     "dev": "tauri dev",

@@ -51,7 +51,7 @@ export const CORE_PERMISSIONS: PermissionMeta[] = [
   { key: 'security:manage', module: 'security', label: 'Manage access, limits and sessions' },
 ];
 
-/** As chaves conhecidas, para validar o que a UI tenta conceder/negar. */
+/** The known keys, to validate what the UI tries to grant or deny. */
 export function permissionKeys(extra: PermissionMeta[] = []): Set<string> {
   return new Set([...CORE_PERMISSIONS, ...extra].map((p) => p.key));
 }

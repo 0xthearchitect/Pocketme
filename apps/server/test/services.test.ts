@@ -301,7 +301,7 @@ describe('Services — the app centre', () => {
       method: 'POST',
       url: '/services',
       headers: auth(token),
-      payload: { slug: 'forgejo', name: 'Forgejo B' }, // nome diferente, mesma app
+      payload: { slug: 'forgejo', name: 'Forgejo B' }, // different name, same app
     });
     expect(second.statusCode).toBe(409);
   });
@@ -377,7 +377,7 @@ describe('Services — the app centre', () => {
       method: 'POST',
       url: '/services',
       headers: auth(token),
-      payload: { slug: 'forgejo', name: 'Forgejo' }, // mesmo nome
+      payload: { slug: 'forgejo', name: 'Forgejo' }, // same name
     });
     expect(dup.statusCode).toBe(409);
     const bogus = await app.inject({
@@ -392,8 +392,8 @@ describe('Services — the app centre', () => {
   it("an app's reverse-proxy requires a session: no token gives 401", async () => {
     app = await makeApp();
     await bootstrapAdmin(app);
-    // Sem qualquer credencial — o estranho na rede que sabe o caminho.
-    const root = await app.inject({ method: 'GET', url: '/services/qualquer/app/' });
+    // With no credential at all: a stranger on the network who knows the path.
+    const root = await app.inject({ method: 'GET', url: '/services/anything/app/' });
     expect(root.statusCode).toBe(401);
     // A sub-resource (an asset) is barred too, not only the root.
     const asset = await app.inject({ method: 'GET', url: '/services/qualquer/app/assets/css/index.css' });
@@ -412,7 +412,7 @@ describe('Services — the app centre', () => {
     expect(inst.reverseProxy).toBe(true); // the catalogue enables it by default
     expect(inst.publicAccess).toBe(false);
 
-    // Ligar public-access.
+    // Turn public-access on.
     const pub = await app.inject({
       method: 'PATCH',
       url: `/services/${inst.id}/integrations`,
@@ -449,7 +449,7 @@ describe('Services — the app centre', () => {
     expect(shares.map((s) => s.slug)).toEqual(['jellyfin']);
     expect(shares[0]!.id).toBe(jelly.id);
 
-    // Listar a pasta (vazia — sem container em modo de teste) responde 200 [].
+    // Listing the folder (empty, no container in test mode) answers 200 [].
     const ls = await app.inject({ method: 'GET', url: `/files/services/${jelly.id}`, headers: auth(token) });
     expect(ls.statusCode).toBe(200);
     expect(ls.json().entries).toEqual([]);

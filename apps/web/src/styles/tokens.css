@@ -16,8 +16,8 @@
   --violet-400: #8b8bff;
 
   /* ---------- semantics: surfaces ---------- */
-  --surface-0: var(--navy-900);        /* fundo do painel */
-  --surface-1: var(--navy-800);        /* inputs, itens elevados */
+  --surface-0: var(--navy-900);        /* panel background */
+  --surface-1: var(--navy-800);        /* inputs, raised items */
   --surface-2: var(--navy-700);        /* cards over surface-1 */
   --surface-header: var(--indigo-700); /* barra do header */
   --surface-hover: rgba(255, 255, 255, 0.06);
@@ -48,7 +48,7 @@
   --space-4: 16px;
   --space-5: 24px;
 
-  /* ---------- tipografia fluida (cqw resolve para 0 fora de um container) ---------- */
+  /* ---------- fluid typography (cqw resolves to 0 outside a container) ---------- */
   --fs-xs: clamp(10px, 0.8cqw + 9px, 11px);
   --fs-sm: clamp(12px, 1cqw + 11px, 13px);
   --fs-md: clamp(13px, 1.2cqw + 12px, 15px);
@@ -60,8 +60,8 @@
 
   --font: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* ---------- compatibilidade com o conceito anterior ("azul glass") ----------
-     As views e alguns estilos inline ainda usam estes nomes. Mapeados para a
+  /* ---------- compatibility with the earlier "glass blue" concept ----------
+     Some views and inline styles still use these names. Mapped onto the current
      palette, so they re-theme without touching JSX. Not for new code. */
   --bg-0: var(--navy-950);
   --bg-1: var(--navy-900);

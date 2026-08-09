@@ -1,7 +1,7 @@
 import zlib from 'node:zlib';
 
 export interface ZipEntry {
-  /** Caminho dentro do .zip, sempre com '/' — nunca o separador do SO. */
+  /** Path inside the .zip, always with '/' — never the OS separator. */
   path: string;
   data: Buffer;
 }
@@ -32,8 +32,8 @@ function dosDateTime(date: Date): { time: number; date: number } {
  * repetir o problema (ver a nota de upload em files.ts) de bibliotecas com
  * its own parsing or streaming behaving differently under the compiled sidecar
  * than under Node. Uses only `node:zlib`
- * (deflateRawSync), que os dois runtimes implementam de raiz. Sem Zip64 —
- * limitado a 4 GiB por entrada e por arquivo. Desde que o upload deixou de ter
+ * (deflateRawSync), which both runtimes implement natively. No Zip64, so it is
+ * limited to 4 GiB per entry and per archive. Since uploads lost their
  * fixed cap (only the disk quota stops it), this became a real limit: a
  * a folder holding a file above 4 GiB, or totalling more than 4 GiB, won't zip
  * correctly here — Zip64 is missing beyond that size. */

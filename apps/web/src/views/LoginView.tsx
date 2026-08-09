@@ -2,7 +2,7 @@ import { Boxes } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, getServerUrl, needsServerUrl, normalizeServerUrl, setServerUrl, setToken } from '../api';
 
-// Porta do servidor sidecar embutido na app desktop.
+// Port of the sidecar server embedded in the desktop app.
 const SIDECAR_URL = 'http://127.0.0.1:8722';
 
 type Probe = 'checking' | 'ok' | 'down';
@@ -126,7 +126,7 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
             minLength={8}
           />
         </label>
-        {/* No desktop o estado de bootstrap vem da sonda ao servidor; o
+        {/* On the desktop the bootstrap state comes from probing the server; the
             manual checkbox only makes sense in the browser, where there's no
             probe. */}
         {!askServer && (

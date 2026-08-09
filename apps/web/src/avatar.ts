@@ -16,7 +16,7 @@ const hash = (s: string): number => {
   return Math.abs(h);
 };
 
-/** Cor do avatar: a escolhida pelo utilizador ou uma derivada do nome. */
+/** Avatar colour: the one chosen by the user, or one derived from the name. */
 export const colorFor = (name: string, override?: string | null): string =>
   override || PALETTE[hash(name) % PALETTE.length]!;
 
@@ -29,8 +29,8 @@ const AVATAR_SIZE = 256;
 const AVATAR_QUALITY = 0.85;
 
 /**
- * Prepara um ficheiro escolhido pelo utilizador para servir de avatar: corta
- * ao centro em quadrado e reduz a AVATAR_SIZE, devolvendo um data URI JPEG.
+ * Prepares a chosen file to serve as an avatar: centre-crops it to a square and
+ * scales it down to AVATAR_SIZE, returning a JPEG data URI.
  *
  * Done here rather than on the server so the server needs no image library, and
  * what travels and is stored stays small whatever the camera produced.

@@ -3,13 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeApp } from './helpers.js';
 
 /**
- * O cliente desktop fala de tauri://localhost para o servidor local, portanto
+ * The desktop client talks from tauri://localhost to the local server, so it
  * crosses CORS, and a preflight that doesn't advertise the method makes the
  * webview refuse the request before sending it. A browser doesn't catch this:
- * the SPA is
- * servida por este mesmo servidor, logo same-origin.
+ * there the SPA is served by this same server, hence same-origin.
  */
-describe('CORS para o cliente desktop', () => {
+describe('CORS for the desktop client', () => {
   let app: FastifyInstance;
 
   beforeEach(async () => {
@@ -38,7 +37,7 @@ describe('CORS para o cliente desktop', () => {
     expect(res.headers['access-control-allow-methods']).toContain(method);
   });
 
-  it('devolve a origem do pedido, para o webview aceitar a resposta', async () => {
+  it('echoes the request origin, so the webview accepts the response', async () => {
     const res = await preflight('PATCH');
     expect(res.headers['access-control-allow-origin']).toBe('tauri://localhost');
   });

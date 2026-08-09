@@ -110,7 +110,7 @@ export function registerSecurityRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── Acesso: overrides por utilizador ─────────────────────────────────────
+  // ── Access: per-user overrides ───────────────────────────────────────────
   const userById = (id: string): { id: string; role_id: string; role: string } | undefined =>
     app.db
       .prepare('SELECT u.id, u.role_id, r.name AS role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?')

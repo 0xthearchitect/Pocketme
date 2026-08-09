@@ -874,7 +874,7 @@ async function terrariaPlayers(restPort: number, token: string): Promise<Players
       maxplayers?: number | string;
       players?: { nickname?: string; username?: string }[];
     };
-    // O TShock devolve status '200' (string) no corpo quando o token serve.
+    // TShock answers with status '200' (a string) in the body when the token is valid.
     if (body.status && String(body.status) !== '200') return null;
     const online = Number(body.playercount ?? 0) || 0;
     const max = Number(body.maxplayers ?? 0) || 0;
@@ -1037,9 +1037,10 @@ export const servicesModule: AtlasModule = {
           ? `https://127.0.0.1:${HTTPS_PORT}/services/${row.id}/app`
           : `http://127.0.0.1:${app.config.port}/services/${row.id}/app`;
       }
-      // Terraria/TShock: WORLD_FILENAME diz-lhe qual mundo carregar/criar (sem
-      // isto cai no prompt interativo "Choose World" e nunca serve); as flags
-      // -autocreate/-worldname/-difficulty criam o mundo na primeira vez.
+      // Terraria/TShock: WORLD_FILENAME tells it which world to load or create
+      // — without it the server drops into the interactive "Choose World"
+      // prompt and never serves. The -autocreate/-worldname/-difficulty flags
+      // create the world the first time.
       let command: string[] | undefined;
       if (row.slug === 'terraria') {
         env.WORLD_FILENAME = TERRARIA_WORLD_FILE;
@@ -1215,8 +1216,8 @@ export const servicesModule: AtlasModule = {
             slug: z.string(),
             name: z.string().min(1).max(64).optional(),
             integrations: z.array(z.string()).optional(),
-            // Config inicial de um servidor de jogo (Terraria). Parcial: o wizard
-            // manda o que o utilizador tocou, o resto vem dos defaults.
+            // Initial config for a game server. Partial: the wizard sends only
+            // what was touched, the rest comes from the defaults.
             terraria: terrariaConfigSchema.partial().optional(),
           }),
         },
@@ -1227,7 +1228,7 @@ export const servicesModule: AtlasModule = {
         if (!appMeta) return reply.code(404).send({ error: 'App not in catalog' });
         // Singleton app (the norm for self-hosted): one instance per server.
         // `!= null`, not `!== undefined`: the sidecar's bun:sqlite returns null
-        // numa .get() sem linha e o `!== undefined` daria sempre "existe".
+        // from a .get() with no row, so `!== undefined` would always say "exists".
         if (appMeta.singleton) {
           const already = db.prepare('SELECT 1 FROM services WHERE slug = ?').get(req.body.slug);
           if (already != null) return reply.code(409).send({ error: 'This app is already installed' });
@@ -1449,7 +1450,7 @@ export const servicesModule: AtlasModule = {
         );
 
         // Recreate the container when something baked into it changes: the bind
-        // (public-access, 0.0.0.0 ↔ 127.0.0.1), a montagem da pasta partilhada
+        // address (public-access, 0.0.0.0 ↔ 127.0.0.1), the shared folder mount
         // (files, only when the app has filesMount) or, for apps that declare
         // it, the env that follows the reverse-proxy. Only when a real
         // existir container real.
@@ -1514,7 +1515,7 @@ export const servicesModule: AtlasModule = {
           const ins = await inspectContainer(cn);
           if (ins.exists) {
             await seedTShockFiles(volumeName(row), cfg.terraria, cfg.restToken ?? '').catch((err) =>
-              app.log.error({ err, id: row.id }, 'services: reseed dos ficheiros do TShock falhou'),
+              app.log.error({ err, id: row.id }, 'services: reseeding the TShock files failed'),
             );
             // Restart so TShock re-reads its config, which it only loads at
             // boot. The live settings (max players, password, motd) apply at
@@ -1534,9 +1535,10 @@ export const servicesModule: AtlasModule = {
     );
 
     // Create a new world — deletes the current one (destructive, hence
-    // como desinstalar) e provisiona de novo, para o container recriar com as
-    // the current world flags (new size, difficulty and name, baked into the
-    // CMD) e o -autocreate gerar um mundo fresco. Remove o container ANTES de
+    // services:manage, like uninstall) and provisions again, so the container
+    // is recreated with the current world flags (size, difficulty and name are
+    // baked into the CMD) and -autocreate generates a fresh world. The
+    // container is removed BEFORE
     // deleting the world — a running server holds it in memory and rewrites it on exit.
     r.post(
       '/services/:id/reset-world',
@@ -1557,9 +1559,9 @@ export const servicesModule: AtlasModule = {
         if (useDocker && appMeta.docker) {
           const cfg = parseConfig(row.config);
           const hostPort = cfg.hostPort ?? appMeta.docker.port;
-          await removeContainer(containerName(row)); // para + remove: liberta o mundo
+          await removeContainer(containerName(row)); // stop + remove: releases the world
           await resetTerrariaWorld(volumeName(row)).catch((err) =>
-            app.log.error({ err, id: row.id }, 'services: reset do mundo falhou'),
+            app.log.error({ err, id: row.id }, 'services: world reset failed'),
           );
           try {
             await provision(row, row.version, hostPort);
@@ -1579,8 +1581,8 @@ export const servicesModule: AtlasModule = {
     // Online players on a game server. Reads TShock's REST API over loopback;
     // best-effort — `available:false` when there's no Docker, the server is
     // stopped, the REST API isn't up yet, or the instance predates it
-    // (sem restPort/restToken, ainda por atualizar para o TShock). `max` vem
-    // sempre da config, para a UI poder mostrar "— / 8" mesmo sem contagem viva.
+    // (no restPort/restToken, not yet updated to TShock). `max` always comes
+    // from the config, so the UI can show "— / 8" even with no live count.
     r.get(
       '/services/:id/players',
       {
@@ -1610,8 +1612,8 @@ export const servicesModule: AtlasModule = {
     );
 
     // Removing an app is destructive and structural: services:manage, like
-    // canais no chat exige chat:manage. Remove o container E o volume — o
-    // the frontend warns that the instance's data will be removed.
+    // deleting a chat channel requires chat:manage. Removes the container AND
+    // the volume, and the frontend warns that the instance's data goes with it.
     r.delete(
       '/services/:id',
       {
@@ -1625,8 +1627,8 @@ export const servicesModule: AtlasModule = {
           await removeContainer(containerName(row));
           await removeVolume(volumeName(row));
         }
-        // A pasta partilhada com o Files vive em data/services/<id> (conta para
-        // the quota); uninstalling takes it too, like the volume.
+        // The folder shared with Files lives in data/services/<id> and counts
+        // towards the quota; uninstalling takes it too, like the volume.
         fs.rmSync(serviceShareDir(app.config.dbPath, row.id), { recursive: true, force: true });
         db.prepare('DELETE FROM services WHERE id = ?').run(row.id);
         publish('services.uninstalled', { id: row.id, name: row.name });

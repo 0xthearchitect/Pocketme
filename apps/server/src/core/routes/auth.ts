@@ -79,7 +79,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       const { username, password, device_name } = req.body;
       const user = findUserByUsername(app.db, username);
 
-      // Conta trancada por falhas repetidas: recusa antes de tocar na password.
+      // Account locked by repeated failures: refuse before touching the password.
       if (user) {
         const remainingMs = lockoutRemainingMs(user);
         if (remainingMs > 0) {

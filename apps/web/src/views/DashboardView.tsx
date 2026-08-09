@@ -35,7 +35,7 @@ interface DashService {
   name: string;
   status: 'running' | 'stopped' | 'installing' | 'updating' | 'error';
   version: string;
-  /** Caminho do reverse-proxy autenticado (`/services/<id>/app/`); null sem container. */
+  /** Authenticated reverse-proxy path (`/services/<id>/app/`); null with no container. */
   openPath: string | null;
   integrations: string[];
   stats: { uptime: number };
@@ -64,7 +64,7 @@ interface SystemInfo {
   };
 }
 
-/** De quanto em quanto tempo se refresca. O pedido mede o CPU durante 150ms. */
+/** How often to refresh. The request samples CPU for 150ms. */
 const POLL_MS = 5000;
 
 function formatUptime(seconds: number): string {

@@ -6,7 +6,7 @@ import { auth, bootstrapAdmin, createUserAs, makeApp } from './helpers.js';
 /**
  * Server settings (core/routes/settings.ts) — today, the mDNS name. The mDNS
  * announcement itself isn't exercised here: startMdns only runs in main.ts,
- * nunca em buildApp, por isso nenhum teste abre sockets UDP.
+ * never in buildApp, so no test opens UDP sockets.
  */
 describe('settings: the server\'s mDNS name', () => {
   let app: FastifyInstance;
@@ -49,7 +49,7 @@ describe('settings: the server\'s mDNS name', () => {
     await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: 'temporario' } });
     const cleared = await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: null } });
     expect(cleared.statusCode).toBe(200);
-    // Volta a coincidir com o hostname sanitizado (o mesmo default).
+    // Back to matching the sanitised hostname, the same default.
     const expected = os.hostname().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '') || 'pocketme';
     expect((await systemNetwork()).mdnsName).toBe(expected);
   });
@@ -57,7 +57,7 @@ describe('settings: the server\'s mDNS name', () => {
   it('refuses an invalid name', async () => {
     for (const bad of ['Casa Local', 'nome_com_underscore', '-comeca-com-hifen', 'MAIUSCULAS', '']) {
       const res = await app.inject({ method: 'PUT', url: '/settings/mdns', headers: auth(token), payload: { name: bad } });
-      expect(res.statusCode, `"${bad}" devia ser recusado`).toBe(400);
+      expect(res.statusCode, `"${bad}" should be refused`).toBe(400);
     }
   });
 

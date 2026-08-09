@@ -33,7 +33,7 @@ describe('chat: messages and channels', () => {
   const listMessages = async (as = token) =>
     (await app.inject({ method: 'GET', url: `/chat/channels/${channelId}/messages`, headers: auth(as) })).json();
 
-  it('a mensagem vem com o autor: nome, cor e foto', async () => {
+  it('a message arrives with its author: name, colour and photo', async () => {
     await send('Hello!');
     const [message] = await listMessages();
     expect(message).toMatchObject({ author: 'admin', content: 'Hello!' });
@@ -65,7 +65,7 @@ describe('chat: messages and channels', () => {
 
   it('another user cannot edit the message — not even a moderator', async () => {
     const moderator = await createUserAs(app, token, 'mod-edit', 'moderator');
-    const created = await send('mensagem do admin');
+    const created = await send('a message from the admin');
     const res = await app.inject({
       method: 'PATCH',
       url: `/chat/messages/${created.json().id}`,
@@ -76,7 +76,7 @@ describe('chat: messages and channels', () => {
   });
 
   it('the author deletes their own message — soft delete, gone from the listing', async () => {
-    const created = await send('para apagar');
+    const created = await send('to be deleted');
     const res = await app.inject({
       method: 'DELETE',
       url: `/chat/messages/${created.json().id}`,
@@ -87,8 +87,8 @@ describe('chat: messages and channels', () => {
   });
 
   it('a member cannot delete another\'s message, but the admin can moderate', async () => {
-    const member = await createUserAs(app, token, 'membro-chat', 'member');
-    const created = await send('mensagem do admin', token);
+    const member = await createUserAs(app, token, 'chat-member', 'member');
+    const created = await send('a message from the admin', token);
 
     const deniedByMember = await app.inject({
       method: 'DELETE',
@@ -133,7 +133,7 @@ describe('chat: messages and channels', () => {
     expect(list.json().find((c: { id: string }) => c.id === channelId).topic).toBe('New topic');
   });
 
-  it('quem criou o canal apaga-o — desaparece da listagem', async () => {
+  it('whoever created the channel deletes it — it leaves the listing', async () => {
     const res = await app.inject({
       method: 'DELETE',
       url: `/chat/channels/${channelId}`,
@@ -147,7 +147,7 @@ describe('chat: messages and channels', () => {
   // chat:write is speaking, not deciding everyone's channel structure — that's
   // managing the chat, and belongs to moderator and admin.
   it('a member cannot create, retopic or delete channels', async () => {
-    const member = await createUserAs(app, token, 'membro-canais', 'member');
+    const member = await createUserAs(app, token, 'channels-member', 'member');
 
     const create = await app.inject({
       method: 'POST',
@@ -177,7 +177,7 @@ describe('chat: messages and channels', () => {
   });
 
   it('a moderator creates, retopics and deletes channels, including others\'', async () => {
-    const moderator = await createUserAs(app, token, 'mod-canais', 'moderator');
+    const moderator = await createUserAs(app, token, 'channels-mod', 'moderator');
     const own = await app.inject({
       method: 'POST',
       url: '/chat/channels',
@@ -192,7 +192,7 @@ describe('chat: messages and channels', () => {
     });
     expect(deleteOwn.statusCode).toBe(200);
 
-    // channelId foi criado pelo admin — o moderator apaga-o na mesma.
+    // channelId was created by the admin — the moderator deletes it anyway.
     const deleteOther = await app.inject({
       method: 'DELETE',
       url: `/chat/channels/${channelId}`,
@@ -202,8 +202,8 @@ describe('chat: messages and channels', () => {
   });
 
   it('a moderator deletes another\'s message; a member cannot', async () => {
-    const created = await send('mensagem do admin');
-    const member = await createUserAs(app, token, 'membro-msg', 'member');
+    const created = await send('a message from the admin');
+    const member = await createUserAs(app, token, 'msg-member', 'member');
     const denied = await app.inject({
       method: 'DELETE',
       url: `/chat/messages/${created.json().id}`,
@@ -229,8 +229,8 @@ describe('chat: messages and channels', () => {
     expect(patch.statusCode).toBe(401);
   });
 
-  it('lista quem tem acesso ao chat', async () => {
-    await createUserAs(app, token, 'membro-lista', 'member');
+  it('lists who has access to chat', async () => {
+    await createUserAs(app, token, 'list-member', 'member');
     const res = await app.inject({
       method: 'GET',
       url: `/chat/channels/${channelId}/members`,
@@ -238,6 +238,6 @@ describe('chat: messages and channels', () => {
     });
     expect(res.statusCode).toBe(200);
     const usernames = res.json().map((u: { username: string }) => u.username);
-    expect(usernames).toEqual(expect.arrayContaining(['admin', 'membro-lista']));
+    expect(usernames).toEqual(expect.arrayContaining(['admin', 'list-member']));
   });
 });

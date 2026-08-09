@@ -2,7 +2,7 @@
   "name": "pocketme",
   "private": true,
   "version": "0.1.0",
-  "description": "Pocketme — Sistema Operativo Empresarial para PMEs: offline-first, modular, IA local",
+  "description": "Pocketme — a self-hosted, offline-first, modular workspace with local AI",
   "license": "MIT",
   "workspaces": [
     "apps/*",

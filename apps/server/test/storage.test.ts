@@ -7,7 +7,7 @@ import { auth, bootstrapAdmin, createUserAs, login, makeApp } from './helpers.js
 
 /**
  * The disk quota (src/core/storage.ts). Unlike the rest of the suite, this
- * corre sobre uma BD em ficheiro: a quota mede a pasta de dados, e com
+ * one runs against a file-backed DB: the quota measures the data folder, and with
  * :memory: there's no folder to measure.
  *
  * Fullness is reached by dropping a blob in the folder and setting the ceiling
@@ -17,7 +17,7 @@ import { auth, bootstrapAdmin, createUserAs, login, makeApp } from './helpers.js
 const MIN_LIMIT = 64 * 1024 * 1024;
 const GIB = 1024 ** 3;
 
-describe('quota de disco', () => {
+describe('disk quota', () => {
   let app: FastifyInstance;
   let token: string;
   let dir: string;
@@ -35,11 +35,11 @@ describe('quota de disco', () => {
   const setLimit = (limit: number | null, as = token) =>
     app.inject({ method: 'PUT', url: '/storage', headers: auth(as), payload: { limit } });
 
-  // Uma escrita qualquer serve para exercer o hook de quota (bloqueia
-  // POST/PUT/PATCH quando cheio) — aqui criar uma pasta nos Files.
+  // Any write exercises the quota hook, which blocks POST/PUT/PATCH once
+  // full — here, creating a folder in Files.
   let folderSeq = 0;
   const newItem = (as = token) =>
-    app.inject({ method: 'POST', url: '/files/folders', headers: auth(as), payload: { name: `pasta-${folderSeq++}` } });
+    app.inject({ method: 'POST', url: '/files/folders', headers: auth(as), payload: { name: `folder-${folderSeq++}` } });
 
   /** Pushes usage above the minimum ceiling so the server sees itself full. */
   const fillDisk = (): void => {
@@ -51,11 +51,11 @@ describe('quota de disco', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ limit: null, full: false });
     // A freshly created DB already takes some space: a 0 would mean we weren't
-    // medir a pasta de dados de verdade.
+    // really measuring the data folder.
     expect(res.json().used).toBeGreaterThan(0);
   });
 
-  it('guarda o teto definido', async () => {
+  it('stores the configured ceiling', async () => {
     expect((await setLimit(10 * GIB)).statusCode).toBe(200);
     const res = await app.inject({ method: 'GET', url: '/storage', headers: auth(token) });
     expect(res.json()).toMatchObject({ limit: 10 * GIB, full: false });
@@ -65,7 +65,7 @@ describe('quota de disco', () => {
     expect((await setLimit(1024)).statusCode).toBe(400);
   });
 
-  it('escrever passa enquanto houver folga', async () => {
+  it('writing passes while there is headroom', async () => {
     await setLimit(10 * GIB);
     expect((await newItem()).statusCode).toBe(201);
   });
@@ -104,7 +104,7 @@ describe('quota de disco', () => {
   });
 
   // The two ways out: raising the ceiling, and signing in to get there.
-  it('cheio: levantar o teto continua a passar, e volta a deixar escrever', async () => {
+  it('when full, raising the ceiling still goes through and writing resumes', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
     expect((await newItem()).statusCode).toBe(507);
@@ -113,7 +113,7 @@ describe('quota de disco', () => {
     expect((await newItem()).statusCode).toBe(201);
   });
 
-  it('cheio: entrar na app continua a passar', async () => {
+  it('full: signing in still goes through', async () => {
     fillDisk();
     await setLimit(MIN_LIMIT);
     await expect(login(app, 'admin', 'admin-pass-123')).resolves.toBeTruthy();

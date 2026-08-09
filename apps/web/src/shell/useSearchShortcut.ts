@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Atalho global da pesquisa (Ctrl/⌘+F para abrir, Escape para fechar), como no
- * conceito.
+ * Global search shortcut (Ctrl/⌘+F to open, Escape to close).
  *
  * Lives in the shells rather than the session because each shows search in its
- * maneira: modal no browser, painel ao lado da sidebar no pocket.
+ * own way: a modal in the browser, a panel beside the sidebar in the pocket.
  */
 export function useSearchShortcut(open: () => void, close: () => void): void {
   // Held in a ref so the listener is registered once, without capturing stale

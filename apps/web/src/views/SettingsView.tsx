@@ -232,8 +232,8 @@ interface NetworkInfo {
 const MDNS_NAME_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /**
- * Como se chega a este servidor a partir de outro dispositivo. O nome mDNS
- * (`<nome>.local`) evita ter de saber o IP; os IPs da LAN ficam como recurso
+ * How this server is reached from another device. The mDNS name
+ * (`<name>.local`) saves having to know the IP; the LAN IPs are the fallback
  * for networks where mDNS doesn't get through. Editing the name belongs to the
  * machine (storage:manage).
  */
@@ -297,10 +297,9 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
   // One address per resolution route — there's no single name every OS resolves:
   // Windows resolves the plain name via LLMNR, Apple and mobile the `.local` via
   // mDNS, and
-  // o IP funciona sempre. Cada dispositivo escolhe o que lhe serve.
-  // Sem `:8722`: o campo Server assume a porta do sidecar (normalizeServerUrl em
-  // the IP always works. The panel is for pasting into the login field, so it
-  // shows only the name or IP.
+  // the IP always works. Each device picks whichever suits it. No `:8722`
+  // here: the Server field assumes the sidecar's port (normalizeServerUrl in
+  // api.ts), and the panel exists to be pasted into that field.
   const addresses: { addr: string; hint: string; icon: LucideIcon }[] = [
     { addr: net.mdnsName, hint: 'Windows', icon: Monitor },
     { addr: `${net.mdnsName}.local`, hint: 'Apple · mobile · Linux', icon: Smartphone },
@@ -372,8 +371,8 @@ function ServerAddressSection({ me }: { me: Me }): JSX.Element {
 
 /**
  * Optional local HTTPS. Some Services apps only work
- * sobre https — este interruptor arranca um terminador TLS em 127.0.0.1, e essas
- * those apps open in the browser at that https address. A machine setting.
+ * over https, so this switch starts a TLS terminator on 127.0.0.1 and those
+ * apps open in the browser at that https address. A machine setting.
  */
 function HttpsSection(): JSX.Element {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -474,8 +473,8 @@ function HttpsSection(): JSX.Element {
 
 /**
  * Browser access. Pocketme is a desktop app; this opens a second
- * porta de entrada — a mesma UI, servida por HTTP, para se abrir num browser
- * from a phone or another laptop, with nothing to install. Off by default, and
+ * way in: the same UI, served over HTTP, to open in a browser from a phone or
+ * another laptop, with nothing to install. Off by default, and
  * a machine setting like HTTPS.
  *
  * It opens no new port: the server already listens on the LAN, which is how

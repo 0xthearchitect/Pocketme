@@ -1,7 +1,7 @@
 [package]
 name = "pocketme-desktop"
 version = "0.1.0"
-description = "Pocketme Desktop — Sistema Operativo Empresarial para PMEs"
+description = "Pocketme Desktop — a self-hosted workspace in your pocket"
 edition = "2021"
 license = "MIT"
 

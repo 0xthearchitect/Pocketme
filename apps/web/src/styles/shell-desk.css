@@ -1,5 +1,5 @@
 /* The desktop "desk": sidebar plus the open module's cards, in the SAME
-   janela (pocketme_content_dashboard.png).
+   window.
 
    One window rather than two, because Wayland doesn't let an application know
    or set its own window positions — they can only stay joined by being the same
@@ -15,7 +15,7 @@
   background: transparent;
 }
 
-/* A sidebar manda na largura; o painel fica com o resto. */
+/* The sidebar dictates the width; the pane takes the rest. */
 .desk > .pocket-root {
   width: var(--sidebar-w, 360px);
   flex-shrink: 0;
@@ -117,7 +117,7 @@
 .service-grid {
   display: grid;
   /* auto-fill, not auto-fit: with a single service the card keeps its natural
-     natural em vez de esticar por toda a largura. */
+     width instead of stretching across the whole row. */
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--space-3);
   align-content: start;

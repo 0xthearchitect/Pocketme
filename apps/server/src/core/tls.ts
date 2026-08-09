@@ -104,7 +104,7 @@ function generateCaAndLeaf(forge: typeof import('node-forge')): {
   ]);
   caCert.sign(caKeys.privateKey, forge.md.sha256.create());
 
-  // Leaf p/ 127.0.0.1 + localhost, assinado pela CA.
+  // Leaf for 127.0.0.1 + localhost, signed by the CA.
   const leafKeys = pki.rsa.generateKeyPair(2048);
   const leafCert = pki.createCertificate();
   leafCert.publicKey = leafKeys.publicKey;
