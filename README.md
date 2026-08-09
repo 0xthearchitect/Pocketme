@@ -1,14 +1,22 @@
-# Pocketme
+<p align="center">
+  <img src=".github/screenshots/logo.png" width="96" alt="Pocketme" />
+</p>
 
-**Your own private workspace, running on your own hardware.**
+<h1 align="center">Pocketme</h1>
 
-Chat, files and a growing library of self-hosted apps — Git, media, a
-password vault, an AI chat UI, even a game server — all reachable from one
-small widget that lives in your tray. No subscriptions, no accounts on
-someone else's server, no one else's eyes on your data.
+<p align="center"><strong>Your own private workspace, running on your own hardware.</strong></p>
 
-[![CI](https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml/badge.svg)](https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<p align="center">
+  Chat, files and a growing library of self-hosted apps — Git, media, a
+  password vault, an AI chat UI, even a game server — all reachable from one
+  small widget that lives in your tray. No subscriptions, no accounts on
+  someone else's server, no one else's eyes on your data.
+</p>
+
+<p align="center">
+  <a href="https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml"><img src="https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+</p>
 
 <p align="center">
   <img src=".github/screenshots/chat.png" width="49%" alt="Realtime chat in Pocketme" />

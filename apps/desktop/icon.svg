@@ -1,20 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0f172a"/>
-      <stop offset="1" stop-color="#020617"/>
-    </linearGradient>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4ade80"/>
-      <stop offset="1" stop-color="#16a34a"/>
+      <stop offset="0" stop-color="#1d1d3f"/>
+      <stop offset="1" stop-color="#101024"/>
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
-  <!-- módulos do Pocketme: quatro blocos acoplados -->
-  <g stroke="url(#g)" stroke-width="44" fill="none" stroke-linejoin="round">
-    <rect x="252" y="252" width="220" height="220" rx="48"/>
-    <rect x="552" y="252" width="220" height="220" rx="48"/>
-    <rect x="252" y="552" width="220" height="220" rx="48"/>
-  </g>
-  <rect x="552" y="552" width="220" height="220" rx="48" fill="url(#g)"/>
+  <rect x="222" y="322" width="580" height="480" rx="104" fill="#8b8bff"/>
+  <rect x="437" y="322" width="150" height="96" rx="48" fill="#101024"/>
 </svg>
