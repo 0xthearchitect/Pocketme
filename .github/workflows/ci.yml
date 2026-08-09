@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 20 rather than the latest: better-sqlite3 ships a prebuild for it,
+      # so the install never falls through to compiling it with node-gyp.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Before the server tests: browser access serves this bundle, and the
+      # tests covering it need something real to fetch.
+      - name: Build the web client
+        run: npm run build -w @pocketme/web
+
+      - name: Typecheck the server
+        run: npm run typecheck -w @pocketme/server
+
+      - name: Test
+        run: npm test

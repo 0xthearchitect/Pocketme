@@ -1,5 +1,8 @@
 # Pocketme
 
+[![CI](https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml/badge.svg)](https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 ## Goal
 A hybrid, offline-first, modular and extensible operating platform for small and
 medium companies.
