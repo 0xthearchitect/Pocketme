@@ -79,7 +79,7 @@ name resolves on every OS without network configuration. The name (defaulting to
 the machine's hostname) is edited in **Settings → This server**, which also shows
 the three copyable addresses. On Windows the installer opens the firewall ports
 automatically; on a Linux client, resolving `.local` requires `nss-mdns`. There's
-a step-by-step guide in the **README → "Advanced network configuration"**.
+a step-by-step guide in [23 — Installation and Networking](23_Installation.md).
 
 ## Future improvements
 - Local extensions and plugins through the [Marketplace](13_Marketplace.md).

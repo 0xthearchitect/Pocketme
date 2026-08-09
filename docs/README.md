@@ -59,6 +59,9 @@ See [21 — Editions](21_Editions.md).
 - [20 — Backlog](20_Backlog.md)
 - [22 — Implementation Plan](22_Implementation_Plan.md)
 
+### Setup
+- [23 — Installation and Networking](23_Installation.md)
+
 ### Architecture decisions (ADR)
 - [ADR-0001 — Technology stack](adr/0001-technology-stack.md)
 - [ADR-0002 — Open-core split (2 repos)](adr/0002-open-core-split.md)
