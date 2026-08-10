@@ -59,12 +59,21 @@ jobs:
       - name: Build the sidecar
         run: npm run build:sidecar -w @pocketme/server
 
+      - name: Resolve the release tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "RELEASE_TAG=${{ inputs.tag }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
+          fi
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
-          tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          releaseName: 'Pocketme ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}'
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: Pocketme ${{ env.RELEASE_TAG }}
           releaseDraft: true
           prerelease: false
