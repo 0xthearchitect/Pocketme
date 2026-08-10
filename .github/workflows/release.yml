@@ -31,8 +31,14 @@ jobs:
             name: windows
           - platform: macos-latest
             name: macos-arm64
-          - platform: macos-13
-            name: macos-x64
+          # No macos-13 (Intel) entry: GitHub's hosted macos-13 runners have
+          # been sitting queued for hours rather than picking up jobs, a
+          # capacity issue on their end, not ours — the other three platforms
+          # finish in under 10 minutes each. Apple Silicon is the default Mac
+          # since 2020, so we ship arm64 only for now; revisit if Intel
+          # support turns out to matter, ideally by cross-compiling
+          # x86_64-apple-darwin from this same arm64 runner instead of
+          # depending on a native macos-13 one.
 
     runs-on: ${{ matrix.platform }}
     steps:
