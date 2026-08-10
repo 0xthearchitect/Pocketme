@@ -11,7 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml"><img src="https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+</p>
+
+<p align="center">
+  <img src=".github/screenshots/meta-badges.png" height="42" alt="MIT licensed · self-hosted · Windows, macOS and Linux" />
 </p>
 
 <p align="center">
