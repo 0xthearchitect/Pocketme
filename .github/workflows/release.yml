@@ -1,0 +1,70 @@
+name: Release
+
+# Builds the desktop app on all three OSes and attaches the installers to a
+# GitHub Release. Each matrix entry builds natively (no cross-compilation) —
+# the sidecar's target name comes from `rustc -vV`'s own host triple
+# (apps/server/scripts/build-sidecar.mjs), so cross-targeting a non-native
+# architecture would silently mislabel that binary.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v0.1.0). Required for manual runs.'
+        required: true
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            name: linux
+          - platform: windows-latest
+            name: windows
+          - platform: macos-latest
+            name: macos-arm64
+          - platform: macos-13
+            name: macos-x64
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the web client
+        run: npm run build -w @pocketme/web
+
+      - name: Build the sidecar
+        run: npm run build:sidecar -w @pocketme/server
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          releaseName: 'Pocketme ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}'
+          releaseDraft: true
+          prerelease: false
