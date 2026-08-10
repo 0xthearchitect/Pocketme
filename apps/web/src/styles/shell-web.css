@@ -36,9 +36,14 @@ html:not(.is-tauri) .pocket-window {
 
 /* Column width: in a browser the screen decides, not the window. --sidebar-w is
    ignored here, since on the desktop it means the window's width, saved from
-   drag to drag, which has no meaning in a tab. */
+   drag to drag, which has no meaning in a tab.
+   The collapse button still has to do something, though, and what it sets is the
+   rail state — so that, rather than the width it also sets, is what's read. */
 html:not(.is-tauri) .desk > .pocket-root {
   width: 280px;
+}
+html:not(.is-tauri) .desk[data-rail='true'] > .pocket-root {
+  width: 72px;
 }
 
 /* ---------- what belonged to the window and doesn't belong here ---------- */
@@ -90,8 +95,15 @@ html:not(.is-tauri) .dashboard {
    the labels, accordion and search box to collapse on their own, tooltips
    included. */
 @media (max-width: 900px) {
-  html:not(.is-tauri) .desk > .pocket-root {
+  /* The rail isn't a preference here, it's the only thing that fits — so it wins
+     over the state above, and the button that would claim otherwise goes away,
+     like pin and hide did. */
+  html:not(.is-tauri) .desk > .pocket-root,
+  html:not(.is-tauri) .desk[data-rail='true'] > .pocket-root {
     width: 72px;
+  }
+  html:not(.is-tauri) .pocket-controls {
+    display: none;
   }
   html:not(.is-tauri) .desk-pane {
     padding: var(--space-3);

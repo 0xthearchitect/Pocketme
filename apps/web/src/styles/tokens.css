@@ -4,6 +4,7 @@
    semantic ones. */
 :root {
   /* ---------- primitivas ---------- */
+  --navy-990: #0a0a16;
   --navy-950: #101024;
   --navy-900: #16162e;
   --navy-800: #1d1d3f;
@@ -16,6 +17,7 @@
   --violet-400: #8b8bff;
 
   /* ---------- semantics: surfaces ---------- */
+  --surface-deep: var(--navy-990);     /* below the panel: the login ground */
   --surface-0: var(--navy-900);        /* panel background */
   --surface-1: var(--navy-800);        /* inputs, raised items */
   --surface-2: var(--navy-700);        /* cards over surface-1 */
@@ -30,6 +32,9 @@
   --accent: var(--violet-400);
   --ok: #34d399;
   --danger: #f4574d;
+  --danger-tint: rgba(244, 87, 77, 0.13);   /* ground for a message */
+  --danger-line: rgba(244, 87, 77, 0.32);
+  --danger-text: #ffb3ad;                    /* legible on that ground */
   --warn: #fbbf24;
   --stroke: rgba(255, 255, 255, 0.1);
   --stroke-soft: rgba(255, 255, 255, 0.06);

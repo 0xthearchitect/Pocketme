@@ -5,11 +5,18 @@
 .login-screen { min-height: 100dvh; display: grid; place-items: center; padding: var(--space-5); }
 .login-card {
   width: min(380px, 92vw);
-  background: var(--surface-1);
+  background: var(--surface-deep);
   border: 1px solid var(--stroke);
   box-shadow: var(--shadow-pop);
   border-radius: var(--radius-lg);
   padding: 32px;
+}
+/* The shared field fill is a translucent black, which is meant to sink into a
+   panel — on this near-black card it vanishes and the fields stop reading as
+   fields. Here they lift off the ground instead. */
+.login-card .input {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--stroke);
 }
 .login-card h1 {
   margin: 0 0 var(--space-4);
@@ -32,6 +39,12 @@
   box-shadow: none;
   border-radius: 0;
   padding: clamp(16px, 6cqw, 28px);
+}
+/* With the card transparent, the ground is the panel again, so the fields go
+   back to sinking into it like every other field in the app. */
+.pocket-window .login-card .input {
+  background: var(--surface-sunken);
+  border-color: var(--stroke-soft);
 }
 
 /* ---------- chat ---------- */

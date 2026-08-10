@@ -1,3 +1,4 @@
+import { AlertCircle } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, getServerUrl, needsServerUrl, normalizeServerUrl, setServerUrl, setToken } from '../api';
 import logo from '../assets/logo.png';
@@ -18,14 +19,18 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
   const [busy, setBusy] = useState(false);
 
   // Probes the server until it answers (the sidecar takes about a second to
-  // start) and switches to bootstrap when the instance has no admin yet.
+  // start) and switches to bootstrap when the instance has no admin yet. It runs
+  // in the browser too, where the base is the page's own origin: asking the
+  // server whether it already has an administrator is always better than asking
+  // the person, who used to have to tick a box and got an error when they were
+  // wrong.
   useEffect(() => {
-    if (!askServer) return;
     let cancelled = false;
     setProbe('checking');
+    const base = askServer ? normalizeServerUrl(server) : getServerUrl();
     const check = async (): Promise<void> => {
       try {
-        const res = await fetch(`${normalizeServerUrl(server)}/health`);
+        const res = await fetch(`${base}/health`);
         const health = (await res.json()) as { initialized: boolean };
         if (cancelled) return;
         setProbe('ok');
@@ -122,24 +127,10 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
             minLength={8}
           />
         </label>
-        {/* On the desktop the bootstrap state comes from probing the server; the
-            manual checkbox only makes sense in the browser, where there's no
-            probe. */}
-        {!askServer && (
-          <label className="field row" style={{ cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={bootstrap}
-              onChange={(event) => setBootstrap(event.target.checked)}
-            />
-            <span className="label-text" style={{ margin: 0 }}>
-              First time — create administrator
-            </span>
-          </label>
-        )}
         {error && (
-          <p className="error-text" role="alert">
-            {error}
+          <p className="alert danger" role="alert">
+            <AlertCircle size={16} aria-hidden />
+            <span>{error}</span>
           </p>
         )}
         <button type="submit" className="btn primary" disabled={busy} style={{ width: '100%', justifyContent: 'center' }}>

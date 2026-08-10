@@ -4,6 +4,7 @@ import { SearchBody } from '../components/SearchPalette';
 import {
   getWindowSize,
   hideWindow,
+  isTauri,
   setAlwaysOnTop,
   setWindowSize,
   startResizeDragging,
@@ -12,6 +13,7 @@ import { ProfileBody } from '../views/ProfileView';
 import { SettingsView } from '../views/SettingsView';
 import { ContentPane } from './desk/ContentPane';
 import { DeskCard } from './desk/DeskCard';
+import { WelcomePane } from './desk/WelcomePane';
 import { PocketFooter } from './pocket/PocketFooter';
 import { PocketFrame } from './pocket/PocketFrame';
 import { PocketHeader } from './pocket/PocketHeader';
@@ -140,6 +142,10 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onResize = (): void => {
+      // In a browser the window is the page, not the shell: resizing the tab
+      // says nothing about how wide the sidebar should be, and taking it as the
+      // sidebar's width silently undid the rail whenever the window moved.
+      if (!isTauri()) return;
       const width = window.innerWidth;
       const height = window.innerHeight;
       const key = openRef.current;
@@ -241,7 +247,15 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
   };
 
   return (
-    <div className="desk" style={{ ['--sidebar-w' as string]: `${sidebarWidth}px` }}>
+    // data-rail carries the collapsed state to CSS. On the desktop the width
+    // alone says it, since the sidebar *is* the window; in a browser the column
+    // is sized by the page (shell-web.css), so without this the collapse button
+    // changed a number nothing was reading and appeared to do nothing.
+    <div
+      className="desk"
+      data-rail={rail}
+      style={{ ['--sidebar-w' as string]: `${sidebarWidth}px` }}
+    >
       <PocketFrame>
         <PocketHeader
           me={me}
@@ -262,6 +276,10 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
       </PocketFrame>
 
       {entry && <ContentPane entry={entry} focusId={session.focus.id} />}
+
+      {/* Nothing open. On the desktop that means the window is just the sidebar
+          and there is no space to fill; in a browser it's half the page. */}
+      {!entry && !shellPane && !isTauri() && <WelcomePane nav={nav} onOpen={openPane} />}
 
       {shellPane && (
         <div className="desk-pane">
