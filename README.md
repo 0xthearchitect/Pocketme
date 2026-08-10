@@ -1,10 +1,6 @@
 <p align="center">
-  <img src=".github/screenshots/logo.png" width="96" alt="Pocketme" />
+  <img src=".github/screenshots/banner.png" width="100%" alt="Pocketme — your own private workspace, running on your own hardware" />
 </p>
-
-<h1 align="center">Pocketme</h1>
-
-<p align="center"><strong>Your own private workspace, running on your own hardware.</strong></p>
 
 <p align="center">
   Chat, files and a growing library of self-hosted apps — Git, media, a
