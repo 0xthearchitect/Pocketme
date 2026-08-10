@@ -11,10 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml"><img src="https://github.com/0xthearchitect/Pocketme/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-</p>
-
-<p align="center">
-  <img src=".github/screenshots/meta-badges.png" height="42" alt="MIT licensed · self-hosted · Windows, macOS and Linux" />
+  <img src="https://img.shields.io/badge/MIT-8b8bff?style=for-the-badge&logo=openSourceInitiative&logoColor=white" alt="MIT licensed" />
+  <img src="https://img.shields.io/badge/Windows-8b8bff?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/macOS-8b8bff?style=for-the-badge&logo=apple&logoColor=white" alt="macOS" />
+  <img src="https://img.shields.io/badge/Linux-8b8bff?style=for-the-badge&logo=linux&logoColor=white" alt="Linux" />
 </p>
 
 <p align="center">
