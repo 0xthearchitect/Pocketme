@@ -1,6 +1,6 @@
-import { Boxes } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, getServerUrl, needsServerUrl, normalizeServerUrl, setServerUrl, setToken } from '../api';
+import logo from '../assets/logo.png';
 
 // Port of the sidecar server embedded in the desktop app.
 const SIDECAR_URL = 'http://127.0.0.1:8722';
@@ -71,9 +71,8 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
     <div className="login-screen">
       <form className="login-card" onSubmit={(event) => void submit(event)}>
         <h1>
-          <Boxes size={24} color="var(--accent)" aria-hidden /> Pocketme
+          <img src={logo} alt="" width={34} height={34} aria-hidden /> Pocketme
         </h1>
-        <p className="subtitle">Operating platform — offline-first, your data.</p>
         {askServer && (
           <label className="field">
             <span className="label-text">Server</span>
@@ -97,9 +96,6 @@ export function LoginView({ onLogin }: { onLogin: () => Promise<void> }): JSX.El
               {probe === 'checking' && 'Contacting server…'}
               {probe === 'ok' && (bootstrap ? "New server — let's create the administrator" : 'Server connected')}
               {probe === 'down' && 'Server unreachable — retrying…'}
-            </span>
-            <span className="label-text" style={{ marginTop: 2, opacity: 0.7 }}>
-              Name, IP or URL — port 8722 is assumed if you leave it out.
             </span>
           </label>
         )}
