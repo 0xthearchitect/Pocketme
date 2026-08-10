@@ -51,10 +51,36 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          # libayatana-appindicator3-dev, not the older libappindicator3-dev:
+          # Tauri v2's tray icon links against the ayatana fork, and the old
+          # package doesn't pull in its runtime dependency
+          # (libayatana-indicator3), which made linuxdeploy fail to resolve it.
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
           # linuxdeploy (the AppImage bundler Tauri shells out to) is itself an
           # AppImage and needs FUSE2 to run — not preinstalled on this image.
           sudo apt-get install -y libfuse2 || sudo apt-get install -y libfuse2t64
+
+      - name: Work around linuxdeploy's ldd failure on the Bun-compiled sidecar
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          # linuxdeploy's own ldd call throws on the sidecar (a `bun --compile`
+          # binary, not a typical gcc/rustc one) once it's been through
+          # linuxdeploy's own patchelf pass — a known class of linuxdeploy bug
+          # with non-standard-toolchain binaries. Shadow ldd with an
+          # objdump-based equivalent, ahead of the real one on PATH.
+          sudo tee /usr/local/bin/ldd > /dev/null <<'SCRIPT'
+          #!/bin/bash
+          for lib in $(objdump -p "$1" 2>/dev/null | grep NEEDED | awk '{print $2}'); do
+            path=$(ldconfig -p | grep "$lib " | head -1 | awk '{print $NF}')
+            if [ -n "$path" ]; then
+              echo "	$lib => $path"
+            else
+              echo "	$lib => not found"
+            fi
+          done
+          exit 0
+          SCRIPT
+          sudo chmod +x /usr/local/bin/ldd
 
       - name: Install dependencies
         run: npm ci
