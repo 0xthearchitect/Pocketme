@@ -1,6 +1,5 @@
 node_modules/
 dist/
-.vercel/
 # Editor backups (e.g. conceito_pocketme.png~)
 *~
 *.db
