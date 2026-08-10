@@ -20,8 +20,16 @@
   overflow: hidden;
 }
 
-/* Drag zone for screens with no header of their own (login). */
-.pocket-dragstrip { height: 14px; flex-shrink: 0; }
+/* Drag zone for screens with no header of their own (login). Overlaid rather
+   than in flow, like the resize grip below: in flow it ate 14px off the top of
+   the window, so anything centred underneath (the login card) sat that much
+   below the window's real centre. */
+.pocket-dragstrip {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 14px;
+  z-index: 5;
+}
 
 /* Resize grip: without decorations the window manager offers no reliable resize
    borders. Deliberately invisible — just the drag zone,
