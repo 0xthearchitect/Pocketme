@@ -30,8 +30,12 @@
 .login-card .subtitle { color: var(--text-dim); margin: 0 0 var(--space-5); font-size: var(--fs-sm); }
 
 /* In the pocket the frame already gives background, corners and shadow, so the
-   card itself disappears. */
-.pocket-window .login-screen { min-height: 0; height: 100%; padding: 0; }
+   card itself disappears — but the frame's own background is the everyday
+   panel navy (--surface-0), which made the app's login lighter than the
+   browser's near-black one right next to it. Painting the login screen itself
+   closes that gap; the frame's overflow:hidden clips it to the same rounded
+   corners, so only the login gets the darker ground, not the rest of the app. */
+.pocket-window .login-screen { min-height: 0; height: 100%; padding: 0; background: var(--surface-deep); }
 .pocket-window .login-card {
   width: 100%;
   background: transparent;
@@ -40,11 +44,12 @@
   border-radius: 0;
   padding: clamp(16px, 6cqw, 28px);
 }
-/* With the card transparent, the ground is the panel again, so the fields go
-   back to sinking into it like every other field in the app. */
+/* The login screen's own ground is near-black now (above), not the panel
+   surface the rest of the app sinks fields into — same reasoning as the
+   browser's card, just reached from the frame instead of the card. */
 .pocket-window .login-card .input {
-  background: var(--surface-sunken);
-  border-color: var(--stroke-soft);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--stroke);
 }
 
 /* ---------- chat ---------- */
