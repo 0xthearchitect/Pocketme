@@ -35,9 +35,9 @@ import { getWindowSize, setWindowSize } from '../desktop/tauri';
 import { formatBytes } from '../format';
 import { realtime } from '../ws';
 
-/** Must match the gap of .files in views.css — the same trick ChatView uses
+/** Must match .files-props's width in views.css — the same trick ChatView uses
  * for the channel info panel (see INFO_PANEL_DELTA there). */
-const PROPS_PANEL_DELTA = 240 + 14;
+const PROPS_PANEL_DELTA = 240;
 
 async function growWindow(delta: number): Promise<void> {
   const size = await getWindowSize();
@@ -348,7 +348,7 @@ function QuickShareDialog({ item, onClose }: { item: FileItem; onClose: () => vo
           </p>
         )}
         {loading ? (
-          <p className="empty-state">A carregar…</p>
+          <p className="empty-state">Loading…</p>
         ) : link ? (
           <>
             <div className="files-share-section">

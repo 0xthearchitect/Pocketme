@@ -1,4 +1,4 @@
-import { FolderOpen, Gamepad2, LayoutDashboard, LayoutGrid, MessageSquare, ShieldCheck, Users } from 'lucide-react';
+import { Blocks, ChartColumn, FolderOpen, Gamepad2, MessageSquare, ShieldCheck, Users } from 'lucide-react';
 import { api } from './api';
 import { registerModule, type NavSubItem } from './registry';
 import { requestNavigate } from './shell/navigation';
@@ -20,7 +20,7 @@ export function registerPersonalModules(): void {
   // interfaces), which belongs to whoever administers the server. Opening it to
   // another role needs only a migration granting 'dashboard:read'.
   registerModule({
-    key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, module: 'core', core: true,
+    key: 'dashboard', label: 'Dashboard', icon: ChartColumn, module: 'core', core: true,
     permission: 'dashboard:read', order: 5, rendersOwnCards: true,
     paneSize: { width: 760, height: 580 }, render: () => <DashboardView />,
   });
@@ -29,7 +29,7 @@ export function registerPersonalModules(): void {
     // The channel info panel isn't counted here: ChatView grows the window when
     // it opens and shrinks it on close (see INFO_PANEL_DELTA), so this size is
     // only that of the base layout: channels plus conversation.
-    permission: 'chat:read', order: 10, paneSize: { width: 560, height: 620 },
+    permission: 'chat:read', order: 10, rendersOwnCards: true, paneSize: { width: 560, height: 620 },
     render: (id) => <ChatView focusId={id} />,
   });
   registerModule({
@@ -44,7 +44,7 @@ export function registerPersonalModules(): void {
   // module: the sidebar chevron marks that it can add pages as you install apps.
   // A wide, tabbed view that draws its own cards.
   registerModule({
-    key: 'services', label: 'Services', icon: LayoutGrid, module: 'services',
+    key: 'services', label: 'Services', icon: Blocks, module: 'services',
     permission: 'services:read', order: 50, rendersOwnCards: true, expandable: true,
     paneSize: { width: 880, height: 660 },
     // Accordion sub-items: installed apps first, opening their detail page.

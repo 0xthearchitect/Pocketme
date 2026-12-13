@@ -56,24 +56,21 @@
 /* The chat pane opens wide enough for its three columns. overflow-x is a safety
    net: if the window is shrunk by hand with the info panel open, the thread gets
    horizontal scroll instead of being squeezed until unreadable. */
-.chat { display: flex; height: 100%; gap: 14px; min-height: 0; overflow-x: auto; }
-.chat-channels { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.desk-pane > .chat { padding: 0; }
+.chat { display: flex; height: 100%; min-height: 0; overflow-x: auto; }
+.chat-channels { width: 180px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-right: 1px solid var(--stroke); }
 .chat-thread {
   /* min-height:0 is what lets the *messages* scroll inside the thread rather
      than the thread growing and shoving everything else. Without it a flex item
      never shrinks below its content, so in the narrow column layout the message
      list stretched the thread out of the pane. */
   flex: 1; display: flex; flex-direction: column; min-width: 260px; min-height: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: 14px;
 }
 
 .chat-thread-head {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding-bottom: var(--space-3); margin-bottom: var(--space-2);
-  border-bottom: 1px solid var(--stroke-soft);
+  min-height: 48px; flex-shrink: 0; padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--stroke);
 }
 .chat-thread-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chat-thread-title svg { color: var(--text-dim); flex-shrink: 0; }
@@ -85,42 +82,38 @@
 }
 .chat-thread-head .btn.active { color: var(--accent); background: var(--surface-hover); }
 
-.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-3); }
+.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-2); }
 
 /* Day separator: a rule with the label in the middle, as chats usually do. */
-.chat-day-sep { display: flex; align-items: center; gap: var(--space-3); color: var(--text-dim); font-size: var(--fs-xs); margin: var(--space-2) 0; }
+.chat-day-sep { display: flex; align-items: center; gap: var(--space-3); color: var(--text-dim); font-size: var(--fs-xs); margin: var(--space-2) var(--space-4); }
 .chat-day-sep::before, .chat-day-sep::after { content: ''; flex: 1; height: 1px; background: var(--stroke-soft); }
 
 /* Consecutive messages from the same author share a group: one avatar and one
    header, so the thread doesn't repeat the obvious on every line. */
-.msg-group { display: flex; gap: 10px; align-items: flex-start; }
+.msg-group { display: flex; gap: 10px; align-items: flex-start; padding: 2px var(--space-4); }
 .msg-avatar {
-  width: 30px; height: 30px; flex-shrink: 0; margin-top: 2px;
-  border-radius: 50%;
+  width: 32px; height: 32px; flex-shrink: 0; margin-top: 2px;
+  border-radius: var(--radius-md);
   display: inline-grid; place-items: center;
   font-size: 11px; font-weight: 700; color: #fff;
 }
-.msg-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.msg-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .msg-meta { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
 .msg-meta strong { font-weight: 700; }
 .msg-time { color: var(--text-dim); font-size: var(--fs-xs); }
 
 .msg-bubble {
   position: relative;
-  align-self: flex-start;
-  max-width: min(78%, 480px);
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  padding: 7px var(--space-3);
+  border-radius: var(--radius-sm);
+  padding: 1px 28px 1px 0;
   display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
 }
+.msg-bubble:hover { background: var(--surface-hover); }
 .msg-text { white-space: pre-wrap; word-break: break-word; }
 .msg-edited { color: var(--text-dim); font-size: var(--fs-xs); }
 
-/* Star: a discreet pin on the marked message. White in your own bubbles, accent
-   coloured in everyone else's. */
+/* Star: a discreet pin on the marked message. */
 .msg-star { flex-shrink: 0; align-self: center; color: var(--accent); }
-.msg-group.mine .msg-star { color: #fff; }
 
 /* Message options menu: a small chevron that appears on hover (or while the
    menu is open) and opens a menu. */
@@ -131,25 +124,19 @@
   width: 22px; height: 20px; padding: 0;
   border: none; border-radius: var(--radius-sm);
   color: inherit; cursor: pointer;
-  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  background: var(--surface-2);
 }
-.msg-menu-trigger:hover { background: var(--surface-1); }
-.msg-group.mine .msg-menu-trigger { background: rgba(0, 0, 0, 0.18); color: #fff; }
-.msg-group.mine .msg-menu-trigger:hover { background: rgba(0, 0, 0, 0.3); }
+.msg-menu-trigger:hover { background: var(--surface-active); }
 
 .msg-menu {
-  /* Anchored to the bubble rather than the trigger. It opens upwards, since
-     the list scrolls and messages live at the bottom, and inwards: other
-     people's messages open rightwards and your own leftwards, so the labels
-     never fall outside the screen. */
-  position: absolute; bottom: calc(100% + 2px); left: 0; right: auto;
+  /* Opens upwards, since messages live at the bottom of the list. */
+  position: absolute; bottom: calc(100% + 2px); right: 0;
   min-width: 172px; width: max-content; z-index: 30;
   display: flex; flex-direction: column;
   background: var(--surface-1); border: 1px solid var(--stroke);
   border-radius: var(--radius); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.28));
   padding: var(--space-1);
 }
-.msg-group.mine .msg-menu { left: auto; right: 0; }
 .msg-menu button {
   display: flex; align-items: center; gap: var(--space-2);
   width: 100%; padding: 8px 10px;
@@ -165,16 +152,13 @@
   display: flex; flex-direction: column; gap: 1px; width: 100%;
   padding: 4px 8px; margin-bottom: 2px; text-align: left; cursor: pointer;
   border: none; border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
-  background: rgba(139, 139, 255, 0.12);
+  background: var(--accent-soft);
 }
 .msg-quote-author { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
 .msg-quote-text {
   font-size: var(--fs-sm); color: var(--text-dim);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px;
 }
-.msg-group.mine .msg-quote { border-left-color: #fff; background: rgba(255, 255, 255, 0.16); }
-.msg-group.mine .msg-quote-author { color: #fff; }
-.msg-group.mine .msg-quote-text { color: rgba(255, 255, 255, 0.85); }
 
 /* Flashes the message just jumped to, after clicking a quote. */
 @keyframes msg-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 3px var(--accent); } }
@@ -195,17 +179,9 @@
 .msg-edit-actions { display: flex; align-items: center; gap: var(--space-2); }
 .msg-edit-hint { margin-right: auto; font-size: var(--fs-xs); color: var(--text-dim); }
 
-/* Your own messages: right-aligned, without repeating your avatar. */
-.msg-group.mine { flex-direction: row-reverse; }
-.msg-group.mine .msg-avatar { display: none; }
-.msg-group.mine .msg-col { align-items: flex-end; }
-.msg-group.mine .msg-meta { flex-direction: row-reverse; }
-.msg-group.mine .msg-bubble { background: var(--accent); color: #fff; align-self: flex-end; }
-.msg-group.mine .msg-edited { color: rgba(255, 255, 255, 0.75); }
-
 /* The input bar, wrapped in a composer so the "replying to" strip sits above
    the input inside the same separator. */
-.chat-composer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
+.chat-composer { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
 .chat-reply-bar {
   display: flex; align-items: center; gap: var(--space-2);
   padding: 6px 10px; border-radius: var(--radius);
@@ -225,12 +201,6 @@
 .mention.broadcast { color: #ffcf6b; }
 .mention.me { text-decoration: underline; text-underline-offset: 2px; }
 
-/* In your own bubbles the background is the accent itself and the text white,
-   the accent colour would disappear against it. As WhatsApp does, the mention
-   colour is swapped for a dark tone that still reads over the light purple,
-   with no box needed. */
-.msg-group.mine .mention { color: #2b2470; }
-.msg-group.mine .mention.broadcast { color: #6b3f00; }
 
 /* Autocomplete popup: sits above the input bar without covering the
    conversation, ordered from most to least likely. */
@@ -268,7 +238,7 @@
   min-width: 20px; height: 20px; padding: 0 6px;
   display: inline-grid; place-items: center;
   font-size: 11px; font-weight: 700; line-height: 1;
-  color: #fff; background: var(--accent); border-radius: 999px;
+  color: #fff; background: var(--fill); border-radius: 999px;
 }
 .chat-channel.active .chat-unread-badge { background: rgba(255, 255, 255, 0.28); }
 
@@ -277,9 +247,7 @@
 .chat-info {
   width: 220px; flex-shrink: 0;
   display: flex; flex-direction: column; gap: var(--space-4);
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
+  border-left: 1px solid var(--stroke);
   padding: 14px;
   overflow-y: auto;
 }
@@ -292,15 +260,12 @@
 /* ---------- files ---------- */
 /* Same shape as .chat: rail, main area, and an optional panel that adds width
    to the window rather than dividing it (see PROPS_PANEL_DELTA in FilesView). */
-.files { display: flex; height: 100%; gap: 14px; min-height: 0; overflow-x: auto; }
-/* No card around it (rendersOwnCards, unlike chat). Without its own background
-   the transparent window would show whatever sits behind it. */
+.desk-pane > .files { padding: 0; }
+.files { display: flex; height: 100%; min-height: 0; overflow-x: auto; }
 .files-rail {
-  width: 190px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-1);
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: 14px;
+  width: 190px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px;
+  border-right: 1px solid var(--stroke);
+  padding: 10px 8px;
 }
 .files-storage-meter { margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--stroke-soft); }
 .files-storage-meter .meter-head span { display: flex; align-items: center; gap: 6px; }
@@ -308,10 +273,7 @@
 
 .files-explorer {
   flex: 1; min-width: 240px; container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-2);
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: 14px;
+  padding: 10px var(--space-4);
   overflow: hidden;
 }
 /* "Services" view: a grid of cards, one per service with a shared folder.
@@ -358,7 +320,7 @@
   padding: 0 var(--space-2);
   background: var(--surface-sunken);
   border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   color: var(--text-dim);
 }
 .files-search .input { border: 0; background: transparent; padding: 6px 0; min-height: 30px; }
@@ -379,7 +341,7 @@
   display: inline-flex; align-items: center; gap: 6px;
   max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: 6px 12px; border-radius: var(--radius-pill);
-  background: var(--accent); color: var(--navy-950, #0b0e1a);
+  background: var(--accent); color: var(--gray-950);
   font-size: var(--fs-sm); font-weight: 600;
   box-shadow: var(--shadow-pop);
 }
@@ -491,9 +453,7 @@
 .files-props {
   width: 240px; flex-shrink: 0;
   display: flex; flex-direction: column; gap: var(--space-3);
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
+  border-left: 1px solid var(--stroke);
   padding: 14px;
   overflow-y: auto;
 }
@@ -675,7 +635,7 @@
 }
 .cart-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; padding-top: var(--space-3); }
 .sale-ok {
-  background: rgba(139, 139, 255, 0.12);
+  background: var(--accent-soft);
   border: 1px solid var(--accent);
   color: var(--accent);
   border-radius: var(--radius);
@@ -691,6 +651,12 @@
 @container pane (max-width: 520px) {
   .chat,
   .files { flex-direction: column; gap: var(--space-2); }
+  .chat,
+  .files { gap: 0; }
+  .files-rail { border-right: 0; border-bottom: 1px solid var(--stroke); }
+  .files-props { border-left: 0; border-top: 1px solid var(--stroke); }
+  .chat-channels { border-right: 0; border-bottom: 1px solid var(--stroke); }
+  .chat-info { border-left: 0; border-top: 1px solid var(--stroke); }
   .chat-channels,
   .files-rail {
     width: 100%; flex-direction: row; overflow-x: auto; flex-shrink: 0;
@@ -719,7 +685,7 @@
      rectangle glued to the edge and escapes a large curve at the corners. Here
      the bar stays visible, unlike the tabs: there are seven sections and only
      two fit, so without it nobody would know there's more. */
-  .files-rail { padding: var(--space-2); border-radius: var(--radius); }
+  .files-rail { padding: var(--space-2); }
 
   .chat-info,
   .files-props { width: 100%; }
@@ -734,43 +700,36 @@
    A per-user centre with tabs, where People is a master-detail: the list on the
    left and the control panel on the right. Like the dashboard, it responds to
    the pane's width, never the screen's. */
+.desk-pane > .security { padding: 0; }
 .security { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-/* Opaque tab bar: the desk is transparent behind it, so without its own
-   background the bar would be invisible over the desktop. */
 .sec-tabs {
-  display: flex; gap: 2px; margin-bottom: var(--space-3); flex-wrap: wrap; flex-shrink: 0;
-  width: fit-content;
-  background: var(--surface-0);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-pill);
-  padding: 4px;
+  display: flex; gap: var(--space-4); flex-wrap: wrap; flex-shrink: 0;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--stroke);
 }
-.sec-tabs .btn { padding: 6px 16px; border-radius: var(--radius-pill); }
-.sec-tabs .btn.ghost { background: transparent; }
-.sec-tabs .btn[aria-selected="true"] { background: var(--surface-active); color: var(--text); font-weight: 600; }
-.security .desk-card { margin-bottom: var(--space-3); }
-.security .desk-card:last-child { margin-bottom: 0; }
+.sec-tabs .btn {
+  min-height: 46px; padding: 0;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent;
+}
+.sec-tabs .btn:hover { background: transparent; color: var(--text); }
+.sec-tabs .btn[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 
 /* Non-People tabs scroll inside the section's fixed height, since Roles can be
    tall. */
-.sec-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.sec-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* People: list plus detail. Fills the remaining height, each side scrolling on its own. */
 .sec-people {
   display: grid;
   grid-template-columns: 220px 1fr;
-  gap: var(--space-3);
   flex: 1;
   min-height: 0;
 }
 .sec-people-list {
   display: flex; flex-direction: column; gap: 2px;
   overflow-y: auto;
-  /* Opaque card: the desk is transparent, so the content must paint its own
-     background, like the desk cards do. */
-  background: var(--surface-0);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
+  border-right: 1px solid var(--stroke);
   padding: 8px;
 }
 .sec-person {
@@ -780,17 +739,14 @@
   font: inherit;
 }
 .sec-person:hover { background: rgba(127, 127, 127, 0.08); }
-.sec-person.active { background: var(--accent-soft, rgba(139, 139, 255, 0.14)); }
+.sec-person.active { background: var(--accent-soft); }
 .sec-person-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sec-person-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sec-person-name .badge { align-self: flex-start; }
 
 .sec-people-detail {
   overflow-y: auto; min-width: 0;
-  background: var(--surface-0);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
 
 /* wrap: the action buttons drop to their own line instead of stretching the
@@ -807,13 +763,11 @@
 .user-chip-avatar.lg { width: 48px; height: 48px; font-size: 18px; }
 
 .sec-section {
-  background: var(--surface-1);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius);
-  padding: var(--space-3);
-  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--stroke);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-4);
 }
-.sec-section:last-child { margin-bottom: 0; }
+.sec-section:last-child { border-bottom: 0; margin-bottom: 0; }
 /* gap + wrap: without them, in a narrow pane the Save button pressed against
    the title and could overlap it. space-between separates, but doesn't stop two
    boxes crossing once they no longer fit side by side. */
@@ -843,34 +797,19 @@
        takes the rest; otherwise they would split the height evenly. */
     grid-template-rows: auto 1fr;
   }
-  .sec-people-list { max-height: 30cqh; }
+  .sec-people-list { max-height: 30cqh; border-right: 0; border-bottom: 1px solid var(--stroke); }
 
-  /* The pill tabs must not wrap: wrapping turns the pill
-     into a tall, crooked box, where the rounded outline stops making sense.
-     They stay in one row that scrolls horizontally. */
+  /* Tabs stay in one row that scrolls horizontally. */
   .sec-tabs {
-    width: 100%;
     flex-wrap: nowrap;
     overflow-x: auto;
-    /* The pill is the size of its contents; without this the buttons squeeze. */
-    justify-content: flex-start;
-    /* Scrolls with no visible bar: a fully rounded pill with a straight bar
-       glued to its bottom was the worst offender, escaping through the curve.
-       Dragging and the mouse wheel still work. */
     scrollbar-width: none;
   }
   .sec-tabs::-webkit-scrollbar { height: 0; }
   .sec-tabs .btn { flex-shrink: 0; }
-
-  /* A scrollbar is always a straight rectangle glued to the edge, so on a
-     heavily rounded card it escapes through the corners. In a narrow pane, where
-     scrollbars are near certain, a large radius isn't justified anyway. */
-  .sec-people-list,
-  .sec-people-detail { border-radius: var(--radius); }
 }
 
-.sec-cards { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
-.sec-cards .desk-card { margin-bottom: 0; }
+.sec-cards { display: grid; grid-template-columns: 1fr; }
 @container pane (min-width: 600px) {
   .sec-cards { grid-template-columns: 1fr 1fr; }
   .sec-cards .desk-card-full { grid-column: 1 / -1; }
@@ -887,3 +826,9 @@
   padding-top: var(--space-3);
 }
 .sec-matrix td.num, .sec-matrix th.num { text-align: center; }
+
+.sec-section .empty-state { padding: 0; text-align: left; }
+.dash-services { border-bottom: 0; }
+.dash-services .empty-state { padding: var(--space-3) 0; text-align: left; }
+.desk-card-body .card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+@container pane (max-width: 560px) { .sec-section .table td { padding-inline: 5px; } }

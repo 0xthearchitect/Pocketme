@@ -4,25 +4,18 @@
    layout lives here: header, game rail, and the selected game's hero.
    =========================================================================== */
 
+.desk-pane > .gs { padding: var(--space-4) var(--space-4) var(--space-5); }
 .gs {
   display: flex; flex-direction: column; gap: var(--space-4);
   height: 100%; min-height: 0;
-  /* Fills the pane with an opaque surface: .desk-pane is transparent on purpose,
-     so without this the desktop showed through the header and the gaps. Same
-     pattern as Services and Security. */
-  background: var(--surface-0);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: clamp(16px, 2.5cqw, 22px);
-  /* More room at the bottom, or the last row sits against the pane's edge. */
-  padding-bottom: clamp(28px, 4cqw, 44px);
+  padding: var(--space-4);
   overflow-y: auto;
 }
 
 .gs-head { display: flex; align-items: center; gap: var(--space-3); }
 .gs-head-icon {
   display: grid; place-items: center; width: 40px; height: 40px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   background: var(--surface-1); color: var(--accent);
 }
 .gs-title { margin: 0; font-size: var(--fs-lg); }
@@ -36,7 +29,7 @@
 .gs-rail { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .gs-rail-item {
   display: flex; align-items: center; gap: var(--space-2);
-  padding: 8px 12px 8px 8px; border-radius: var(--radius-md, 12px);
+  padding: 8px 12px 8px 8px; border-radius: var(--radius-md);
   background: var(--surface-1); border: 1px solid var(--stroke);
   color: var(--text); cursor: pointer;
 }
@@ -49,8 +42,6 @@
 
 .gs-hero {
   display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
-  padding: var(--space-3); border-radius: var(--radius-md, 12px);
-  background: var(--surface-sunken); border: 1px solid var(--stroke-soft);
 }
 .gs-hero-id { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .gs-hero-id h3 { margin: 0; font-size: var(--fs-lg); }
@@ -74,13 +65,10 @@
 .gs-dot.ok { background: var(--ok); }
 .gs-dot.err { background: var(--danger, #e5484d); }
 
-/* Sections (Join address, Server settings) as cards alongside the hero —
-   without this they were full-bleed and raw in this wide pane. */
+/* Sections below the hero, separated by lines. */
 .gs .svc-detail-section {
-  padding: var(--space-4);
-  border-radius: var(--radius-md, 12px);
-  background: var(--surface-sunken);
-  border: 1px solid var(--stroke-soft);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--stroke);
 }
 
 /* The .svc-form primitives were made for the wizard's narrow overlay, and in a

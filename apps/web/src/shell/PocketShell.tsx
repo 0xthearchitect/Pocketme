@@ -47,9 +47,7 @@ const RAIL_WIDTH = 72;
 /** Below this there's no room for text and the panel becomes an icon rail.
     Must match the container query in shell-pocket.css. */
 const RAIL_THRESHOLD = 192;
-const DEFAULT_SIDEBAR_WIDTH = 360;
-/** Gap between the sidebar and the cards. */
-const GAP = 12;
+const DEFAULT_SIDEBAR_WIDTH = 232;
 
 interface PaneSize {
   width: number;
@@ -154,7 +152,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
         // With no user drag, this resize came from a view stretching itself
         // for a panel, so it isn't the module's width and isn't stored.
         if (!draggingRef.current) return;
-        const pane = { width: Math.max(240, width - sidebarRef.current - GAP), height };
+        const pane = { width: Math.max(240, width - sidebarRef.current), height };
         timer = setTimeout(() => localStorage.setItem(PANE_KEY + key, JSON.stringify(pane)), 300);
         return;
       }
@@ -192,7 +190,7 @@ export function PocketShell({ session, me }: { session: AtlasSession; me: Me }):
     const current = await getWindowSize();
     if (!current) return;
     await setWindowSize({
-      width: pane ? width + GAP + pane.width : width,
+      width: pane ? width + pane.width : width,
       height: pane ? Math.max(current.height, pane.height) : current.height,
     });
   };

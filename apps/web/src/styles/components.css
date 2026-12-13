@@ -12,7 +12,7 @@
   display: inline-flex; align-items: center; gap: var(--space-2);
   padding: 8px 16px;
   min-height: 36px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--stroke);
   background: var(--surface-hover);
   color: var(--text);
@@ -23,12 +23,12 @@
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.primary {
-  background: var(--indigo-600);
-  border-color: var(--indigo-500);
+  background: var(--fill);
+  border-color: var(--fill);
   color: #fff;
   font-weight: 600;
 }
-.btn.primary:hover { background: var(--indigo-500); }
+.btn.primary:hover { background: var(--fill-hover); }
 .btn.danger { color: var(--danger); }
 .btn.icon { padding: 8px; min-width: 36px; justify-content: center; }
 .btn.sm { padding: 5px 12px; min-height: 28px; font-size: var(--fs-sm); }
@@ -102,7 +102,7 @@ input[type='checkbox']:checked::after {
   content: '';
   width: 5px;
   height: 9px;
-  border: solid var(--navy-950);
+  border: solid var(--gray-950);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) translate(-1px, -1px);
 }
@@ -307,7 +307,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
   transition: background 150ms ease, color 150ms ease;
 }
 .chip:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
-.chip.active { color: var(--text); background: var(--indigo-600); border-color: var(--indigo-500); }
+.chip.active { color: #fff; background: var(--fill); border-color: var(--fill); }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---------- navigation lists ---------- */

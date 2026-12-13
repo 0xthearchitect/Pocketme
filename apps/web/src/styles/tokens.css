@@ -1,49 +1,52 @@
-/* Pocketme — conceito visual (conceito_pocketme.png):
-   a compact opaque panel with wide corners and large items. Two layers:
-   primitives (values) then semantics (intent). Views should only use the
-   semantic ones. */
+/* Primitives, then semantics. Views should only use the semantic ones. */
 :root {
-  /* ---------- primitivas ---------- */
-  --navy-990: #0a0a16;
-  --navy-950: #101024;
-  --navy-900: #16162e;
-  --navy-800: #1d1d3f;
-  --navy-700: #24244a;
-  --indigo-700: #2b2b52;
-  --indigo-600: #38386b;
-  --indigo-500: #4a4a8c;
-  --white: #f2f2fa;
-  --lavender-400: #9c9cc4;
-  --violet-400: #8b8bff;
+  /* ---------- primitives ---------- */
+  --gray-990: #09090b;
+  --gray-950: #0f0f12;
+  --gray-900: #141418;
+  --gray-850: #17171c;
+  --gray-800: #1c1c22;
+  --gray-700: #22222b;
+  --gray-600: #27272f;
+  --white: #ececf1;
+  --gray-400: #9d9dab;
+  --violet-300: #a398ff;
+  --violet-500: #7163ee;
+  --violet-600: #6355e0;
 
   /* ---------- semantics: surfaces ---------- */
-  --surface-deep: var(--navy-990);     /* below the panel: the login ground */
-  --surface-0: var(--navy-900);        /* panel background */
-  --surface-1: var(--navy-800);        /* inputs, raised items */
-  --surface-2: var(--navy-700);        /* cards over surface-1 */
-  --surface-header: var(--indigo-700); /* barra do header */
-  --surface-hover: rgba(255, 255, 255, 0.06);
-  --surface-active: rgba(255, 255, 255, 0.11);
+  --surface-deep: var(--gray-990);     /* below the panel: the login ground */
+  --surface-side: var(--gray-900);     /* sidebar */
+  --surface-0: var(--gray-850);        /* panel background */
+  --surface-1: var(--gray-800);        /* inputs, raised items */
+  --surface-2: var(--gray-700);        /* cards over surface-1 */
+  --surface-header: var(--surface-side);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-active: rgba(255, 255, 255, 0.09);
   --surface-sunken: rgba(0, 0, 0, 0.22);
 
   /* ---------- semantics: text and strokes ---------- */
   --text: var(--white);
-  --text-dim: var(--lavender-400);
-  --accent: var(--violet-400);
+  --text-dim: var(--gray-400);
+  --accent: var(--violet-300);         /* text, icons, outlines */
+  --accent-soft: rgba(163, 152, 255, 0.12);
+  --fill: var(--violet-600);           /* ground under white text */
+  --fill-hover: var(--violet-500);
   --ok: #34d399;
   --danger: #f4574d;
   --danger-tint: rgba(244, 87, 77, 0.13);   /* ground for a message */
   --danger-line: rgba(244, 87, 77, 0.32);
   --danger-text: #ffb3ad;                    /* legible on that ground */
   --warn: #fbbf24;
-  --stroke: rgba(255, 255, 255, 0.1);
+  --stroke: var(--gray-600);
   --stroke-soft: rgba(255, 255, 255, 0.06);
 
-  /* ---------- raios ---------- */
-  --radius-sm: 10px;
-  --radius: 14px;
-  --radius-lg: 22px;
-  --radius-window: 24px;
+  /* ---------- radii ---------- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --radius-window: 12px;
   --radius-pill: 999px;
 
   /* ---------- spacing ---------- */
@@ -53,12 +56,12 @@
   --space-4: 16px;
   --space-5: 24px;
 
-  /* ---------- fluid typography (cqw resolves to 0 outside a container) ---------- */
-  --fs-xs: clamp(10px, 0.8cqw + 9px, 11px);
-  --fs-sm: clamp(12px, 1cqw + 11px, 13px);
-  --fs-md: clamp(13px, 1.2cqw + 12px, 15px);
-  --fs-lg: clamp(15px, 2cqw + 13px, 18px);
-  --fs-xl: clamp(18px, 3cqw + 14px, 24px);
+  /* ---------- typography ---------- */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 17px;
 
   /* ---------- sombras ---------- */
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -68,14 +71,14 @@
   /* ---------- compatibility with the earlier "glass blue" concept ----------
      Some views and inline styles still use these names. Mapped onto the current
      palette, so they re-theme without touching JSX. Not for new code. */
-  --bg-0: var(--navy-950);
-  --bg-1: var(--navy-900);
+  --bg-0: var(--gray-950);
+  --bg-1: var(--gray-900);
   --glass: var(--surface-1);
   --glass-strong: var(--surface-2);
   --glass-soft: var(--surface-hover);
   --glass-hover: var(--surface-hover);
   --glass-active: var(--surface-active);
-  --grad-primary: var(--indigo-600);
+  --grad-primary: var(--fill);
   --shadow: var(--shadow-pop);
   --blur: none; /* opaque by design: no glass */
 }

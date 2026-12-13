@@ -1,15 +1,7 @@
-/* The desktop "desk": sidebar plus the open module's cards, in the SAME
-   window.
-
-   One window rather than two, because Wayland doesn't let an application know
-   or set its own window positions — they can only stay joined by being the same
-   window. That window is transparent, so what shows between the sidebar and the
-   cards is the desktop. The gap does swallow clicks, so it's narrow and the
-   cards stretch to leave no empty space. */
+/* The desktop "desk": sidebar plus the open module, joined into one panel. */
 
 .desk {
   display: flex;
-  gap: 12px; /* = GAP em PocketShell.tsx */
   height: 100%;
   position: relative;
   background: transparent;
@@ -27,7 +19,15 @@
   min-width: 0;
   height: 100%;
   overflow: auto;
+  background: var(--surface-0);
 }
+html.is-tauri .desk:has(.desk-pane) .pocket-window { border-radius: var(--radius-window) 0 0 var(--radius-window); }
+html.is-tauri .desk-pane {
+  border: 1px solid var(--stroke);
+  border-left: 0;
+  border-radius: 0 var(--radius-window) var(--radius-window) 0;
+}
+.desk-pane > :not(.desk-card-full) { padding: var(--space-3); }
 
 /* Resize grip in the window's corner: with no decorations there are no borders.
    Deliberately invisible — just the drag zone, with no visual mark. */
@@ -44,16 +44,14 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--surface-0);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
+  border-bottom: 1px solid var(--stroke);
   overflow: hidden;
 }
 
 .desk-card-head {
   flex-shrink: 0;
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding: clamp(12px, 2cqw, 18px) clamp(14px, 2.5cqw, 22px) var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-2);
 }
 .desk-card-head h2 {
   margin: 0;
@@ -66,11 +64,14 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 clamp(14px, 2.5cqw, 22px) clamp(12px, 2cqw, 18px);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 /* Single-card module (chat and friends): takes the whole pane. */
 .desk-card-full { height: 100%; }
+.desk-pane > .desk-card-full { border: 0; }
+.desk-pane > .desk-card-full > .desk-card-head { min-height: 48px; border-bottom: 1px solid var(--stroke); margin-bottom: var(--space-3); }
+.desk-pane > :has(> .desk-card) { padding: 0; }
 
 /* ---------- pesquisa e perfil ----------
    In the pocket these open as a card beside the sidebar rather than a modal over
@@ -95,13 +96,13 @@
 .dashboard {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-3);
   /* Stretches to the bottom: leftover space would be invisible window eating
      clicks. */
   height: 100%;
 }
 @container pane (min-width: 560px) {
   .dashboard { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
+  .dash-server { border-right: 1px solid var(--stroke); }
   .dash-services { grid-column: 1 / -1; }
 }
 

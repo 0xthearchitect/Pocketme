@@ -40,7 +40,7 @@ html:not(.is-tauri) .pocket-window {
    The collapse button still has to do something, though, and what it sets is the
    rail state — so that, rather than the width it also sets, is what's read. */
 html:not(.is-tauri) .desk > .pocket-root {
-  width: 280px;
+  width: 220px;
 }
 html:not(.is-tauri) .desk[data-rail='true'] > .pocket-root {
   width: 72px;

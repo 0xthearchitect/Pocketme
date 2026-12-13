@@ -29,9 +29,8 @@ import { getWindowSize, setWindowSize } from '../desktop/tauri';
 import { usePresence } from '../usePresence';
 import { realtime } from '../ws';
 
-/** Must match .chat's gap in views.css — this is the space the info panel adds
-    to the window, not just its own width. */
-const INFO_PANEL_DELTA = 220 + 14;
+/** Must match .chat-info's width in views.css. */
+const INFO_PANEL_DELTA = 220;
 
 /** Grows or shrinks the real window when the info panel opens or closes —
     the same mechanism PocketShell uses for every other panel, only triggered
@@ -739,7 +738,7 @@ export function ChatView({ focusId }: { focusId?: string | undefined }): JSX.Ele
                 <span>{item.label}</span>
               </div>
             ) : (
-              <div key={item.key} className={`msg-group ${item.first.author_id === me?.id ? 'mine' : ''}`}>
+              <div key={item.key} className="msg-group">
                 <GroupAvatar message={item.first} />
                 <div className="msg-col">
                   <span className="msg-meta">

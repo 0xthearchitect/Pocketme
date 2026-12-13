@@ -1,4 +1,4 @@
-/* Shell pocket — o widget do cliente desktop (conceito_pocketme.png).
+/* Shell pocket — the desktop client widget.
    Here the window *is* the panel: there's no system title bar, the corners are
    CSS, and shrinking the panel shrinks the window.
 
@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--surface-0);
+  background: var(--surface-side);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-window);
   overflow: hidden;
@@ -48,14 +48,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: clamp(10px, 3cqw, 16px);
+  padding: 10px 10px 8px;
   background: var(--surface-header);
   /* The cursor signals that the bar drags the window. */
   cursor: grab;
   user-select: none;
 }
 .pocket-header:active { cursor: grabbing; }
-.pocket-header .avatar { cursor: pointer; }
+.pocket-header .avatar { cursor: pointer; width: 28px; height: 28px; border-radius: var(--radius-sm); font-size: var(--fs-sm); }
 .pocket-header .hello { min-width: 0; flex: 1; line-height: 1.2; }
 .pocket-header .hello .hi { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
 .pocket-header .hello strong {
@@ -83,11 +83,11 @@
 .pocket-search {
   flex-shrink: 0;
   display: flex; align-items: center; gap: var(--space-2);
-  margin: clamp(10px, 3cqw, 16px) clamp(10px, 3cqw, 16px) var(--space-2);
-  padding: 10px var(--space-3);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius-pill);
-  background: var(--surface-1);
+  margin: 0 8px var(--space-2);
+  padding: 5px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-dim);
   cursor: pointer;
   transition: border-color 150ms ease, color 150ms ease;
@@ -110,7 +110,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-2) clamp(10px, 3cqw, 16px);
+  padding: 0 8px;
 }
 
 .pocket-menu-items { display: flex; flex-direction: column; gap: 2px; }
@@ -119,20 +119,23 @@
   position: relative;
   display: flex; align-items: center; gap: var(--space-3);
   width: 100%;
-  min-height: 48px;
-  padding: 10px var(--space-3);
+  min-height: 32px;
+  padding: 4px 10px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text);
-  font-size: var(--fs-lg);
+  color: var(--text-dim);
+  font-weight: 500;
+  font-size: var(--fs-md);
   text-align: left;
   cursor: pointer;
   transition: background 150ms ease;
 }
-.pocket-item:hover { background: var(--surface-hover); }
+.pocket-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+.pocket-item:hover { background: var(--surface-hover); color: var(--text); }
 .pocket-item:active { background: var(--surface-active); }
-.pocket-item.active { background: var(--surface-active); font-weight: 600; }
+.pocket-item.active { background: var(--surface-active); color: var(--text); font-weight: 600; }
+.pocket-item.active svg { color: var(--accent); }
 .pocket-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- expandable item (accordion) ---------- */
@@ -143,7 +146,7 @@
 .pocket-expand {
   flex-shrink: 0;
   display: grid; place-items: center;
-  width: 40px;
+  width: 28px;
   border: 0; background: transparent; cursor: pointer;
   border-radius: var(--radius);
   color: var(--text-dim);
@@ -187,11 +190,9 @@
   flex-shrink: 0;
   margin-top: auto;
   display: flex; flex-direction: column; gap: 2px;
-  padding: var(--space-2) clamp(10px, 3cqw, 16px) clamp(10px, 3cqw, 16px);
+  padding: var(--space-2);
   border-top: 1px solid var(--stroke);
 }
-.pocket-footer .pocket-item { min-height: 42px; font-size: var(--fs-md); }
-.pocket-footer .pocket-item svg { color: var(--text-dim); }
 
 /* ---------- rail: the panel collapsed to icons ----------
    Triggered by width, whether that came from the collapse button or from the
@@ -236,9 +237,4 @@
     pointer-events: none;
   }
   .pocket-search { position: relative; }
-}
-
-/* Wide pane: more breathing room, while still a widget. */
-@container pocket (min-width: 480px) {
-  .pocket-item { min-height: 52px; }
 }

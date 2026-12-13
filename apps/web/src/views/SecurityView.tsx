@@ -614,7 +614,7 @@ function RolesTab({ manage }: { manage: boolean }): JSX.Element {
   };
 
   if (error && roles.length === 0) return <p className="error-text" role="alert">{error}</p>;
-  if (!limits) return <p className="empty-state">A carregar…</p>;
+  if (!limits) return <p className="empty-state">Loading…</p>;
 
   return (
     <div>

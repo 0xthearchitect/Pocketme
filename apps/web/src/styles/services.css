@@ -1,7 +1,4 @@
-/* Services — the app centre. An app-store-like grid of cards,
-   with detail and wizard layered over the pane. Follows the pocketme tokens,
-   in the same visual language as the rest: opaque surfaces, wide corners and
-   plenty of space. */
+/* Services — the app centre: a list of apps, with detail and wizard layered over the pane. */
 
 .svc {
   position: relative;
@@ -9,28 +6,27 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  /* Fills the pane with an opaque surface: .desk-pane is transparent on purpose
-     and rendersOwnCards views paint their own, or the window would be
-     see-through wherever there are no cards. */
-  background: var(--surface-0);
-  border: 1px solid var(--stroke);
-  border-radius: var(--radius-lg);
-  padding: clamp(14px, 2.5cqw, 20px);
   overflow: hidden;
 }
 
-/* ---------- barra de abas + pesquisa ---------- */
+/* ---------- tab bar + search ---------- */
+.desk-pane > .svc { padding: 0; }
 .svc-tabbar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: var(--space-3);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--stroke);
 }
-.svc-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.svc-tabs .btn { padding: 6px 16px; border-radius: var(--radius-pill); }
-.svc-tabs .btn.ghost { background: transparent; }
-.svc-tabs .btn[aria-selected="true"] { background: var(--surface-active); color: var(--text); font-weight: 600; }
+.svc-tabs { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.svc-tabs .btn {
+  min-height: 46px; padding: 0;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent;
+}
+.svc-tabs .btn:hover { background: transparent; color: var(--text); }
+.svc-tabs .btn[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 
 .svc-search {
   display: flex;
@@ -40,18 +36,18 @@
   padding: 0 12px;
   background: var(--surface-1);
   border: 1px solid var(--stroke);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   color: var(--text-dim);
 }
 .svc-search .input {
   border: 0;
   background: transparent;
-  padding: 8px 0;
+  padding: 5px 0;
   min-width: 160px;
 }
 .svc-search:focus-within { border-color: var(--accent); }
 
-.svc-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.svc-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-4); }
 
 .svc-h { font-size: var(--fs-lg); margin: 0 0 var(--space-3); }
 .svc-section-head {
@@ -61,30 +57,31 @@
 .svc-section-head .svc-h { margin: 0; }
 .btn.sm { padding: 5px 12px; font-size: var(--fs-sm); }
 
-/* ---------- grelha de apps (loja) ---------- */
-.svc-store section { margin-bottom: var(--space-4); }
+/* ---------- app list (store) ---------- */
+.svc-filters { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-2); }
+.svc-list { display: flex; flex-direction: column; }
 .svc-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-3);
 }
-.svc-grid.featured { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .svc-grid.installed { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 
 .svc-app-card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: 10px var(--space-2);
   text-align: left;
-  background: var(--surface-1);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--stroke);
   cursor: pointer;
-  transition: background 150ms ease, transform 120ms ease, border-color 150ms ease;
 }
-.svc-app-card:hover { background: var(--surface-2); border-color: var(--stroke); transform: translateY(-1px); }
-.svc-app-card:active { transform: scale(0.99); }
+.svc-app-card:hover { background: var(--surface-hover); }
+.svc-app-card .svc-app-icon { width: 34px; height: 34px; }
+.svc-app-cat { margin-left: auto; flex-shrink: 0; width: 100px; font-size: var(--fs-sm); color: var(--text-dim); }
+@container pane (max-width: 420px) { .svc-app-cat { display: none; } }
 
 .svc-app-icon {
   flex-shrink: 0;
@@ -107,7 +104,7 @@
 .svc-app-icon.lg .svc-monogram { font-size: 22px; }
 .svc-app-icon.xl .svc-monogram { font-size: 28px; }
 
-.svc-app-body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.svc-app-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .svc-app-name {
   display: flex; align-items: center; gap: 6px;
   font-weight: 600; color: var(--text);
@@ -119,9 +116,6 @@
 }
 .svc-fav { color: var(--warn); fill: var(--warn); }
 
-/* Section header with a category icon. */
-.svc-h-icon { display: flex; align-items: center; gap: 8px; }
-.svc-h-icon svg { color: var(--text-dim); }
 
 /* ---------- installed app card ---------- */
 .svc-inst {
@@ -187,30 +181,6 @@
 .svc-ver-new { color: var(--ok); font-weight: 600; }
 .svc-changelog { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
 
-/* ---------- categorias ---------- */
-.svc-cats {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3);
-}
-.svc-cat {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
-  padding: var(--space-4);
-  background: var(--surface-1);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--radius);
-  cursor: pointer; color: var(--text);
-  transition: background 150ms ease, transform 120ms ease, border-color 150ms ease;
-}
-.svc-cat:hover { background: var(--surface-2); border-color: var(--stroke); transform: translateY(-1px); }
-.svc-cat-icon {
-  display: grid; place-items: center;
-  width: 40px; height: 40px; margin-bottom: 2px;
-  background: var(--surface-sunken); border-radius: var(--radius-sm);
-  color: var(--accent);
-}
-.svc-cat-label { font-weight: 600; }
-.svc-cat-count { font-size: var(--fs-sm); color: var(--text-dim); }
-.svc-cat-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
-.svc-cat-head .svc-h { margin: 0; }
 
 /* ---------- runtime ---------- */
 .svc-runtime-note {
@@ -325,7 +295,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   width: 16px; height: 16px; flex-shrink: 0;
   border: 1.5px solid var(--stroke); border-radius: 5px;
-  color: var(--navy-950);
+  color: var(--gray-950);
 }
 .svc-integ.on .svc-integ-box { background: var(--accent); border-color: var(--accent); }
 .svc-integ.pick { cursor: pointer; border: 1px solid var(--stroke-soft); background: transparent; }
@@ -400,8 +370,8 @@
   font-size: var(--fs-xs); border-radius: 50%;
   background: var(--surface-1); color: var(--text-dim);
 }
-.svc-steps li.active .svc-step-n { background: var(--accent); color: var(--navy-950); }
-.svc-steps li.done .svc-step-n { background: var(--ok); color: var(--navy-950); }
+.svc-steps li.active .svc-step-n { background: var(--accent); color: var(--gray-950); }
+.svc-steps li.done .svc-step-n { background: var(--ok); color: var(--gray-950); }
 
 .svc-wizard-body { flex: 1; min-height: 120px; }
 .svc-hint { font-size: var(--fs-sm); color: var(--text-dim); margin: 6px 0 0; }

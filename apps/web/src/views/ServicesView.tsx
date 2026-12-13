@@ -1,22 +1,10 @@
 import {
-  Activity,
-  ArrowLeft,
-  Bot,
   Boxes,
   Check,
-  Cloud,
-  Clapperboard,
-  Code2,
   Copy,
   Download,
   ExternalLink,
-  FileText,
-  Gamepad2,
   Globe,
-  House,
-  Image as ImageIcon,
-  type LucideIcon,
-  Mail,
   Play,
   RotateCw,
   Search,
@@ -25,7 +13,6 @@ import {
   Star,
   Terminal,
   Trash2,
-  Workflow,
   Wrench,
   X,
 } from 'lucide-react';
@@ -153,7 +140,7 @@ interface Runtime {
   networks: { name: string; driver: string; services: number }[];
 }
 
-type Tab = 'store' | 'installed' | 'updates' | 'categories' | 'runtime';
+type Tab = 'store' | 'installed' | 'updates' | 'runtime';
 
 /** Local HTTPS state (GET /system), for the Open button of apps that need it. */
 interface HttpsInfo {
@@ -170,31 +157,6 @@ const INTEGRATION_LABELS: Record<string, string> = {
   'reverse-proxy': 'Reverse Proxy',
   'public-access': 'Public Access',
 };
-
-// ── Category icons (lucide, not emoji) ───────────────────────────────────────
-
-/** Icon for each category, falling back to Boxes. */
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  ai: Bot,
-  development: Code2,
-  productivity: Mail,
-  photos: ImageIcon,
-  media: Clapperboard,
-  games: Gamepad2,
-  security: ShieldCheck,
-  networking: Globe,
-  'smart-home': House,
-  documents: FileText,
-  monitoring: Activity,
-  automation: Workflow,
-  cloud: Cloud,
-  utilities: Wrench,
-};
-
-function CategoryIcon({ id, size = 16 }: { id: string; size?: number }): JSX.Element {
-  const Icon = CATEGORY_ICONS[id] ?? Boxes;
-  return <Icon size={size} aria-hidden />;
-}
 
 // ── Root view ────────────────────────────────────────────────────────────────
 
@@ -272,17 +234,10 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
 
   const updates = installed.filter((s) => s.updateAvailable);
 
-  const openStoreCategory = (id: string): void => {
-    setStoreCategory(id);
-    setQuery('');
-    setTab('store');
-  };
-
   const TABS: { key: Tab; label: string; show: boolean }[] = [
     { key: 'store', label: 'Store', show: true },
     { key: 'installed', label: `Installed${installed.length ? ` · ${installed.length}` : ''}`, show: true },
     { key: 'updates', label: `Updates${updates.length ? ` · ${updates.length}` : ''}`, show: true },
-    { key: 'categories', label: 'Categories', show: true },
     { key: 'runtime', label: 'Runtime', show: canManage },
   ];
 
@@ -306,7 +261,7 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
             </button>
           ))}
         </div>
-        {(tab === 'store' || tab === 'categories') && (
+        {tab === 'store' && (
           <label className="svc-search">
             <Search size={15} aria-hidden />
             <input
@@ -332,7 +287,6 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
             query={query}
             category={storeCategory}
             installedBySlug={installedBySlug}
-            onClearCategory={() => setStoreCategory(null)}
             onOpenApp={(slug) => {
               // An already-installed app opens its instance rather than the
               // install page: the same app isn't installed twice.
@@ -340,7 +294,10 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
               if (inst) setOpenInstalledId(inst.id);
               else setOpenStoreSlug(slug);
             }}
-            onPickCategory={openStoreCategory}
+            onPickCategory={(id) => {
+              setStoreCategory(id);
+              setQuery('');
+            }}
           />
         )}
         {tab === 'installed' && (
@@ -355,13 +312,6 @@ export function ServicesView({ focusId }: { focusId?: string } = {}): JSX.Elemen
         )}
         {tab === 'updates' && (
           <UpdatesTab updates={updates} canWrite={canWrite} onChanged={loadInstalled} />
-        )}
-        {tab === 'categories' && (
-          <CategoriesTab
-            categories={catalog.categories}
-            apps={catalog.apps}
-            onPick={openStoreCategory}
-          />
         )}
         {tab === 'runtime' && canManage && <RuntimeTab />}
       </div>
@@ -422,7 +372,6 @@ function StoreTab({
   query,
   category,
   installedBySlug,
-  onClearCategory,
   onOpenApp,
   onPickCategory,
 }: {
@@ -430,9 +379,8 @@ function StoreTab({
   query: string;
   category: string | null;
   installedBySlug: Map<string, Installed[]>;
-  onClearCategory: () => void;
   onOpenApp: (slug: string) => void;
-  onPickCategory: (id: string) => void;
+  onPickCategory: (id: string | null) => void;
 }): JSX.Element {
   const q = query.trim().toLowerCase();
   const matches = (a: CatalogApp): boolean =>
@@ -443,76 +391,57 @@ function StoreTab({
     a.category.includes(q) ||
     a.tags.some((t) => t.includes(q));
 
-  const card = (a: CatalogApp): JSX.Element => (
-    <AppCard key={a.slug} app={a} installedCount={installedBySlug.get(a.slug)?.length ?? 0} onClick={() => onOpenApp(a.slug)} />
-  );
+  const apps = catalog.apps.filter((a) => (q ? matches(a) : !category || a.category === category));
+  const labelOf = new Map(catalog.categories.map((c) => [c.id, c.label]));
+  const filters = [
+    { id: null, label: 'All' },
+    ...catalog.categories.filter((c) => catalog.apps.some((a) => a.category === c.id)),
+  ];
 
-  // Search: a single grid, with no featured row or sections.
-  if (q) {
-    const results = catalog.apps.filter(matches);
-    return (
-      <div>
-        <h3 className="svc-h">{results.length} result{results.length === 1 ? '' : 's'}</h3>
-        {results.length === 0 ? (
-          <p className="empty-state">No results found for "{query}".</p>
-        ) : (
-          <div className="svc-grid">{results.map(card)}</div>
-        )}
-      </div>
-    );
-  }
-
-  // Filtrada por categoria.
-  if (category) {
-    const cat = catalog.categories.find((c) => c.id === category);
-    const apps = catalog.apps.filter((a) => a.category === category);
-    return (
-      <div>
-        <div className="svc-cat-head">
-          <button type="button" className="btn ghost" onClick={onClearCategory}>
-            <ArrowLeft size={15} aria-hidden /> Store
-          </button>
-          <h3 className="svc-h svc-h-icon">{cat ? <><CategoryIcon id={cat.id} /> {cat.label}</> : category}</h3>
-        </div>
-        <div className="svc-grid">{apps.map(card)}</div>
-      </div>
-    );
-  }
-
-  // Main view: featured apps plus per-category sections.
   return (
-    <div className="svc-store">
-      <section>
-        <h3 className="svc-h">Featured</h3>
-        <div className="svc-grid featured">{catalog.featured.map(card)}</div>
-      </section>
-      {catalog.categories.map((cat) => {
-        const apps = catalog.apps.filter((a) => a.category === cat.id);
-        if (apps.length === 0) return null;
-        return (
-          <section key={cat.id}>
-            <div className="svc-section-head">
-              <h3 className="svc-h svc-h-icon"><CategoryIcon id={cat.id} /> {cat.label}</h3>
-              {apps.length > 4 && (
-                <button type="button" className="btn ghost sm" onClick={() => onPickCategory(cat.id)}>
-                  View all ({apps.length})
-                </button>
-              )}
-            </div>
-            <div className="svc-grid">{apps.slice(0, 4).map(card)}</div>
-          </section>
-        );
-      })}
+    <div>
+      {!q && (
+        <div className="svc-filters" role="group" aria-label="Category">
+          {filters.map((c) => (
+            <button
+              key={c.id ?? 'all'}
+              type="button"
+              className={`btn sm ${category === c.id ? '' : 'ghost'}`}
+              aria-pressed={category === c.id}
+              onClick={() => onPickCategory(c.id)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {apps.length === 0 ? (
+        <p className="empty-state">No results found for "{query}".</p>
+      ) : (
+        <div className="svc-list">
+          {apps.map((a) => (
+            <AppCard
+              key={a.slug}
+              app={a}
+              category={labelOf.get(a.category) ?? a.category}
+              installedCount={installedBySlug.get(a.slug)?.length ?? 0}
+              onClick={() => onOpenApp(a.slug)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 function AppCard({
   app,
+  category,
   installedCount,
   onClick,
 }: {
   app: CatalogApp;
+  category: string;
   installedCount: number;
   onClick: () => void;
 }): JSX.Element {
@@ -526,6 +455,7 @@ function AppCard({
         </span>
         <span className="svc-app-tagline">{app.tagline}</span>
       </span>
+      <span className="svc-app-cat">{category}</span>
     </button>
   );
 }
@@ -809,36 +739,6 @@ function UpdatesTab({
   );
 }
 
-// ── Categories ───────────────────────────────────────────────────────────────
-
-function CategoriesTab({
-  categories,
-  apps,
-  onPick,
-}: {
-  categories: Category[];
-  apps: CatalogApp[];
-  onPick: (id: string) => void;
-}): JSX.Element {
-  const countBy = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const a of apps) map.set(a.category, (map.get(a.category) ?? 0) + 1);
-    return map;
-  }, [apps]);
-
-  return (
-    <div className="svc-cats">
-      {categories.map((c) => (
-        <button key={c.id} type="button" className="svc-cat" onClick={() => onPick(c.id)}>
-          <span className="svc-cat-icon" aria-hidden><CategoryIcon id={c.id} size={24} /></span>
-          <span className="svc-cat-label">{c.label}</span>
-          <span className="svc-cat-count">{countBy.get(c.id) ?? 0} apps</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ── Runtime (advanced) ───────────────────────────────────────────────────────
 
 function RuntimeTab(): JSX.Element {
@@ -1014,7 +914,7 @@ function ServiceDetail({
   return (
     <Overlay onClose={onClose}>
       {!svc ? (
-        error ? <p className="error-text" role="alert">{error}</p> : <p className="empty-state">A carregar…</p>
+        error ? <p className="error-text" role="alert">{error}</p> : <p className="empty-state">Loading…</p>
       ) : (
         <div className="svc-detail">
           <header className="svc-detail-head">
