@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/MIT-8b8bff?style=for-the-badge&logo=openSourceInitiative&logoColor=white" alt="MIT licensed" />
-  <img src="https://img.shields.io/badge/Windows-8b8bff?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/macOS-8b8bff?style=for-the-badge&logo=apple&logoColor=white" alt="macOS" />
-  <img src="https://img.shields.io/badge/Linux-8b8bff?style=for-the-badge&logo=linux&logoColor=white" alt="Linux" />
+  <img src="https://img.shields.io/badge/MIT-7163ee?style=for-the-badge&logo=openSourceInitiative&logoColor=white" alt="MIT licensed" />
+  <img src="https://img.shields.io/badge/Windows-7163ee?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/macOS-7163ee?style=for-the-badge&logo=apple&logoColor=white" alt="macOS" />
+  <img src="https://img.shields.io/badge/Linux-7163ee?style=for-the-badge&logo=linux&logoColor=white" alt="Linux" />
 </p>
 
 <p align="center">
